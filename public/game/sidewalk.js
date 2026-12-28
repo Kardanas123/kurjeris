@@ -83,7 +83,7 @@ function sidewalkLife(T,scene,height){
  curb36.frustumCulled=false;curb36.count=0;scene.add(curb36)
  let detail36=-1
  function populate(x,z){
-  detail36=graphics34;curb36.count=0
+  detail36=fx36.curbs;curb36.count=0
   ox=x;oz=z;sites=[];walks=[]
   for(let o of routes){
    if(o.k==='s'||o.a>x+140||o.d<x-140||o.b>z+140||o.e<z-140||o.t.junction==='roundabout'||o.t.sidewalk==='no'||/_link$/.test(o.t.highway))continue
@@ -105,7 +105,7 @@ function sidewalkLife(T,scene,height){
      return true
     }
     // Follow the entire sidewalk at a fixed metre spacing, skipping crossings and driveways.
-    if(graphics34>0)for(let k=4;k<o.length-4;k+=1.55){
+    if(fx36.curbs)for(let k=4;k<o.length-4;k+=1.55){
      const [px,pz,s]=point(k)
      if((px-x)**2+(pz-z)**2>94**2)continue
      const edge=o.width*.5+.14
@@ -130,11 +130,11 @@ function sidewalkLife(T,scene,height){
  return (focus,cars)=>{
   const x=focus.x,z=focus.y,night=tour?0:Math.min(1,env.night+.3*env.wet)
   yards(x,z)
-  if(detail36!==graphics34||Math.hypot(x-ox,z-oz)>25){
+  if(detail36!==fx36.curbs||Math.hypot(x-ox,z-oz)>25){
    populate(x,z);curb36.instanceMatrix.needsUpdate=true
    if(curb36.instanceColor)curb36.instanceColor.needsUpdate=true
   }
-  glass.material.color.setScalar(graphics34===2?1+night*1.65:1)
+  glass.material.color.setScalar(fx36.bloom?1+night*1.65:1)
   fog36.material.uniforms.density.value=night*(.45+env.mist+env.wet*.65)
   clock.value=env.elapsed
   for(let m of groups)m.count=0
@@ -160,7 +160,7 @@ function sidewalkLife(T,scene,height){
    u+=dz*.57;v-=dx*.57
    if(lit&&clearance(u,v)){
    stats.lamps++
-   if(graphics34===2&&night>.08)put(fog36,u+dz*1.93,h+3.86,v-dx*1.93,1,1,1,0)
+   if(fx36.volume&&night>.08)put(fog36,u+dz*1.93,h+3.86,v-dx*1.93,1,1,1,0)
    put(poles,u,h+3.39,v,.16,6.8,.16,0,steel)
    for(let j=0;j<5;j++){
     const t=(j+.5)*Math.PI/10

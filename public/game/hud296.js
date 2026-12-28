@@ -1,20 +1,57 @@
 let graphics34=matchMedia('(any-pointer:coarse)').matches?0:1
 try{const q=localStorage.getItem('graphics34');if(['0','1','2'].includes(q))graphics34=+q}catch{}
+const options36={
+ curbs:'Gatvių borteliai',stucco:'Fasadų tinko reljefas',paint:'Dažų įbrėžimai',road:'Asfalto reljefas ir drėgmė',
+ reflections:'Atspindžiai ant kelio',bloom:'Šviesų švytėjimas',volume:'Tūrinė žibintų šviesa',grade:'Spalvų korekcija'
+}
+function preset36(level){
+ return Object.fromEntries(Object.keys(options36).map(k=>[k,level===2||level===1&&['curbs','stucco','paint'].includes(k)]))
+}
+const fx36=preset36(graphics34)
+try{
+ const saved=JSON.parse(localStorage.getItem('features36'))
+ for(const k in fx36)if(typeof saved?.[k]==='boolean')fx36[k]=saved[k]
+}catch{}
 const hud296=(()=>{
  const icon=$('audio15'),tools=icon.parentElement
  const mixer=document.createElement('section')
  mixer.id='mixer296';mixer.hidden=true
  mixer.innerHTML='<strong>Nustatymai</strong><span>Garsumas</span><input aria-label="Garsumas" type="range" min="0" max="100"><output></output><span>Radijas</span><input aria-label="Radijo garsumas" type="range" min="0" max="100"><output></output>'
  const radioValue=mixer.lastChild
- mixer.insertAdjacentHTML('beforeend','<span>Grafika</span><select aria-label="Grafika"><option>Našumas</option><option>Subalansuota</option><option>Aukšta</option></select>')
- const quality=mixer.querySelector('select')
- quality.selectedIndex=graphics34
- quality.onkeydown=e=>e.stopPropagation()
- quality.onchange=()=>{
-  graphics34=quality.selectedIndex
-  try{localStorage.setItem('graphics34',graphics34)}catch{}
-  world?.invalidate()
+ mixer.insertAdjacentHTML('beforeend',`
+  <label for="preset36">Grafikos rinkinys</label>
+  <select id="preset36"><option>Žema</option><option>Balansuotas</option><option>Aukštas</option><option disabled>Individualus</option></select>
+  <label for="resolution36">Raiška ir matomumas</label>
+  <select id="resolution36"><option>Žema</option><option>Vidutinė</option><option>Aukšta</option></select>
+  <div id="features36"></div>`)
+ const quality=mixer.querySelector('#preset36'),resolution=mixer.querySelector('#resolution36'),checks={}
+ function syncOptions(){
+  const preset=preset36(graphics34)
+  quality.selectedIndex=Object.keys(fx36).every(k=>fx36[k]===preset[k])?graphics34:3
+  resolution.selectedIndex=graphics34
+  for(const k in checks)checks[k].checked=fx36[k]
  }
+ function change(level,changes){
+  const rebuild=level!==graphics34||('road' in changes&&changes.road!==fx36.road)
+  graphics34=level
+  Object.assign(fx36,changes)
+  syncOptions()
+  try{
+   localStorage.setItem('graphics34',graphics34)
+   localStorage.setItem('features36',JSON.stringify(fx36))
+  }catch{}
+  refresh36()
+  if(rebuild)world?.invalidate()
+ }
+ for(const [k,title] of Object.entries(options36)){
+  const label=document.createElement('label'),input=checks[k]=document.createElement('input')
+  input.type='checkbox';input.onchange=()=>change(graphics34,{[k]:input.checked})
+  label.append(title,input);mixer.querySelector('#features36').append(label)
+ }
+ quality.onchange=()=>change(quality.selectedIndex,preset36(quality.selectedIndex))
+ resolution.onchange=()=>change(resolution.selectedIndex,{})
+ mixer.addEventListener('keydown',e=>{if(e.key!=='Escape')e.stopPropagation()})
+ syncOptions()
  mixer.append($('logoutBtn'),$('logoutNote'))
  tools.append($('nick331'),mixer)
  const stack=document.createElement('div'),row=document.createElement('div')

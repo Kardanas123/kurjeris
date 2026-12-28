@@ -66,7 +66,7 @@ function skyField(T){
  return {skyNoise:{value:tex},climate17:{value:new T.Vector4()},skyTint:{value:new T.Color()},sunVec:{value:new T.Vector3()}}
 }
 function wetAsphalt(T,map,shared){
- const m=graphics34===2?new T.MeshStandardMaterial({map,...finish36(T,'road')}):new T.MeshLambertMaterial({map})
+ const m=fx36.road?new T.MeshStandardMaterial({map,...finish36(T,'road')}):new T.MeshLambertMaterial({map})
  m.onBeforeCompile=s=>{
  Object.assign(s.uniforms,shared)
  s.vertexShader='varying vec3 world17;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nworld17=(modelMatrix*vec4(position,1.)).xyz;')

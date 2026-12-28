@@ -75,9 +75,9 @@ function makeWorld(){
  let cx=Infinity,cy=Infinity,size=0,mult=1,oldReady=false
  function height(x,y){return (elev(x,y)-52)*mult}
  const skin33=garage33.mount(T,van)
- Object.assign(paint,finish36(T,'paint'))
- Object.assign(badge,finish36(T,'paint'))
- tail.emissiveIntensity=2.3
+ track36(T,paint,'paint')
+ track36(T,badge,'paint')
+
  const onlineCars=liveDrivers.world(T,scene,height,van,paint,skin33)
  const shared=skyField(T),signals=traffic17(T,scene,height),moving=cityTraffic(T,scene,height);let shadeAt=-100,ratio=0,shadowTour=null
  const draw36=visual36(T,renderer,scene,camera,shared)
@@ -127,6 +127,7 @@ function makeWorld(){
  shadow.visible=!b.flip&&garage33.id===0
  body.rotation.x=clip(b.side*.018+(b.kick296||0),-.4,.4);body.rotation.z=(keys.Space?-.035:keys.KeyW?.014:0)
  for(let {wheel,i} of tires){wheel.rotation.order='YXZ';wheel.rotation.y=i>0?-b.steer:0;wheel.rotation.z=-b.dist/.317-(i>0?b.burnAngle||0:0)}
+ tail.emissiveIntensity=fx36.bloom?2.3:1
  for(let lamp of lights)lamp.material.emissive.setHex(keys.Space||keys.KeyS||keys.ArrowDown?0xf82714:env.night>.45?0xb60d03:0x360000)
  beacon.visible=!tour&&dist>110;beacon.position.copy(van.position);beacon.scale.setScalar(dist*.014)
  climate(x,h,y)
