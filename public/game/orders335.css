@@ -1,0 +1,25 @@
+/* Telefono „Užsakymai" programėlės stilius. HUB išlieka nepakitęs. */
+#ride #phone{position:relative}
+#ride #phoneLaunch{position:relative}
+#ride #phone .ordBadge{position:absolute;top:-5px;right:-5px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:#ff4d4d;color:#fff;font:bold 11px system-ui;display:grid;place-items:center}
+#ride #phone .ordBadge[hidden]{display:none}
+#ride #phone .ordScreen{display:flex;flex-direction:column;gap:10px;box-sizing:border-box;padding:24px 0 22px;font:14px system-ui;color:#eaf7ff}
+#ride #phone .ordScreen[hidden]{display:none}
+#ride #phone .ordHead{display:flex;align-items:center;gap:8px}
+#ride #phone .ordHead h2{margin:0;flex:1;font:600 16px system-ui}
+#ride #phone .ordScreen button{position:static;top:auto;right:auto;display:block;width:100%;padding:11px 12px;border:0;border-radius:12px;background:#1b8f7f;color:#fff;font:600 14px system-ui;cursor:pointer;text-align:center}
+#ride #phone .ordScreen button:hover{background:#22a894}
+#ride #phone .ordScreen .ordBack{width:auto;padding:6px 12px;background:#ffffff22}
+#ride #phone .ordAppBtn{display:flex;align-items:center;gap:10px;text-align:left;background:#ffffff1a;padding:14px}
+#ride #phone .ordAppBtn b{font-size:22px}
+#ride #phone .ordAppBtn small{opacity:.8}
+#ride #phone .ordCard{border:1px solid #ffffff2e;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px;background:#ffffff12}
+#ride #phone .ordCard .ordName{font-weight:600}
+#ride #phone .ordRow{display:flex;justify-content:space-between;gap:8px;font:13px system-ui;opacity:.94}
+#ride #phone .ordReward{color:#8ff5cf;font-weight:700}
+#ride #phone .ordTimer{font-variant-numeric:tabular-nums}
+#ride #phone .ordStatus{font:600 13px system-ui;padding:6px 10px;border-radius:8px;background:#ffffff1a;align-self:flex-start}
+#ride #phone .ordMsg{font:13px system-ui;min-height:16px;color:#ffd98a}
+#ride #phone .ordEmpty{opacity:.72;font:13px system-ui;text-align:center;padding:22px 6px}
+#ride #phone .ordList{display:flex;flex-direction:column;gap:8px;overflow:auto;max-height:min(360px,52dvh)}
+#ride #phone .ordBal{font:13px system-ui;opacity:.92}

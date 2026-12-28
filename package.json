@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "start": "node server.cjs",
-    "test": "node --test"
+    "test": "node --test",
+    "build:orders": "node build-orders.cjs"
   },
   "engines": {
     "node": ">=20"

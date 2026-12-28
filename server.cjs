@@ -2,8 +2,9 @@ const http = require('node:http')
 const fs = require('node:fs')
 const {WebSocketServer} = require('ws')
 const createAccounts = require('./accounts.cjs')
+const createOrders = require('./orders/index.cjs')
 
-function createServer(accounts = createAccounts()){
+function createServer(accounts = createAccounts(), ordersOptions = {}){
   const server = http.createServer((req,res)=>{
     const path = req.url.split('?')[0]
     if(path.startsWith('/api/'))return accounts.route(req,res,path,disconnect)
@@ -74,6 +75,7 @@ function createServer(accounts = createAccounts()){
     }
   })
   const world=require('./world29.cjs')(hub)
+  const orders=createOrders({hub,accounts,...ordersOptions})
   // Kiekvienai naujai administratoriaus komandai serveris prieš vykdymą turi
   // patikrinti DB, ar sesija galioja, paskyra neužblokuota ir is_admin = true.
   // Meniu matomumas ir ws.player.isAdmin skirti sąsajai. Sėkmingą veiksmą
@@ -105,7 +107,9 @@ function createServer(accounts = createAccounts()){
     ws.budget=40
     ws.last=Date.now()
     ws.send(JSON.stringify({id:ws.id,player:ws.player}))
+    orders.join(ws)
     ws.on('error',()=>ws.terminate())
+    ws.on('close',()=>orders.leave(ws))
     ws.on('message',(data,binary)=>{
       if(ws.readyState!==1)return
       if(binary||--ws.budget<0)return ws.terminate()
@@ -115,6 +119,7 @@ function createServer(accounts = createAccounts()){
         void adminCommand(ws,p.setWorld)
         return
       }
+      if(p&&typeof p==='object'&&p.order){void orders.command(ws,p.order);return}
       if(world.command(ws,p))return
       if(Array.isArray(p)&&p.length===6){
         const vehicle=p.pop()
@@ -179,6 +184,7 @@ function createServer(accounts = createAccounts()){
     clearInterval(timer)
     clearInterval(recheck)
     clearInterval(cleanup)
+    orders.close()
     for(const ws of hub.clients)ws.terminate()
     hub.close()
     accounts.close().catch(()=>console.error('Could not close PostgreSQL pool'))
