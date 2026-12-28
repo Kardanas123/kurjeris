@@ -66,11 +66,15 @@ function skyField(T){
  return {skyNoise:{value:tex},climate17:{value:new T.Vector4()},skyTint:{value:new T.Color()},sunVec:{value:new T.Vector3()}}
 }
 function wetAsphalt(T,map,shared){
- const m=new T.MeshLambertMaterial({map})
+ const m=graphics34===2?new T.MeshStandardMaterial({map,...finish36(T,'road')}):new T.MeshLambertMaterial({map})
  m.onBeforeCompile=s=>{
  Object.assign(s.uniforms,shared)
  s.vertexShader='varying vec3 world17;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nworld17=(modelMatrix*vec4(position,1.)).xyz;')
- s.fragmentShader='varying vec3 world17; uniform sampler2D skyNoise; uniform vec4 climate17; uniform vec3 skyTint,sunVec;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+ s.fragmentShader='varying vec3 world17; uniform sampler2D mirrorMap; uniform mat4 mirrorMatrix; uniform float mirrorAmount; uniform sampler2D skyNoise; uniform vec4 climate17; uniform vec3 skyTint,sunVec;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+ #include <roughnessmap_fragment>
+ float road36=(1.-smoothstep(.15,.32,diffuseColor.g))*(1.-smoothstep(.028,.09,abs(diffuseColor.g-diffuseColor.b)));
+ roughnessFactor=mix(roughnessFactor,.18+.12*roughnessFactor,road36*climate17.z);
+ `).replace('#include <opaque_fragment>',`
  vec2 p17=world17.xz;
  vec2 drift17=climate17.x*vec2(.003,.001);
  float cloud17=smoothstep(.31,.67,texture2D(skyNoise,p17/190.+drift17).r);
@@ -84,6 +88,14 @@ function wetAsphalt(T,map,shared){
  vec3 ray17=reflect(eye17,normalize(vec3(.026*(n17.x-.5),1.,.026*(n17.y-.5))));
  float cover17=texture2D(skyNoise,ray17.xz/max(.18,ray17.y)*.31+drift17).r;
  vec3 refl=skyTint*(.36+cover17*1.1)+vec3(1.,.68,.37)*pow(max(0.,dot(ray17,sunVec)),42.)*climate17.w;
+ if(mirrorAmount>.0&&asphalt17>.05){
+  vec4 q=mirrorMatrix*vec4(world17,1.);
+  vec2 uv36=q.xy/max(.001,q.w)*.5+.5+(n17-.5)*.021;
+  vec2 border=min(uv36,1.-uv36);
+  float mask=smoothstep(.0,.08,min(border.x,border.y))*step(.001,q.w);
+  refl=mix(refl,texture2D(mirrorMap,uv36).rgb,mask*mirrorAmount*.87);
+  pool*=1.6;
+ }
  outgoingLight=mix(outgoingLight*(1.-asphalt17*.16*climate17.z),refl,pool*(.08+.29*pow(1.-clamp(ray17.y,0.,1.),1.8)));
  }
  #include <opaque_fragment>`)

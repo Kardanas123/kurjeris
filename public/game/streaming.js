@@ -21,7 +21,7 @@ function streamGround(T,scene,height,renderer,shared){
  }
  geometry.computeVertexNormals()
  let obj=new T.Mesh(geometry,wetAsphalt(T,texture,shared));obj.position.set(x+30,0,y+30);obj.receiveShadow=true
- rails(obj,x,y);scene.add(obj);cached.set(k,obj);renderer.initTexture(texture);done++;buildMs+=performance.now()-began
+ obj.layers.set(1);rails(obj,x,y);scene.add(obj);cached.set(k,obj);renderer.initTexture(texture);done++;buildMs+=performance.now()-began
  }
  function ensure(aspect){
  const follow=-Math.PI/2-azimuth
