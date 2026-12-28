@@ -71,10 +71,13 @@ test('accounts, sessions, WebSocket identity and admin authorization', {timeout:
   forbidden.resume()
   visitor.on('error', () => {})
 
-  const secret = 'a long test-only passphrase'
+  const secret = 'test-123'
   const credentials = {nickname: 'Ąžuolas', password: secret, isAdmin: true}
   const crossOrigin = await api('register', credentials, null, 'https://other.example.test')
   assert.equal(crossOrigin.status, 403)
+  const tooShort = await api('register', {...credentials, password: secret.slice(0, -1)})
+  assert.equal(tooShort.status, 400)
+  assert.deepEqual(await tooShort.json(), {error: 'Slaptažodžiui naudok bent 8 simbolius.'})
   const attempts = await Promise.all([
     api('register', credentials),
     api('register', {nickname: 'A\u0328ŽUOLAS', password: secret})

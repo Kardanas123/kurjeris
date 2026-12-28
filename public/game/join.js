@@ -73,7 +73,7 @@ const entry=(()=>{
  mode.onclick=()=>{
   register=!register
   updateForm(false)
-  note.textContent=register?'Slaptažodžiui naudok bent 15 simbolių.':''
+  note.textContent=register?'Slaptažodžiui naudok bent 8 simbolius.':''
  }
  form.onsubmit=async e=>{
   e.preventDefault()

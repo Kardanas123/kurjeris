@@ -148,8 +148,8 @@ function createAccounts({env = process.env, db = createPool(env)} = {}) {
       throttle('ip:' + ip, 30)
       const {nickname, key, password} = await credentials(req)
       throttle(`login:${ip}:${key}`, 8)
-      if (path === '/api/register' && [...password].length < 15) {
-        throw error(400, 'Slaptažodžiui naudok bent 15 simbolių.')
+      if (path === '/api/register' && [...password].length < 8) {
+        throw error(400, 'Slaptažodžiui naudok bent 8 simbolius.')
       }
       if (working >= 4) throw error(429, 'Serveris užimtas. Bandyk vėliau.')
       working++
