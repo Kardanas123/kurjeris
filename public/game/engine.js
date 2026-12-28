@@ -123,7 +123,7 @@ function makeWorld(){
  for(let lamp of lights)lamp.material.emissive.setHex(keys.Space||keys.KeyS||keys.ArrowDown?0xf82714:env.night>.45?0xb60d03:0x360000)
  beacon.visible=!tour&&dist>110;beacon.position.copy(van.position);beacon.scale.setScalar(dist*.014)
  climate(x,h,y)
- const focus=tour?{x,y,v:0}:car
+ const focus=tour||panels.free?{x,y,v:0}:car
  squareSet(mult,dist,focus);houses(camera,focus,dist,mult);updateTrees(dist,focus);signals(focus);moving(focus,onlineCars())
  const mist=tour?0:env.mist,now=env.elapsed,day=tour?1:env.day
  const phase=tour?.85:(env.minutes-360)*Math.PI/720
@@ -153,9 +153,9 @@ function tick(t){
  if(document.hidden){last=t;frame=requestAnimationFrame(tick);return}
  hud296.frame(t,t-last)
  let dt=clip((t-last)/1000,0,.1);last=t
- let n=Math.max(1,Math.ceil(dt*90));if(!panels.paused)for(let i=0;i<n;i++)step(dt/n);else if(tour)citySync.clock(dt)
+ let n=Math.max(1,Math.ceil(dt*90));if(!panels.paused)for(let i=0;i<n;i++)step(dt/n);else if(tour||panels.free)citySync.clock(dt)
  if(!tour){
- frameRate(t);updateWeather(dt);trail(dt);entry.camera(dt);if(t-radarTime>32){radarTime=t;updateRadar()}
+ frameRate(t);updateWeather(dt);if(panels.free)panels.fly(dt);else{trail(dt);entry.camera(dt)}if(t-radarTime>32){radarTime=t;updateRadar()}
  let b=car,link=closest(b.x,b.y)
  const name=link?.o.n
  if(name&&name!==b.street){

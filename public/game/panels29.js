@@ -7,6 +7,7 @@ const panels=(()=>{
  <button class="apply29">Taikyti visiems</button></form><output id="saved29"></output>
  <div id="options29"><strong>Mano žemėlapis</strong></div>
  <button id="open29">Atverti žemėlapį</button>
+ <button id="freeCam34" type="button">Free-cam · Laisva kamera</button>
  <label>3D apžvalgos<select id="views29"></select></label><button id="view29">Peržiūrėti</button>`
  map.innerHTML=`<button class="close29" aria-label="Uždaryti žemėlapį">×</button>
  <div id="zoom29"><button>+</button><button>−</button></div>
@@ -24,6 +25,7 @@ const panels=(()=>{
  }
  function showAdmin(){
   if(!entry.admin||!driving)return false
+  leave()
   if(tour)stopTour()
   if(!map.hidden)toggle()
   if(panel.open)return true
@@ -33,6 +35,64 @@ const panels=(()=>{
   $('saved29').textContent=''
   panel.showModal()
   return true
+ }
+ let flight=null
+ const held=new Set(),overlay=document.createElement('div')
+ overlay.hidden=true
+ overlay.style.cssText='position:fixed;inset:0;z-index:99999;touch-action:none;cursor:grab;color:white;font:14px system-ui;text-align:center'
+ overlay.innerHTML='<div style="display:inline-block;margin-top:max(12px,env(safe-area-inset-top));padding:9px;background:#10202de6;border-radius:12px">Free-cam · WASD · Q/E aukštis · Shift greičiau · Vilk žvilgsniui <button>Grįžti · Esc</button></div>'
+ document.body.append(overlay)
+ function leave(){
+  if(!flight)return
+  ;[X,Y,follow,azimuth,range,tilt]=flight.saved
+  flight=null;held.clear();keys={};overlay.hidden=true
+ }
+ overlay.querySelector('button').onclick=leave
+ $('freeCam34').onclick=()=>{
+  if(!entry.admin||!entry.active||!driving||!world||entry.flying||flight)return
+  pause();panel.close()
+  const a=tilt*Math.PI/180,r=range*Math.sin(a)
+  flight={saved:[X,Y,follow,azimuth,range,tilt],x:X+r*Math.sin(azimuth),y:Y+r*Math.cos(azimuth),height:range*Math.cos(a)}
+  overlay.hidden=false
+ }
+ for(const type of ['keydown','keyup'])window.addEventListener(type,e=>{
+  if(!flight||e.ctrlKey||e.metaKey||e.altKey||e.code==='F12')return
+  e.preventDefault();e.stopImmediatePropagation()
+  if(type==='keyup')held.delete(e.code)
+  else if(e.code==='Escape')leave()
+  else held.add(e.code)
+ },true)
+ window.addEventListener('blur',()=>{held.clear();if(flight)flight.drag=null})
+ overlay.oncontextmenu=e=>e.preventDefault()
+ overlay.onpointerdown=e=>{
+  if(!flight||e.target!==overlay)return
+  overlay.setPointerCapture(e.pointerId)
+  flight.drag=[e.clientX,e.clientY,e.pointerId]
+ }
+ overlay.onpointermove=e=>{
+  const d=flight?.drag
+  if(!d||d[2]!==e.pointerId)return
+  azimuth-=(e.clientX-d[0])*.005
+  tilt=clip(tilt-(e.clientY-d[1])*.16,0,55)
+  d[0]=e.clientX;d[1]=e.clientY
+ }
+ overlay.onlostpointercapture=()=>{if(flight)flight.drag=null}
+ overlay.onwheel=e=>{if(flight){e.preventDefault();flight.height-=Math.sign(e.deltaY)*2}}
+ function fly(dt){
+  if(!entry.active||!entry.admin||!driving){leave();return}
+  const axis=(a,b)=>Number(held.has(a))-Number(held.has(b))
+  const speed=dt*(held.has('ShiftLeft')||held.has('ShiftRight')?54:16)
+  azimuth+=axis('ArrowLeft','ArrowRight')*dt*1.7
+  tilt=clip(tilt+axis('ArrowUp','ArrowDown')*dt*48,0,55)
+  follow=-Math.PI/2-azimuth
+  const forward=axis('KeyW','KeyS'),right=axis('KeyD','KeyA')
+  const dx=Math.cos(follow),dy=Math.sin(follow),step=speed/Math.max(1,Math.hypot(forward,right))
+  flight.x+=step*(dx*forward-dy*right)
+  flight.y+=step*(dy*forward+dx*right)
+  flight.height=clip(flight.height+axis('KeyE','KeyQ')*speed,2,44)
+  const a=tilt*Math.PI/180
+  range=flight.height/Math.cos(a)
+  X=flight.x+dx*range*Math.sin(a);Y=flight.y+dy*range*Math.sin(a)
  }
  admin.onclick=showAdmin
  panel.querySelector('button').onclick=()=>panel.close()
@@ -81,8 +141,8 @@ const panels=(()=>{
    if(!e.repeat&&['KeyM','Escape'].includes(e.code))toggle()
   }
  },true)
- return {blips,showAdmin,closeMap(){if(!map.hidden)toggle()},get mapOpen(){return !map.hidden},get paused(){return !entry.active||panel.open||!map.hidden||tour},
-  unlock(){hud296.clear();admin.hidden=false},lock(){admin.hidden=true;panel.close();if(tour)stopTour()},
+ return {fly,get free(){return !!flight},blips,showAdmin,closeMap(){if(!map.hidden)toggle()},get mapOpen(){return !map.hidden},get paused(){return !!flight||!entry.active||panel.open||!map.hidden||tour},
+  unlock(){hud296.clear();admin.hidden=false},lock(){leave();admin.hidden=true;panel.close();if(tour)stopTour()},
   saved(ok){$('saved29').textContent=ok?'Pritaikyta visiems':'Nepavyko. Patikrink teises.'}}
 })()
 function spawnFlag(ctx,r){
