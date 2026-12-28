@@ -24,7 +24,7 @@ const citySync=(()=>{
  function clock(dt){
   if(!state){env.elapsed+=dt;return}
   const delta=Math.min(.85,(performance.now()-stamp)/1000)
-  env.elapsed=state.t+delta;env.minutes=(state.minutes+delta*3)%1440
+  env.elapsed=state.t+delta;env.minutes=(state.minutes+delta)%1440
   env.override=state.mode
   for(const k of ['auto','wet','cloud','storm','water','mist'])env[k]=state[k]
   if(state.bolt!==bolt){bolt=state.bolt;if(env.elapsed-bolt<.5)env.delay=.9}

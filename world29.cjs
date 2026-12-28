@@ -23,7 +23,7 @@ module.exports=function world(hub){
   }
   return false
  }
- function setWorld(minutes,weather){base=minutes-seconds()*3;mode=weather}
+ function setWorld(minutes,weather){base=minutes-seconds();mode=weather}
  function tick(drivers){
   const t=seconds(),dt=Math.min(.14,t-last);last=t
   if(t>change){const r=Math.random();auto=r<.57?1:r<.89?2:3;change=t+45+Math.random()*90}
@@ -31,7 +31,7 @@ module.exports=function world(hub){
   const target={water:wet,wet,cloud:wet?.95:.19,storm:+(weather===3),mist:+(weather===4)}
   for(const k in sky)sky[k]+=(target[k]-sky[k])*(1-Math.exp(-dt/(k==='water'?(wet?5:34):2)))
   if(weather===3&&t>=next){bolt=t;next=t+8+Math.random()*9}
-  const state={t,minutes:(base+t*3)%1440,mode,auto,bolt}
+  const state={t,minutes:(base+t)%1440,mode,auto,bolt}
   for(const k in sky)state[k]=+sky[k].toFixed(3)
   cars=step(drivers.map(([id,x,y,a,v,indicator])=>({id,x,y,a,v,indicator})),t,dt,beep,state.minutes)
   const sendCars=frame++%2===0
