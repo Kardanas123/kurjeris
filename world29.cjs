@@ -21,14 +21,9 @@ module.exports=function world(hub){
    if(s.pos&&seconds()>=(s.hornAt||0)){s.hornAt=seconds()+.48;beep(s.pos[0],s.pos[1],s)}
    return true
   }
-  if(p?.setWorld){
-   const {minutes,weather}=p.setWorld
-   const ok=!!s.authorized&&Number.isInteger(minutes)&&minutes>=0&&minutes<1440&&Number.isInteger(weather)&&weather>=0&&weather<=4
-   if(ok){base=minutes-seconds()*3;mode=weather}
-   s.send(JSON.stringify({saved:ok}));return true
-  }
   return false
  }
+ function setWorld(minutes,weather){base=minutes-seconds()*3;mode=weather}
  function tick(drivers){
   const t=seconds(),dt=Math.min(.14,t-last);last=t
   if(t>change){const r=Math.random();auto=r<.57?1:r<.89?2:3;change=t+45+Math.random()*90}
@@ -53,5 +48,5 @@ module.exports=function world(hub){
    return {state,npcs,patrols:(cars.patrols||[]).filter(([,u,v])=>(x-u)**2+(y-v)**2<175**2),tows:(cars.tows||[]).filter(([,u,v])=>(x-u)**2+(y-v)**2<175**2)}
   }
  }
- return {command,tick}
+ return {command,setWorld,tick}
 }

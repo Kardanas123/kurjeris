@@ -1,10 +1,12 @@
 const http = require('node:http')
 const fs = require('node:fs')
 const {WebSocketServer} = require('ws')
+const createAccounts = require('./accounts.cjs')
 
-function createServer(){
+function createServer(accounts = createAccounts()){
   const server = http.createServer((req,res)=>{
     const path = req.url.split('?')[0]
+    if(path.startsWith('/api/'))return accounts.route(req,res,path,disconnect)
     if(path==='/radijas.mp3'){
       const mp3=__dirname+'/public/radijas.mp3'
       return fs.stat(mp3,(err,stat)=>{
@@ -39,36 +41,81 @@ function createServer(){
     res.setHeader('Content-Type',types[file.split('.').pop()])
     fs.createReadStream(__dirname+'/public'+file).on('error',()=>res.writeHead(404).end()).pipe(res)
   })
+  server.requestTimeout=15000
+  server.headersTimeout=10000
   const hub = new WebSocketServer({noServer:true,maxPayload:256})
-  server.on('upgrade',(req,socket,head)=>{
-    if(req.url!=='/ws'||hub.clients.size>=32||
-      !['http://'+req.headers.host,'https://'+req.headers.host].includes(req.headers.origin))
-      return socket.destroy()
-    hub.handleUpgrade(req,socket,head,ws=>hub.emit('connection',ws))
+  const capacity=32
+  let pendingUpgrades=0
+  function disconnect(key){
+    if(!key)return
+    for(const ws of hub.clients){
+      if(ws.sessionKey!==key)continue
+      ws.pos=null
+      ws.close(4001,'Session ended')
+    }
+  }
+  function reject(socket,status){
+    socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`)
+  }
+  server.on('upgrade',async(req,socket,head)=>{
+    socket.on('error',()=>socket.destroy())
+    if(req.url!=='/ws'||req.headers.origin!==accounts.origin)return reject(socket,'403 Forbidden')
+    if(hub.clients.size+pendingUpgrades>=capacity)return reject(socket,'503 Service Unavailable')
+    pendingUpgrades++
+    try{
+      const session=await accounts.authenticate(req)
+      if(socket.destroyed)return
+      if(!session)return reject(socket,'401 Unauthorized')
+      hub.handleUpgrade(req,socket,head,ws=>hub.emit('connection',ws,session))
+    }catch{
+      if(!socket.destroyed)reject(socket,'503 Service Unavailable')
+    }finally{
+      pendingUpgrades--
+    }
   })
   const world=require('./world29.cjs')(hub)
+  // Kiekvienai naujai administratoriaus komandai serveris prieš vykdymą turi
+  // patikrinti DB, ar sesija galioja, paskyra neužblokuota ir is_admin = true.
+  // Meniu matomumas ir ws.player.isAdmin skirti sąsajai. Sėkmingą veiksmą
+  // įrašyk į admin_logs; setWorld patikros ir audito pavyzdys yra logWorldChange.
+  async function adminCommand(ws,command){
+    const {minutes,weather}=command||{}
+    if(!Number.isInteger(minutes)||minutes<0||minutes>=1440||
+      !Number.isInteger(weather)||weather<0||weather>4||ws.adminPending){
+      if(ws.readyState===1)ws.send(JSON.stringify({saved:false}))
+      return
+    }
+    ws.adminPending=true
+    let ok=false
+    try{
+      ok=await accounts.logWorldChange(ws.sessionKey,{minutes,weather})
+      if(ok)world.setWorld(minutes,weather)
+    }catch{
+      console.error('Could not authorize or log set_world')
+    }finally{
+      ws.adminPending=false
+    }
+    if(ws.readyState===1)ws.send(JSON.stringify({saved:ok}))
+  }
   let next=0
-  hub.on('connection',ws=>{
+  hub.on('connection',(ws,session)=>{
+    ws.sessionKey=session.key
+    ws.player=session.player
     ws.id=++next
     ws.budget=40
     ws.last=Date.now()
-    ws.send(JSON.stringify({id:ws.id}))
+    ws.send(JSON.stringify({id:ws.id,player:ws.player}))
     ws.on('error',()=>ws.terminate())
     ws.on('message',(data,binary)=>{
+      if(ws.readyState!==1)return
       if(binary||--ws.budget<0)return ws.terminate()
       let p
       try{p=JSON.parse(data.toString())}catch{return ws.terminate()}
+      if(p&&typeof p==='object'&&Object.hasOwn(p,'setWorld')){
+        void adminCommand(ws,p.setWorld)
+        return
+      }
       if(world.command(ws,p))return
-      if(typeof p?.admin==='string'){
-        const now=Date.now(),ok=now>=(ws.retry||0)&&p.admin===process.env.MAP_PIN
-        ws.authorized=ok;ws.retry=now+1200
-        ws.send(JSON.stringify({admin:ok}));return
-      }
-      if(Array.isArray(p)&&p.length===6){
-        const name=p.pop()
-        if(typeof name!=='string'||!/^([\p{L}\p{N}_. -]){1,18}$/u.test(name)||!name.trim())return ws.terminate()
-        ws.name=name.trim()
-      }
       if(p!==null && (!Array.isArray(p)||p.length!==5||!p.every(Number.isFinite)||
          Math.max(Math.abs(p[0]),Math.abs(p[1]))>50000||Math.abs(p[2])>1e5||
          Math.abs(p[3])>100||![-1,0,1].includes(p[4])))return ws.terminate()
@@ -83,13 +130,54 @@ function createServer(){
       ws.budget=Math.min(40,ws.budget+2)
       const age=Date.now()-ws.last
       if(age>12000)ws.terminate()
-      else if(ws.pos&&age<2500)players.push([ws.id,...ws.pos,ws.name||'Vairuotojas '+ws.id])
+      else if(ws.readyState===1&&ws.pos&&age<2500)players.push([ws.id,...ws.pos,ws.player.nickname])
     }
     const snapshot=world.tick(players)
     for(const ws of hub.clients)if(ws.readyState===1&&ws.bufferedAmount<8192)ws.send(JSON.stringify({players,...snapshot(ws)}))
   }, 66)
-  server.on('close',()=>clearInterval(timer))
+  let checking=false
+  const recheck=setInterval(async()=>{
+    if(checking)return
+    checking=true
+    const clients=[...hub.clients].filter(ws=>ws.readyState===1)
+    try{
+      const sessions=await accounts.activeSessions([...new Set(clients.map(ws=>ws.sessionKey))])
+      for(const ws of clients){
+        if(ws.readyState!==1)continue
+        const player=sessions.get(ws.sessionKey)
+        if(!player){disconnect(ws.sessionKey);continue}
+        if(player.isAdmin!==ws.player.isAdmin||player.nickname!==ws.player.nickname){
+          ws.player=player
+          ws.send(JSON.stringify({player}))
+        }
+      }
+    }catch{
+      for(const ws of clients)if(ws.readyState===1)ws.close(1013,'Session check unavailable')
+    }finally{
+      checking=false
+    }
+  },15000)
+  const cleanup=setInterval(purgeSessions,3600000)
+  function purgeSessions(){
+    accounts.cleanSessions().catch(()=>console.error('Could not clean expired sessions'))
+  }
+  server.once('listening',purgeSessions)
+  server.on('close',()=>{
+    clearInterval(timer)
+    clearInterval(recheck)
+    clearInterval(cleanup)
+    for(const ws of hub.clients)ws.terminate()
+    hub.close()
+    accounts.close().catch(()=>console.error('Could not close PostgreSQL pool'))
+  })
   return server
 }
 module.exports=createServer
-if(require.main===module)createServer().listen(8787,'127.0.0.1',()=>console.log('http://127.0.0.1:8787'))
+if(require.main===module){
+  if(!process.env.DATABASE_URL){
+    console.error('Set DATABASE_URL before starting the server.')
+    process.exitCode=1
+  }else{
+    createServer().listen(8787,'127.0.0.1',()=>console.log('http://127.0.0.1:8787'))
+  }
+}

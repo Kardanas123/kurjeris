@@ -1,41 +1,112 @@
 const entry=(()=>{
- const gate=$('gate'),form=$('joinForm'),field=$('nickname'),button=$('joinBtn'),note=$('joinNote')
- let name='',admin=false,flight=0,asking=false
- const menus=document.querySelectorAll('aside,nav,#tourUI')
+ const gate=$('gate'),form=$('joinForm'),field=$('nickname'),password=$('accountPassword')
+ const button=$('joinBtn'),mode=$('joinMode'),note=$('joinNote'),logout=$('logoutBtn')
+ const menus=document.querySelectorAll('aside,nav,#tourUI,#ride')
+ let player=null,admin=false,flight=0,register=false
+
  function lockMap(locked){for(const elem of menus)elem.inert=locked}
  lockMap(true)
- function loaded(){
-  button.disabled=false;button.textContent='Jungtis';field.disabled=false
-  try{field.value=localStorage.getItem('driverName')||''}catch{}
+
+ function updateForm(busy){
+  for(const control of [field,password,button,mode])control.disabled=busy
+  button.textContent=busy?'Palauk…':register?'Registruotis':'Prisijungti'
+  mode.textContent=register?'Jau turiu paskyrą':'Sukurti paskyrą'
+  password.autocomplete=register?'new-password':'current-password'
  }
- function enter(){
-  if(!driving)toggleDrive()
+
+ function setAdmin(value){
+  if(admin===value)return
+  admin=value
+  if(admin)panels.unlock()
+  else panels.lock()
+ }
+
+ function enter(account){
+  player=account
+  setAdmin(account.isAdmin)
+  lockMap(false)
   gate.hidden=true
+  logout.hidden=false
+  $('logoutNote').textContent=''
+  if(!driving){
+   flight=matchMedia('(prefers-reduced-motion: reduce)').matches?0:3.4
+   document.body.classList.toggle('arrival',flight>0)
+   toggleDrive()
+  }
+  liveDrivers.start()
  }
- form.onsubmit=e=>{
+
+ async function request(path,body){
+  const options=body===undefined?{}:{
+   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+  }
+  const response=await fetch(new URL('api/'+path,location.href),options)
+  const data=await response.json()
+  if(!response.ok)throw Object.assign(new Error(data.error),{status:response.status})
+  return data
+ }
+
+ async function loaded(){
+  try{field.value=localStorage.getItem('driverName')||''}catch{}
+  try{enter(await request('me'))}
+  catch(err){
+   if(err.status!==401)note.textContent='Paskyros paslauga laikinai nepasiekiama.'
+  }finally{updateForm(false)}
+ }
+
+ function signedOut(message){
+  player=null
+  setAdmin(false)
+  if(panels.mapOpen)panels.closeMap()
+  liveDrivers.stop()
+  keys={}
+  hornEnd?.()
+  lockMap(true)
+  gate.hidden=false
+  logout.hidden=true
+  password.value=''
+  register=false
+  updateForm(false)
+  note.textContent=message
+ }
+
+ mode.onclick=()=>{
+  register=!register
+  updateForm(false)
+  note.textContent=register?'Slaptažodžiui naudok bent 15 simbolių.':''
+ }
+ form.onsubmit=async e=>{
   e.preventDefault()
-  const value=field.value.trim().normalize('NFC')
-  if(!/^[\p{L}\p{N}_. -]{1,18}$/u.test(value)){note.textContent='Naudok 1–18 raidžių, skaičių, tarpų arba . _ -';return}
-  note.textContent='';name=value
-  try{localStorage.setItem('driverName',name)}catch{}
-  flight=matchMedia('(prefers-reduced-motion: reduce)').matches?0:3.4
-  document.body.classList.toggle('arrival',flight>0)
-  enter()
+  if(button.disabled)return
+  updateForm(true)
+  note.textContent=''
+  try{
+   const account=await request(register?'register':'login',{nickname:field.value,password:password.value})
+   password.value=''
+   try{localStorage.setItem('driverName',account.nickname)}catch{}
+   enter(account)
+  }catch(err){
+   note.textContent=err.status?err.message:'Nepavyko susisiekti su serveriu.'
+  }finally{updateForm(false)}
  }
- function home(e){
-  if(e.code!=='Home'||e.repeat||!ready||asking)return
-  if(!driving||admin||flight>0)return
-  e.preventDefault();e.stopImmediatePropagation()
-  const password=prompt('Administratoriaus slaptažodis')
-  if(password===null)return
-  asking=true
-  liveDrivers.verify(password,ok=>{
-   asking=false
-   if(!ok){alert('Neteisingas slaptažodis arba nėra ryšio.');return}
-   admin=true;panels.unlock()
-  })
+ logout.onclick=async()=>{
+  logout.disabled=true
+  try{
+   await request('logout',{})
+   signedOut('')
+  }catch{
+   $('logoutNote').textContent='Nepavyko atsijungti. Bandyk dar kartą.'
+  }finally{logout.disabled=false}
  }
- window.addEventListener('keydown',home,true)
+
+ window.addEventListener('keydown',e=>{
+  if(e.code!=='Home'||e.repeat||!player||!admin)return
+  if(panels.showAdmin()){
+   e.preventDefault()
+   e.stopImmediatePropagation()
+  }
+ },true)
+
  function camera(dt){
   if(flight<=0)return
   flight=Math.max(0,flight-dt)
@@ -43,5 +114,18 @@ const entry=(()=>{
   range+=225*k*k;tilt-=32*k;azimuth+=1.24*k
   if(!flight)document.body.classList.remove('arrival')
  }
- return {loaded,camera,lock(){if(admin){admin=false;panels.lock()}},get name(){return name},get admin(){return admin},get flying(){return flight>0}}
+ return {
+  loaded,camera,signedOut,
+  async sessionEnded(){
+   if(logout.disabled)return
+   const account=player
+   try{await request('me')}
+   catch(err){if(err.status===401&&player===account)signedOut('Sesija baigėsi. Prisijunk iš naujo.')}
+  },
+  updatePlayer(account){if(player){player=account;setAdmin(account.isAdmin)}},
+  clearPermissions(){setAdmin(false)},
+  get active(){return !!player},
+  get admin(){return admin},
+  get flying(){return flight>0}
+ }
 })()

@@ -1,10 +1,12 @@
 [Unit]
 Description=Panevezys multiplayer
-After=network.target
+After=network-online.target
+Wants=network-online.target
 
 [Service]
 DynamicUser=yes
 WorkingDirectory=/opt/panevezys
+EnvironmentFile=/etc/panevezys.env
 ExecStart=/usr/bin/node /opt/panevezys/server.cjs
 Restart=on-failure
 NoNewPrivileges=yes

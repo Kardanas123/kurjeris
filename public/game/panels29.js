@@ -23,12 +23,16 @@ const panels=(()=>{
   keys={};hornEnd?.();car.v=car.side=car.yaw=car.steer=0
  }
  function showAdmin(){
-  if(!entry.admin||!driving||tour||!map.hidden)return
+  if(!entry.admin||!driving)return false
+  if(tour)stopTour()
+  if(!map.hidden)toggle()
+  if(panel.open)return true
   pause()
   $('time29').value=[Math.floor(env.minutes/60),Math.floor(env.minutes%60)].map(n=>String(n).padStart(2,'0')).join(':')
   $('sky29').selectedIndex=env.override
   $('saved29').textContent=''
   panel.showModal()
+  return true
  }
  admin.onclick=showAdmin
  panel.querySelector('button').onclick=()=>panel.close()
@@ -70,14 +74,14 @@ const panels=(()=>{
  const stopMap=mapControls296(map,()=>view,refresh,toggle)
  addEventListener('resize',refresh)
  addEventListener('keydown',e=>{
-  if(!driving)return
+  if(!driving||!entry.active)return
   if(panel.open){e.stopImmediatePropagation();return}
   if(e.code==='KeyM'||!map.hidden){
    e.stopImmediatePropagation();e.preventDefault()
    if(!e.repeat&&['KeyM','Escape'].includes(e.code))toggle()
   }
  },true)
- return {blips,get mapOpen(){return !map.hidden},get paused(){return panel.open||!map.hidden||tour},
+ return {blips,showAdmin,closeMap(){if(!map.hidden)toggle()},get mapOpen(){return !map.hidden},get paused(){return !entry.active||panel.open||!map.hidden||tour},
   unlock(){hud296.clear();admin.hidden=false},lock(){admin.hidden=true;panel.close();if(tour)stopTour()},
   saved(ok){$('saved29').textContent=ok?'Pritaikyta visiems':'Nepavyko. Patikrink teises.'}}
 })()

@@ -198,7 +198,7 @@ function toggleDrive(){if(driving)return;stopTour();
 $('drive').onclick=$('exit').onclick=toggleDrive
 $('alt').onchange=()=>{$('legend').hidden=!$('alt').checked;draw()}
 c.addEventListener('pointermove',e=>{if(!driving){let x=X+(e.clientX-W/2)/z,y=Y+(e.clientY-H/2)/z;$('spot').textContent=x>=-8400&&x<=4800&&y>=-5100&&y<=5100?'≈ '+elev(x,y).toFixed(1)+' m · '+(['OSM / papildyta', 'Asfaltas','Kieta danga','Kita danga','Želdynai'][survey(x,y)]):'Už modelio ribų'}})
-addEventListener('keydown',e=>{if(!driving)return;e.preventDefault();if(tour&&['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown'].includes(e.code))stopTour();if(tour&&e.code=='ArrowRight')viewPlace(spotIndex+1);if(tour&&e.code=='ArrowLeft')viewPlace(spotIndex-1);if(e.code==='KeyH'&&!e.repeat&&!tour){allowSound();liveDrivers.send({horn:true});horn(true)};if(e.code=='Escape'){if(tour)stopTour()}
+addEventListener('keydown',e=>{if(!driving||!entry.active)return;e.preventDefault();if(tour&&['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown'].includes(e.code))stopTour();if(tour&&e.code=='ArrowRight')viewPlace(spotIndex+1);if(tour&&e.code=='ArrowLeft')viewPlace(spotIndex-1);if(e.code==='KeyH'&&!e.repeat&&!tour){allowSound();liveDrivers.send({horn:true});horn(true)};if(e.code=='Escape'){if(tour)stopTour()}
  else if(!tour&&!e.repeat&&e.code==='KeyR'){allowSound();radioToggle()}
  else if(!tour&&!e.repeat&&(e.code==='KeyQ'||e.code==='KeyE')){allowSound();setIndicator(e.code==='KeyQ'?-1:1)}
  else if(!tour&&!e.repeat&&e.code==='KeyF'){spawn();resetCam()}else keys[e.code]=1})

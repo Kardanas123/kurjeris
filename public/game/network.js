@@ -3,14 +3,8 @@ const liveDrivers=(()=>{
  status.id='online296'
  document.querySelector('.tools22').append(status)
  const peers=new Map()
- let self,ws,last,backoff=1000,reply
+ let self,ws,last,backoff=1000,retry,connected=false
  const labels=new Map()
- function verify(admin,cb){
-  if(ws.readyState!==1)return cb(false)
-  const timer=setTimeout(()=>{reply=null;cb(false)},5000)
-  reply=ok=>{clearTimeout(timer);reply=null;cb(ok)}
-  ws.send(JSON.stringify({admin}))
- }
  function tags(camera,T,height){
   for(const [id,l] of labels)if(!peers.has(id)){l.remove();labels.delete(id)}
   for(const p of peers.values()){
@@ -26,17 +20,25 @@ const liveDrivers=(()=>{
   }
  }
  function connect(){
+  if(!entry.active||ws)return
   status.textContent='Jungiamasi…'
-  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+new URL('ws',location.href).pathname)
+  const url=new URL('ws',location.href)
+  url.protocol=location.protocol==='https:'?'wss:':'ws:'
+  const socket=ws=new WebSocket(url)
   last=performance.now()
-  ws.onmessage=e=>{
+  socket.onmessage=e=>{
+   if(ws!==socket)return
    last=performance.now()
    const msg=JSON.parse(e.data);hud296.packet(e.data,msg.players?.length)
    if('saved' in msg){panels.saved(msg.saved);return}
+   if(msg.player){
+    if(msg.id){self=msg.id;backoff=1000;connected=true}
+    entry.updatePlayer(msg.player)
+    return
+   }
    citySync.receive(msg)
    if(msg.beep)return
-   if('admin' in msg){reply?.(msg.admin);return}
-   if(msg.id){self=msg.id;backoff=1000;return}
+   if(!Array.isArray(msg.players))return
    const seen=new Set()
    for(const [id,x,z,a,v,indicator,name] of msg.players){
     if(id===self)continue
@@ -53,18 +55,33 @@ const liveDrivers=(()=>{
    const label='● '+msg.players.length+' / 32'
    if(status.textContent!==label)status.textContent=label
   }
-  ws.onclose=()=>{
-   peers.clear();if(driving&&panels.mapOpen)panels.blips();citySync.clear();entry.lock()
+  socket.onclose=async event=>{
+   if(ws!==socket)return
+   const checkSession=!connected||event.code===4001
+   ws=null;connected=false
+   peers.clear();if(driving&&panels.mapOpen)panels.blips();citySync.clear();entry.clearPermissions()
    status.textContent='Jungiamasi…'
-   setTimeout(connect,backoff);backoff=Math.min(10000,backoff*2)
+   if(checkSession)await entry.sessionEnded()
+   if(!entry.active||ws)return
+   retry=setTimeout(connect,backoff);backoff=Math.min(10000,backoff*2)
   }
  }
- document.addEventListener("DOMContentLoaded",connect,{once:true})
+ function start(){
+  clearTimeout(retry)
+  connect()
+ }
+ function stop(){
+  clearTimeout(retry)
+  const socket=ws
+  ws=null;connected=false;self=null;backoff=1000
+  socket?.close()
+  peers.clear();citySync.clear();status.textContent=''
+ }
  setInterval(()=>{
   if(!ws)return
   if(performance.now()-last>6000){ws.close();return}
-  if(ws.readyState===1&&ws.bufferedAmount<1024)
-   ws.send(JSON.stringify(driving&&car?[car.x,car.y,car.a,car.v||0,car.indicator||0,entry.name||'Admin']:null))
+  if(connected&&ws.readyState===1&&ws.bufferedAmount<1024)
+   ws.send(JSON.stringify(driving&&car?[car.x,car.y,car.a,car.v||0,car.indicator||0]:null))
  },66)
  function radar(ctx){
   ctx.save()
@@ -117,8 +134,8 @@ const liveDrivers=(()=>{
   return [x,y]
  }
  function send(data){
-  if(ws.readyState!==1)return false
+  if(!connected||ws?.readyState!==1)return false
   ws.send(JSON.stringify(data));return true
  }
- return {world,radar,spawn,verify,tags,send,players:()=>peers.values()}
+ return {world,radar,spawn,start,stop,tags,send,players:()=>peers.values()}
 })()
