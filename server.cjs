@@ -141,10 +141,11 @@ function createServer(accounts = createAccounts()){
     const roster=JSON.stringify(players)
     for(const ws of hub.clients)if(ws.readyState===1&&ws.bufferedAmount<8192){
       const packet=snapshot(ws)
+      if(!ws.radioAt||Date.now()-ws.radioAt>=10000)packet.radioMs=ws.radioAt=Date.now()
       if(ws.lastRoster!==roster||Date.now()-ws.rosterTime>=1000){
         packet.players=players;ws.lastRoster=roster;ws.rosterTime=Date.now()
       }
-      if(packet.players||packet.state||packet.server)ws.send(JSON.stringify(packet))
+      if(packet.radioMs||packet.players||packet.state||packet.server)ws.send(JSON.stringify(packet))
     }
   }, 66)
   let checking=false

@@ -1,4 +1,4 @@
-// Local radio. Keep playback inside the key gesture, seek once metadata arrives.
+// Shared broadcast clock, independent of in-game time and local device clocks.
 const radioLogo=document.createElement('img'),radioNote=document.createElement('span'),indicators=document.createElement('span')
 radioLogo.src='game/radio.avif';radioLogo.alt='Flash FM';radioLogo.id='radioLogo';radioLogo.hidden=true
 radioNote.id='radioNote';indicators.id='indicators'
@@ -12,7 +12,27 @@ function placeRadio(){
  radioBadge.style.top=Math.max(2,radar.offsetTop-60)+'px'
 }
 addEventListener('resize',()=>requestAnimationFrame(placeRadio))
-let station=null,noteTimeout,previousFraction=-1
+let station=null,noteTimeout
+let radioEpoch=null
+function radioClock(ms){
+ if(!Number.isFinite(ms))return
+ radioEpoch=ms-performance.now()
+ if(station)alignRadio(station)
+}
+function alignRadio(a){
+ const duration=a.duration
+ if(station!==a||radioEpoch===null||!Number.isFinite(duration)||duration<=0||a.seeking)return
+ const live=((radioEpoch+performance.now())/1000)%duration
+ const diff=Math.abs(live-a.currentTime)
+ if(!a.tuned||Math.min(diff,duration-diff)>.45){
+  a.tuned=true
+  a.currentTime=live
+ }
+ a.volume=hud296.radioGain
+}
+document.addEventListener('visibilitychange',()=>{
+ if(station&&!document.hidden)alignRadio(station)
+})
 function radioStop(){
  const a=station;station=null
  if(a){a.pause();a.removeAttribute('src');a.load()}
@@ -37,14 +57,13 @@ function radioToggle(){
   a.onloadedmetadata=()=>{
    if(station!==a)return
    if(!Number.isFinite(a.duration)||a.duration<=0){fail();return}
-   let f=Math.random()
-   if(Math.abs(f-previousFraction)<.12)f=(f+.43)%1
-   previousFraction=f
-   a.currentTime=f*a.duration*.98
+   alignRadio(a)
   }
   a.onplaying=()=>{
-   if(station!==a||!radioBadge.hidden)return
-   a.volume=hud296.radioGain;radioLogo.hidden=false
+   if(station!==a)return
+   alignRadio(a)
+   if(!radioBadge.hidden)return
+   radioLogo.hidden=false
    $('ride').classList.add('radioOn');radioBadge.hidden=false;placeRadio()
   }
   a.src=path;a.play().catch(fail)

@@ -36,6 +36,7 @@ const liveDrivers=(()=>{
     entry.updatePlayer(msg.player)
     return
    }
+   if(msg.radioMs)radioClock(msg.radioMs)
    citySync.receive(msg)
    if(msg.beep)return
    if(!Array.isArray(msg.players))return
