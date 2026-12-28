@@ -8,22 +8,22 @@ const citySync=(()=>{
   }
   if(m.state){state=m.state;stamp=performance.now()}
   if(m.server)hud296.data.server=m.server
+  if(m.patrols)citySync.patrols=m.patrols
+  if(m.tows)citySync.tows=m.tows
   if(!m.npcs)return
-  citySync.patrols=m.patrols||[]
-  citySync.tows=m.tows||[]
   const seen=new Set()
   for(const [id,i,u,v,r,s,indicator,turn,wreck,push,trailer,parking] of m.npcs){
    const x=u/100,z=v/100,angle=r/1000
    seen.add(id)
    let c=cars.get(id)
    if(!c){c={id,i,x,z,angle};cars.set(id,c)}
-   Object.assign(c,{parking,received:stamp,tx:x,tz:z,ta:angle,trailerTarget:trailer==null?angle:trailer/1000,v:s/10,indicator,turn,wreck,push})
+   Object.assign(c,{parking,received:performance.now(),tx:x,tz:z,ta:angle,trailerTarget:trailer==null?angle:trailer/1000,v:s/10,indicator,turn,wreck,push})
   }
   for(const id of cars.keys())if(!seen.has(id))cars.delete(id)
  }
  function clock(dt){
   if(!state){env.elapsed+=dt;return}
-  const delta=Math.min(.4,(performance.now()-stamp)/1000)
+  const delta=Math.min(.85,(performance.now()-stamp)/1000)
   env.elapsed=state.t+delta;env.minutes=(state.minutes+delta*3)%1440
   env.override=state.mode
   for(const k of ['auto','wet','cloud','storm','water','mist'])env[k]=state[k]
@@ -48,5 +48,5 @@ const citySync=(()=>{
   }
   return result
  }
- return {receive,clock,nearby,clear:()=>cars.clear()}
+ return {receive,clock,nearby,clear:()=>{cars.clear();citySync.tows=[];citySync.patrols=[]}}
 })()

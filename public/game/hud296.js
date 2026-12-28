@@ -1,8 +1,20 @@
+let graphics34=matchMedia('(any-pointer:coarse)').matches?0:1
+try{const q=localStorage.getItem('graphics34');if(['0','1','2'].includes(q))graphics34=+q}catch{}
 const hud296=(()=>{
  const icon=$('audio15'),tools=icon.parentElement
  const mixer=document.createElement('section')
  mixer.id='mixer296';mixer.hidden=true
  mixer.innerHTML='<strong>Nustatymai</strong><span>Garsumas</span><input aria-label="Garsumas" type="range" min="0" max="100"><output></output><span>Radijas</span><input aria-label="Radijo garsumas" type="range" min="0" max="100"><output></output>'
+ const radioValue=mixer.lastChild
+ mixer.insertAdjacentHTML('beforeend','<span>Grafika</span><select aria-label="Grafika"><option>Našumas</option><option>Subalansuota</option><option>Aukšta</option></select>')
+ const quality=mixer.querySelector('select')
+ quality.selectedIndex=graphics34
+ quality.onkeydown=e=>e.stopPropagation()
+ quality.onchange=()=>{
+  graphics34=quality.selectedIndex
+  try{localStorage.setItem('graphics34',graphics34)}catch{}
+  world?.invalidate()
+ }
  tools.append(mixer)
  const slider=mixer.querySelector('input')
  mixer.setAttribute('aria-label','Nustatymai')
@@ -22,7 +34,7 @@ const hud296=(()=>{
   level=Number(slider.value)/100
   env.muted=!level
   slider.nextElementSibling.value=slider.value+'%'
-  mixer.lastChild.value=radio.value+'%'
+  radioValue.value=radio.value+'%'
   audioLevel()
   if(station)station.volume=radio.value/100*level
  }
@@ -82,7 +94,7 @@ const hud296=(()=>{
    })
   }
   if(!box.hidden)box.textContent=[
-   'DEV  /  33.4     '+(panels.mapOpen?'MAP':tour?'3D':panels.paused?'AFK':'LIVE'),
+   'DEV  /  34.0     '+(panels.mapOpen?'MAP':tour?'3D':panels.paused?'AFK':'LIVE'),
    Math.round(data.frames/seconds)+' FPS   max '+data.peak.toFixed(1)+' ms',
    'X '+car.x.toFixed(1)+'  Z '+car.y.toFixed(1)+'  '+Math.round(car.v*3.6)+' km/h',
    'Žaidėjai '+n('players')+'   šalia '+n('remote'),

@@ -1,27 +1,33 @@
 function streamGround(T,scene,height,renderer,shared){
- const cached=new Map(),cellSize=60,texSize=compact32?448:640
+ const rails=railings34(T,height)
+ const cached=new Map(),cellSize=60
  let lastCX=Infinity,lastCY=Infinity,oldAngle=0,oldVelocity=0,oldRange=0,oldAspect=0,waiting=[],done=0,buildMs=0
- function remove(k,t){scene.remove(t);t.geometry.dispose();t.material.map.dispose();t.material.map.image.width=1;t.material.dispose();cached.delete(k)}
+ function remove(k,t){scene.remove(t);for(const child of t.children)child.dispose();t.geometry.dispose();t.material.map.dispose();t.material.map.image.width=1;t.material.dispose();cached.delete(k)}
  function clear(){for(let [k,t] of cached)remove(k,t);lastCX=Infinity;waiting=[]}
  function make({i,j,k}){
+ const texSize=[320,448,576][graphics34]
  const began=performance.now()
  let x=i*cellSize,y=j*cellSize
  const paper=document.createElement('canvas');paper.width=paper.height=texSize
  paintGround(paper.getContext('2d',{alpha:false}),x+30,y+30,(texSize-4)/cellSize,texSize,texSize,1)
  const texture=new T.CanvasTexture(paper);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=2
  texture.offset.set(2/texSize,2/texSize);texture.repeat.setScalar((texSize-4)/texSize)
- const geometry=new T.PlaneGeometry(cellSize,cellSize,12,12);geometry.rotateX(-Math.PI/2)
+ const depth=channel34(x,y),steps=depth?36:12
+ const geometry=new T.PlaneGeometry(cellSize,cellSize,steps,steps);geometry.rotateX(-Math.PI/2)
  const pos=geometry.attributes.position
- for(let n=0;n<pos.count;n++)pos.setY(n,height(x+30+pos.getX(n),y+30+pos.getZ(n)))
+ for(let n=0;n<pos.count;n++){
+  const u=x+30+pos.getX(n),v=y+30+pos.getZ(n)
+  pos.setY(n,height(u,v)-(depth?depth(u,v):0))
+ }
  geometry.computeVertexNormals()
  let obj=new T.Mesh(geometry,wetAsphalt(T,texture,shared));obj.position.set(x+30,0,y+30);obj.receiveShadow=true
- scene.add(obj);cached.set(k,obj);renderer.initTexture(texture);done++;buildMs+=performance.now()-began
+ rails(obj,x,y);scene.add(obj);cached.set(k,obj);renderer.initTexture(texture);done++;buildMs+=performance.now()-began
  }
  function ensure(aspect){
  const follow=-Math.PI/2-azimuth
  if(Math.hypot(X-lastCX,Y-lastCY)>3||Math.abs(oldAngle-follow)>.105||Math.abs(car.v-oldVelocity)>4||Math.abs(range-oldRange)>1.5||aspect!==oldAspect){
  oldRange=range;lastCX=X;lastCY=Y;oldAngle=follow;oldVelocity=car.v;oldAspect=aspect
- const camHalf=20*Math.PI/180,fx=Math.cos(follow),fy=Math.sin(follow),far=Math.min(123,range*Math.sin(camHalf)/Math.cos(tilt*Math.PI/180+camHalf)),width=(range+far*Math.sin(tilt*Math.PI/180))*Math.tan(camHalf)*aspect,reach=Math.min(116,width+12),ahead=Math.max(0,car.v)*.85
+ const camHalf=20*Math.PI/180,fx=Math.cos(follow),fy=Math.sin(follow),far=Math.min([85,105,123][graphics34],range*Math.sin(camHalf)/Math.cos(tilt*Math.PI/180+camHalf)),width=(range+far*Math.sin(tilt*Math.PI/180))*Math.tan(camHalf)*aspect,reach=Math.min(116,width+12),ahead=Math.max(0,car.v)*.85
  const radius=Math.ceil((Math.hypot(reach,far+ahead)+55)/cellSize),cx=Math.floor(X/cellSize),cy=Math.floor(Y/cellSize)
  let wanted=new Set();waiting=[]
  for(let i=cx-radius;i<=cx+radius;i++)for(let j=cy-radius;j<=cy+radius;j++){
@@ -34,7 +40,7 @@ function streamGround(T,scene,height,renderer,shared){
  for(let [k,t] of cached)if(!wanted.has(k)&&Math.hypot(t.position.x-X,t.position.z-Y)>reach+28)remove(k,t)
  waiting.sort((a,b)=>Number(b.urgent)-Number(a.urgent)||a.score-b.score)
  }
- if(waiting.length){const cold=!cached.size||waiting.length>cached.size,start=performance.now();do{make(waiting.shift())}while(waiting[0]?.urgent&&(cold||performance.now()-start<2))}
+ if(waiting.length){const cold=!cached.size||waiting.length>cached.size,start=performance.now();do{make(waiting.shift())}while(waiting[0]?.urgent&&(cold&&performance.now()-start<6||performance.now()-start<1))}
  }
  return {ensure,clear,stats:()=>[cached.size,done,waiting.length,+buildMs.toFixed(2)]}
 }

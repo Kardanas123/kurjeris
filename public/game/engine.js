@@ -1,11 +1,8 @@
 function makeWorld(){
- const T=THREE,renderer=new T.WebGLRenderer({canvas:$('scene'),antialias:true,alpha:false})
+ const T=THREE,renderer=new T.WebGLRenderer({canvas:$('scene'),antialias:false,powerPreference:"high-performance",alpha:false})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(48,1,.25,40000)
  scene.background=new T.Color(0xc9dcd9);scene.fog=new T.Fog(0xc9dcd9,200,440)
  const key=new T.DirectionalLight(0xffefd7,2.65);key.position.set(-5,8,-4)
- renderer.shadowMap.autoUpdate=false;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
- key.castShadow=true;key.shadow.mapSize.set(1024,1024)
- Object.assign(key.shadow.camera,{left:-108,right:108,top:108,bottom:-108,near:.1,far:420});key.shadow.camera.updateProjectionMatrix();key.shadow.bias=-.00049;key.shadow.normalBias=.18
  scene.add(key.target)
  const sky=new T.HemisphereLight(0xe5f0ff,0xb6a79b,1.47);scene.add(key,sky)
  const ground=document.createElement('canvas'),ctx=ground.getContext('2d',{alpha:false})
@@ -81,7 +78,7 @@ function makeWorld(){
  const onlineCars=liveDrivers.world(T,scene,height,van,paint,skin33)
  const shared=skyField(T),signals=traffic17(T,scene,height),moving=cityTraffic(T,scene,height);let shadeAt=-100,ratio=0,shadowTour=null
  const climate=atmosphere(T,scene,van,key,sky,renderer,body,front299),stream=streamGround(T,scene,height,renderer,shared);let switching=false;const squareSet=squareFabric(T,scene,height);const updateTrees=treesFor(scene,T,height);const houses=cityObjects(T,scene,height);function bake(side,amp){
- if(ground.width===1)ground.width=ground.height=Math.min(3072,renderer.capabilities.maxTextureSize);size=side;mult=amp
+ if(ground.width===1)ground.width=ground.height=Math.min([1536,2048,2560][graphics34],renderer.capabilities.maxTextureSize);size=side;mult=amp
  cx=side>=13200?-1800:Math.round(X/15)*15;cy=side>=13200?0:Math.round(Y/15)*15
  paintGround(ctx,cx,cy,ground.width/side,ground.width,ground.width,1)
  tex.needsUpdate=true;oldReady=ready
@@ -103,7 +100,7 @@ function makeWorld(){
  if(!size||Math.hypot(X-cx,Y-cy)>105)bake(820,1)
  }
  else{mult=1;if(range<80)stream.ensure(aspect)}
- const quality=Math.min(devicePixelRatio,1.15,Math.sqrt(1760000/(W*H)))*(tour?1:perf.scale)
+ const quality=Math.min(devicePixelRatio,[.77,1,1.15][graphics34],Math.sqrt([760000,1350000,2073600][graphics34]/(W*H)))*(tour?1:perf.scale)
  if(camera.aspect!==aspect||ratio!==quality||renderer.domElement.width!==Math.floor(W*quality)||renderer.domElement.height!==Math.floor(H*quality)){
  ratio=quality;renderer.setPixelRatio(quality);renderer.setSize(W,H,false);camera.aspect=aspect
  }
@@ -140,7 +137,7 @@ function makeWorld(){
  let dx=128*Math.cos(phase),dy=55+Math.max(0,Math.sin(phase))*125,dz=73
  key.position.set(x+dx,h+dy,y+dz);key.target.position.set(x,h,y)
  shared.sunVec.value.set(dx,dy,dz).normalize()
- renderer.shadowMap.needsUpdate=true
+
  }
  renderer.render(scene,camera);liveDrivers.tags(camera,T,height)
  }
@@ -158,7 +155,7 @@ function tick(t){
  let dt=clip((t-last)/1000,0,.1);last=t
  let n=Math.max(1,Math.ceil(dt*90));if(!panels.paused)for(let i=0;i<n;i++)step(dt/n);else if(tour)citySync.clock(dt)
  if(!tour){
- frameRate(t);updateWeather(dt);trail(dt);entry.camera(dt);updateRadar()
+ frameRate(t);updateWeather(dt);trail(dt);entry.camera(dt);if(t-radarTime>32){radarTime=t;updateRadar()}
  let b=car,link=closest(b.x,b.y)
  const name=link?.o.n
  if(name&&name!==b.street){

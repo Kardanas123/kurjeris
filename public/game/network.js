@@ -24,12 +24,13 @@ const liveDrivers=(()=>{
   status.textContent='Jungiamasi…'
   const url=new URL('ws',location.href)
   url.protocol=location.protocol==='https:'?'wss:':'ws:'
-  const socket=ws=new WebSocket(url)
+  const socket=ws=new WebSocket(url),codec=delta34()
+  socket.onopen=()=>socket.send('{"delta34":true}')
   last=performance.now()
   socket.onmessage=e=>{
    if(ws!==socket)return
    last=performance.now()
-   const msg=JSON.parse(e.data);hud296.packet(e.data,msg.players?.length)
+   const msg=codec.unpack(JSON.parse(e.data));hud296.packet(e.data,msg.players?.length)
    if('saved' in msg){panels.saved(msg.saved);return}
    if(msg.player){
     if(msg.id){self=msg.id;backoff=1000;connected=true}
@@ -82,8 +83,10 @@ const liveDrivers=(()=>{
  setInterval(()=>{
   if(!ws)return
   if(performance.now()-last>6000){ws.close();return}
-  if(connected&&ws.readyState===1&&ws.bufferedAmount<1024)
-   ws.send(JSON.stringify(driving&&car?[+car.x.toFixed(2),+car.y.toFixed(2),+car.a.toFixed(4),+(car.v||0).toFixed(2),car.indicator||0,garage33.id]:null))
+  if(connected&&ws.readyState===1&&ws.bufferedAmount<1024){
+    const pos=JSON.stringify(driving&&car?[+car.x.toFixed(2),+car.y.toFixed(2),+car.a.toFixed(4),+(car.v||0).toFixed(2),car.indicator||0,garage33.id]:null),now=performance.now()
+    if(pos!==ws.previous||now-ws.posAt>1000){ws.send(pos);ws.previous=pos;ws.posAt=now}
+   }
  },66)
  function radar(ctx){
   ctx.save()
