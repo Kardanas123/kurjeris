@@ -56,7 +56,7 @@ const ordersClient=(()=>{
  async function notify(){
   if(!alerts||env.muted||!soundBus||soundBus.state!=='running'||document.hidden)return
   try{
-   clipPromise??=fetch('game/new-order.wav').then(r=>r.arrayBuffer()).then(bytes=>soundBus.decodeAudioData(bytes))
+   clipPromise??=fetch('game/new-order.wav?v=2').then(r=>r.arrayBuffer()).then(bytes=>soundBus.decodeAudioData(bytes))
    const buffer=await clipPromise
    if(!alerts||active||env.muted||document.hidden)return
    const source=soundBus.createBufferSource()
