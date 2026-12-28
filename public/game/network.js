@@ -56,10 +56,13 @@ const liveDrivers=(()=>{
     return
    }
    if(msg.flip){
-    const [a,b,time]=msg.flip
+    const [a,b,time,...motions]=msg.flip
     for(const id of [a,b]){
      const target=id===self?car:peers.get(id)
-     if(target)target.flip={start:performance.now(),duration:Math.abs(time)*1000,dir:(id===a?1:-1)*Math.sign(time)}
+     const motion=motions.length?motions[id===a?0:1]:[(id===a?1:-1)*Math.sign(time),0,.45,1.5]
+     if(!target||!motion)continue
+     const [dir,forward,power,duration]=motion
+     target.flip={start:performance.now(),duration:duration*1000,dir,forward,power}
     }
     return
    }
@@ -127,9 +130,23 @@ const liveDrivers=(()=>{
   if(!p.flip)return
   const t=(performance.now()-p.flip.start)/p.flip.duration
   if(t>=1){delete p.flip;return}
-  const angle=p.flip.dir*Math.PI*2*t
+  const {dir,forward,power,duration}=p.flip
+  // Rotate around the cabin centre. Use the projected hull as the ground limit.
+  const u=Math.min(1,t/.78),settle=Math.max(0,(t-.78)/.22)
+  const progress=u+(.22+.12*power)*u*(1-u)
+  const rebound=Math.sin(settle*Math.PI*2)*(1-settle)**2
+  const angle=dir*(2*Math.PI*progress+.21*rebound)
+  const pitch=forward*((.12+.14*power)*Math.sin(2*Math.PI*u)*(1-u)+.09*rebound)
+  const half=.74
+  const support=Math.abs(Math.sin(pitch))*2.13+Math.abs(Math.cos(pitch))*
+   (half*Math.abs(Math.cos(angle))+.9*Math.abs(Math.sin(angle)))
+  const air=duration*.00078
+  const rise=4.905*air*air*u*(1-u)
+  const bounce=.13*4*settle*(1-settle)
+  obj.position.y+=Math.max(support,half+rise)+bounce
+  obj.rotateZ(pitch)
   obj.rotateX(angle)
-  obj.position.y+=Math.sin(Math.PI*t)*1.95
+  obj.translateY(-half)
  }
  function world(T,scene,height,van,paint,skin33){
   const model=van.clone(true),models=new Map()

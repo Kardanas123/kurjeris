@@ -29,8 +29,17 @@ test('roll finishes upright without residual height or angle',()=>{
  const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'../public/game/network.js'),'utf8')
  let now=0
  const roll=require('node:vm').runInNewContext('('+source.slice(source.indexOf('function roll('),source.indexOf('function world('))+')',{performance:{now:()=>now}})
- const car={flip:{start:0,duration:1000,dir:1}}
- const frame=()=>{const obj={position:{y:0},angle:0,rotateX(a){this.angle=a}};roll(obj,car);return obj}
- now=500;assert.equal(frame().angle,Math.PI);assert.ok(frame().position.y>1.5)
- now=1001;assert.equal(frame().angle,0);assert.equal(frame().position.y,0);assert.ok(!car.flip)
+ const car={flip:{start:0,duration:1500,dir:1,power:.6,forward:.5}}
+ const frame=()=>{const obj={position:{y:0},angle:0,rotateX(a){this.angle=a},rotateZ(a){this.pitch=a},translateY(d){this.position.y+=d*Math.cos(this.angle)*Math.cos(this.pitch)}};roll(obj,car);return obj}
+ now=585;assert.ok(frame().angle>Math.PI);assert.ok(frame().position.y>1.5)
+ for(now=0;now<1500;now+=10)assert.ok(frame().position.y>=0)
+ now=1501;assert.equal(frame().angle,0);assert.equal(frame().position.y,0);assert.ok(!car.flip)
+})
+test('side impact can roll only the struck car',()=>{
+ const a=player(1,0,-3,25,Math.PI/2),b=player(2,0,0,0)
+ contacts()([a,b],0)
+ const packet=a.messages[1].flip
+ assert.equal(packet[3],null)
+ assert.ok(packet[4][3]>1)
+ assert.deepEqual(packet,b.messages[1].flip)
 })
