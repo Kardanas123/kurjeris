@@ -1,0 +1,40 @@
+function streamGround(T,scene,height,renderer,shared){
+ const cached=new Map(),cellSize=60,texSize=640
+ let lastCX=Infinity,lastCY=Infinity,oldAngle=0,oldVelocity=0,oldRange=0,oldAspect=0,waiting=[],done=0,buildMs=0
+ function remove(k,t){scene.remove(t);t.geometry.dispose();t.material.map.dispose();t.material.map.image.width=1;t.material.dispose();cached.delete(k)}
+ function clear(){for(let [k,t] of cached)remove(k,t);lastCX=Infinity;waiting=[]}
+ function make({i,j,k}){
+ const began=performance.now()
+ let x=i*cellSize,y=j*cellSize
+ const paper=document.createElement('canvas');paper.width=paper.height=texSize
+ paintGround(paper.getContext('2d',{alpha:false}),x+30,y+30,(texSize-4)/cellSize,texSize,texSize,1)
+ const texture=new T.CanvasTexture(paper);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=2
+ texture.offset.set(2/texSize,2/texSize);texture.repeat.setScalar((texSize-4)/texSize)
+ const geometry=new T.PlaneGeometry(cellSize,cellSize,12,12);geometry.rotateX(-Math.PI/2)
+ const pos=geometry.attributes.position
+ for(let n=0;n<pos.count;n++)pos.setY(n,height(x+30+pos.getX(n),y+30+pos.getZ(n)))
+ geometry.computeVertexNormals()
+ let obj=new T.Mesh(geometry,wetAsphalt(T,texture,shared));obj.position.set(x+30,0,y+30);obj.receiveShadow=true
+ scene.add(obj);cached.set(k,obj);renderer.initTexture(texture);done++;buildMs+=performance.now()-began
+ }
+ function ensure(aspect){
+ const follow=-Math.PI/2-azimuth
+ if(Math.hypot(X-lastCX,Y-lastCY)>3||Math.abs(oldAngle-follow)>.105||Math.abs(car.v-oldVelocity)>4||Math.abs(range-oldRange)>1.5||aspect!==oldAspect){
+ oldRange=range;lastCX=X;lastCY=Y;oldAngle=follow;oldVelocity=car.v;oldAspect=aspect
+ const camHalf=20*Math.PI/180,fx=Math.cos(follow),fy=Math.sin(follow),far=Math.min(161,range*Math.sin(camHalf)/Math.cos(tilt*Math.PI/180+camHalf)),width=(range+far*Math.sin(tilt*Math.PI/180))*Math.tan(camHalf)*aspect,reach=width+14,ahead=Math.max(0,car.v)*1.45
+ const radius=Math.ceil((Math.hypot(reach,far+ahead)+55)/cellSize),cx=Math.floor(X/cellSize),cy=Math.floor(Y/cellSize)
+ let wanted=new Set();waiting=[]
+ for(let i=cx-radius;i<=cx+radius;i++)for(let j=cy-radius;j<=cy+radius;j++){
+ let dx=(i+.5)*60-X,dy=(j+.5)*60-Y
+ let f=fx*dx+fy*dy,side=Math.abs(fy*dx-fx*dy),pad=30*(Math.abs(fx)+Math.abs(fy))
+ if(side>Math.min(reach,Math.max(32,(range+f+pad)*.4*aspect+15))+pad||f< -pad-33+Math.min(0,car.v)*1.6||f>pad+far+ahead+14)continue
+ let k=i*10000+j;wanted.add(k)
+ if(!cached.has(k))waiting.push({k,i,j,urgent:side<pad+width+4&&f<pad+far+4&&f> -pad-range*.52,score:Math.hypot(dx,dy)-f*.2})
+ }
+ for(let [k,t] of cached)if(!wanted.has(k)&&Math.hypot(t.position.x-X,t.position.z-Y)>reach+42)remove(k,t)
+ waiting.sort((a,b)=>Number(b.urgent)-Number(a.urgent)||a.score-b.score)
+ }
+ if(waiting.length){const cold=!cached.size||waiting.length>cached.size,start=performance.now();do{make(waiting.shift())}while(waiting[0]?.urgent&&(cold||performance.now()-start<2))}
+ }
+ return {ensure,clear,stats:()=>[cached.size,done,waiting.length,+buildMs.toFixed(2)]}
+}

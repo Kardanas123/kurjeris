@@ -1,0 +1,28 @@
+#city29 .blip296{position:absolute;left:-7px;top:-7px;width:14px;height:14px;border:2px solid #142735;border-radius:50%;pointer-events:none;transition:transform 66ms linear}
+#city29 .blip296 b{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:3px 7px;background:#10232ded;color:white;font:600 12px system-ui;border-radius:6px}
+#legend29 i{color:#e39cff;font-style:normal}
+#city29{overflow:hidden}
+body.view29 #city29{pointer-events:none}
+body.view29 #city29 button{pointer-events:auto}
+body.view29 #map{pointer-events:auto;user-select:none;touch-action:none;cursor:grab}
+body.view29 #map:active{cursor:grabbing}
+body.view29 footer,body.view29 #scale,body.view29 #hud,body.view29 #tools{pointer-events:none}
+#city29 #jump296{position:absolute;width:auto;height:auto;padding:13px 18px;font:600 14px system-ui;box-shadow:0 6px 22px #0005;color:#8ef3d4}
+#ride .tools22{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;z-index:40}
+#ride #audio15{display:grid;place-items:center;min-width:36px;min-height:36px;padding:6px;touch-action:manipulation}
+#ride #online296{padding:0 9px 0 2px;font:600 12px system-ui;color:#89f1cf;white-space:nowrap;pointer-events:none}
+#mixer296:not([hidden]){position:absolute;top:calc(100% + 6px);left:0;display:flex;gap:9px;align-items:center;background:#101d29f5;padding:12px;border-radius:12px;box-shadow:0 4px 14px #0004}
+#mixer296 input{accent-color:#70e8c1;margin:0;width:125px;touch-action:none}
+#mixer296 output{width:37px;color:white;font:600 12px system-ui}
+#debug296{position:fixed;z-index:52;left:12px;top:110px;margin:0;padding:12px;color:#b9ffdf;background:#06141be6;border:1px solid #68eec94a;border-radius:10px;font:12px/1.5 Consolas,monospace;pointer-events:none;user-select:none}
+#adminMenu29{z-index:30}
+#ride:has(#mixer296:not([hidden]))~#adminMenu29{visibility:hidden}
+@media(any-pointer:coarse){
+ #ride.touch29 .tools22{display:flex;left:clamp(100px,calc(23vh + 22px),136px);top:9px}
+ #ride.touch29 #mixer296{top:calc(100% + 3px)}
+ #debug296{font-size:10px;left:auto;right:5px;top:102px}
+}
+@media(max-width:540px){
+ #ride.touch29 .tools22{left:10px;top:calc(clamp(78px,23vh,114px) + 18px)}
+ #ride.touch29.radioOn .tools22{top:calc(clamp(78px,23vh,114px) + 67px)}
+}

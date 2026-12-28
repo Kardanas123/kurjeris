@@ -1,0 +1,41 @@
+body #ride #radar{pointer-events:auto;cursor:pointer;touch-action:manipulation}
+#ride #exit,#ride #clock15:hover,#ride #weather15:hover{cursor:default}
+body #ride #exit,body.view29 #ride,body.view29 #scene,body.view29 #adminMenu29,.explore #adminMenu29,body:not(.driving) #adminMenu29{display:none!important}
+#adminMenu29,#admin29 button,#city29 button,#legend29{background:#10232df5;color:white;border:1px solid #ffffff26;border-radius:12px;padding:11px 15px;font:600 14px system-ui;cursor:pointer}
+#adminMenu29{position:fixed;z-index:45;top:66px;left:15px;color:#84efd2}
+#admin29{box-sizing:border-box;width:min(410px,94vw);max-height:88dvh;overflow:auto;border:1px solid #ffffff25;background:#101b23;color:white;border-radius:20px;padding:22px;font:14px system-ui;color-scheme:dark;box-shadow:0 20px 70px #0007}
+#admin29::backdrop{background:#030b1270}
+#admin29 header,#admin29 form,#admin29 label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#admin29 header{font:bold 20px system-ui}
+#admin29 form{flex-wrap:wrap;margin-top:16px}
+#admin29 select,#admin29 input[type=time]{width:auto;max-width:65%;padding:8px;border:1px solid #ffffff25;border-radius:8px;background:#1f3039;color:white;font:14px system-ui}
+#admin29 form label{width:100%}
+#admin29 button:not(.close29){width:100%;margin:8px 0 14px}
+#admin29 button.apply29{background:#72edc9;color:#071b1c}
+#admin29 output{color:#8ef3d4}
+#options29{border-block:1px solid #ffffff21;padding:12px 0;margin:8px 0}
+#options29 label{justify-content:flex-start;padding:4px 0}
+#options29 summary{cursor:pointer}
+#city29{position:fixed;inset:0;z-index:70;touch-action:none;cursor:grab}
+#city29 .close29,#zoom29,#legend29{position:absolute;right:16px;top:16px}
+#zoom29{top:78px;display:grid;gap:6px}
+#city29 button,#admin29 .close29{font-size:23px;width:46px;height:46px;padding:0}
+#legend29{inset:auto auto 38px 14px;font-size:13px;pointer-events:none}
+#legend29 b{color:#ffcf65;font-size:20px}
+#legend29 span{color:#47ecd8}
+#now29{position:absolute;display:flex;align-items:center;gap:8px;font:700 13px system-ui;background:#0d1924d9;border-radius:10px;padding:5px 9px;color:white}
+#now29[hidden]{display:none}
+#now29 small{color:#8af3d9;display:block;font:700 9px system-ui;letter-spacing:1px}
+#now29 #radioLogo{position:static;transform:none;width:36px;height:36px;object-fit:contain}
+@media(any-pointer:coarse){#adminMenu29{left:50%;transform:translateX(-50%);top:98px;padding:7px 10px}}
+@media(max-width:540px){#adminMenu29{left:auto;right:8px;transform:none;top:100px}}
+#ride.touch29.radioOn #radar{top:58px}
+#ride.touch29 #now29{font-size:11px;padding:4px 6px;gap:4px}
+#ride.touch29 #now29 #radioLogo{width:28px;height:28px}
+@media(max-width:540px){
+ #ride.touch29.radioOn .tools22{top:calc(clamp(78px,23vh,114px) + 67px)}
+ #ride.touch29.radioOn>span:not([id]){top:calc(clamp(78px,23vh,114px) + 114px)!important}
+}
+@media(max-height:350px){
+ #ride.touch29.radioOn #radar{width:66px;height:66px;top:46px}
+}

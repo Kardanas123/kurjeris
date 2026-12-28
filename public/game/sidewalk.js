@@ -1,0 +1,206 @@
+function sidewalkLife(T,scene,height){
+ const anchor=new T.Vector3(),tmp=new T.Object3D(),color=new T.Color(),groups=[]
+ function batch(geometry,material,n){
+  const m=new T.InstancedMesh(geometry,material,n)
+  m.count=0;m.frustumCulled=false;groups.push(m);scene.add(m);return m
+ }
+ const cube=new T.BoxGeometry(),solid=batch(cube,new T.MeshLambertMaterial(),1600),lenses=batch(cube,new T.MeshBasicMaterial(),360)
+ const poles=batch(new T.CylinderGeometry(.39,.55,1,10),new T.MeshLambertMaterial(),600)
+ const glass=batch(new T.SphereGeometry(.5,12,8),new T.MeshBasicMaterial(),520)
+ const haloCanvas=document.createElement('canvas');haloCanvas.width=haloCanvas.height=96
+ const pen=haloCanvas.getContext('2d'),shine=pen.createRadialGradient(48,48,0,48,48,48)
+ for(let [r,c] of [[0,'#fffbd9'],[.11,'#ffb729fa'],[.27,'#ff7902aa'],[.55,'#ff740038'],[1,'#ff600000']])shine.addColorStop(r,c)
+ pen.fillStyle=shine;pen.fillRect(0,0,96,96)
+ const halo=batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:new T.CanvasTexture(haloCanvas),transparent:true,blending:T.AdditiveBlending,side:T.DoubleSide,depthWrite:false}),200)
+ const clock={value:0}
+ const people=peopleData.map(([data,ids])=>{
+  let geo=new T.BufferGeometry(),pts=[],rgb=[]
+  for(let i=0;i<data.length;i+=5){
+   let x=data[i]/1000,y=data[i+1]/1000,z=data[i+2]/1000
+   if(Math.abs(x)>.3&&y<1.17){y-=(Math.abs(x)-.3)*.84;x=Math.sign(x)*(.3+(Math.abs(x)-.3)*.12)}
+   pts.push(x*.84,y,z*.81)
+   color.setHex(peoplePalette[(data[i+4]>>9)*16+(data[i+3]>>12)])
+   rgb.push(color.r,color.g,color.b)
+  }
+  geo.setAttribute('position',new T.Float32BufferAttribute(pts,3));geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+  geo.setIndex(ids);geo.computeVertexNormals()
+  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  mat.onBeforeCompile=s=>{
+   s.uniforms.walkTime=clock
+   s.vertexShader='uniform float walkTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    float swing=sin(walkTime*6.8+float(gl_InstanceID)*2.34)*sign(position.x)*smoothstep(.65,.98,abs(instanceMatrix[1].y));
+    transformed.z+=swing*max(0.,.49-position.y)*.45;
+    transformed.y+=max(0.,swing)*max(0.,.44-position.y)*.13;
+    if(abs(position.x)>.23 && position.y<1.07)transformed.z-=swing*.13;`)
+  }
+  return batch(geo,mat,64)
+ })
+ const cycle=cyclists303(T,batch,put,height)
+ const stains=[],stain=batch(new T.CircleGeometry(1,21),new T.MeshBasicMaterial({transparent:true,opacity:.78,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}),96)
+ const fade=new T.InstancedBufferAttribute(new Float32Array(96),1)
+ stain.geometry.setAttribute('fade303',fade)
+ stain.material.onBeforeCompile=shader=>{
+  shader.vertexShader='attribute float fade303; varying float opacity303;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nopacity303=fade303;')
+  shader.fragmentShader='varying float opacity303;\n'+shader.fragmentShader.replace('#include <opaque_fragment>','diffuseColor.a*=opacity303;\n#include <opaque_fragment>')
+ }
+ const falls=falls299(put,height,(x,z,t,f)=>{
+  if(stains.length>=32)stains.shift()
+  stains.push({x,z,t,f})
+ })
+ const signsAndPeople=roadside(T,batch,put,height,poles,people,lenses,falls)
+ function glow(beam){
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=128
+  const g=canvas.getContext('2d')
+  for(let i=0;i<128;i++){
+   let f=i/128,w=beam?9+f*54:64
+   let grad=g.createLinearGradient(64-w,0,64+w,0)
+   for(let p of [0,.5,1])grad.addColorStop(p,p===.5?'white':'transparent')
+   g.fillStyle=grad;g.globalAlpha=beam?Math.pow(1-f,1.4):Math.sin(f*Math.PI)**1.4;g.fillRect(0,i,128,1)
+  }
+  let geo=new T.PlaneGeometry();geo.rotateX(-Math.PI/2)
+  return batch(geo,new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,blending:T.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),180)
+ }
+ const beams=glow(true),pools=glow(false)
+ function put(m,x,y,z,w,h,d,a,c,pitch=0){
+  if(m.count>=m.instanceMatrix.count)return
+  tmp.position.set(x,y,z);tmp.scale.set(w,h,d);tmp.rotation.set(-pitch,a,0,'YXZ');tmp.updateMatrix()
+  m.setMatrixAt(m.count,tmp.matrix)
+  if(c!==undefined)m.setColorAt(m.count,color.setHex(c))
+  m.count++
+ }
+ let ox=Infinity,oz=Infinity,sites=[],walks=[]
+ function clearance(x,z){
+  for(const q of cells.get(cell(x,z))||[])if(q.segs){
+   detector.lineWidth=q.width+.28
+   if(detector.isPointInStroke(q.path,x,z))return false
+  }
+  return true
+ }
+ function populate(x,z){
+  ox=x;oz=z;sites=[];walks=[]
+  for(let o of routes){
+   if(o.k==='s'||o.a>x+140||o.d<x-140||o.b>z+140||o.e<z-140||o.t.junction==='roundabout'||o.t.sidewalk==='no'||/_link$/.test(o.t.highway))continue
+   for(let side of o.direction&&o.k==='m'?[o.direction]:[-1,1]){
+    let offset=sidewalkOffset(o)*side
+    function point(t){
+     let s=o.segs.find(q=>q.start+q.l>=t)||o.segs.at(-1),d=t-s.start
+     let u=s.x+s.dx*d-s.dy*offset,v=s.y+s.dy*d+s.dx*offset,r=centreProfile(o,v)
+     if(side===1&&o.bays?.some(p=>Math.hypot(p.x-u,p.z-v)<3.8)){u-=s.dy*2.35;v+=s.dx*2.35}
+     if(r)u=s.dy*side>0?r[1]-1.12:r[4]+1.12
+     return [u,v,s]
+    }
+    function clear(u,v){
+     if(surface(u,v,true)<0)return false
+     for(let q of cells.get(cell(u,v))||[])if(q.segs){
+      detector.lineWidth=q.width+(q===o?.25:1.6)
+      if(detector.isPointInStroke(q.path,u,v))return false
+     }
+     return true
+    }
+    for(let d=9;d<o.length-6;d+=o.k==='m'?26:36){
+     let [u,v,s]=point(d)
+     if(Math.hypot(u-x,v-z)>138)continue
+     if(clear(u,v)&&!sites.some(p=>Math.hypot(p.u-u,p.v-v)<7))sites.push({u,v,s,side,lit:o.width>=8||side===(o.direction||1),seed:Math.abs(Math.floor(u+v))})
+     let a=Math.max(5,d-9),b=Math.min(o.length-5,d+14)
+     for(let k=a;k<=b;k+=1.75){
+      let [px,pz]=point(k)
+      if(!clear(px,pz)){if(k<d)a=k+2;else{b=k-2;break}}
+     }
+     if(b-a>7&&clear(u,v))walks.push({point,a,b,key:u+','+v,seed:Math.abs(Math.floor(u*17+v*11))})
+    }
+   }
+  }
+ }
+ return (focus,cars)=>{
+  const x=focus.x,z=focus.y,night=tour?0:Math.min(1,env.night+.3*env.wet)
+  if(Math.hypot(x-ox,z-oz)>25)populate(x,z)
+  clock.value=env.elapsed
+  for(let m of groups)m.count=0
+  const stats=hud296.data;stats.props=stats.lamps=stats.signs=0
+  falls.begin(cars)
+  signsAndPeople(focus,cars)
+  beams.material.opacity=.53*night;pools.material.opacity=.48*night
+  for(let {u,v,s,side,lit,seed} of sites){
+   if(Math.hypot(x-u,z-v)>104)continue
+   const dx=s.dx*side,dz=s.dy*side,a=Math.atan2(dx,dz),h=height(u,v),steel=0x465059
+   u+=dz*.57;v-=dx*.57
+   if(lit&&clearance(u,v)){
+   stats.lamps++
+   put(poles,u,h+3.39,v,.16,6.8,.16,0,steel)
+   for(let j=0;j<5;j++){
+    const t=(j+.5)*Math.PI/10
+    put(poles,u+dz*(1-Math.cos(t)),h+6.7+Math.sin(t),v-dx*(1-Math.cos(t)),.108,.35,.108,a+Math.PI/2,steel,-t)
+   }
+   put(poles,u+dz*1.41,h+7.7,v-dx*1.41,.1,.91,.1,a+Math.PI/2,steel,-Math.PI/2)
+   put(glass,u+dz*1.93,h+7.68,v-dx*1.93,.89,.16,.36,a,night>.18?0xffdda1:0x9b9b93)
+   if(night>.03)put(pools,u+dz*2,h+.11,v-dx*2,14,1,16,a,0xffaf55)
+   }
+   if(seed%3===0){
+    stats.props+=4
+    put(solid,u+dx,h+.44,v+dz,.55,.92,.54,a,0x334a45)
+    put(solid,u+dx,h+.96,v+dz,.6,.12,.58,a,0x181f23)
+    for(let j=0;j<3;j++)put(solid,u+dx*(1.6+j*.4),h+.04,v+dz*(1.6+j*.4),.15,.025,.22,j,0xc3b69a)
+   }else if(seed%3===1)for(let j of [1.5,3,4.5]){
+    stats.props++
+    put(solid,u+j*dx,h+.39,v+j*dz,.13,.8,.13,a,steel)
+    put(solid,u+j*dx,h+.69,v+j*dz,.14,.08,.14,a,0xf5c777)
+   }
+  }
+  for(let {point,a,b,key,seed} of walks){
+   let len=b-a,t=(env.elapsed*(1.04+seed%5*.1)+seed)%(2*len)
+   const [u,v,s]=point(a+(t<len?t:2*len-t))
+   if(Math.hypot(u-x,v-z)>78)continue
+   if(seed%6===0&&len>13){
+    const phase=(env.elapsed*3.65+seed)%(2*len)
+    const [cx,cz,seg]=point(a+(phase<len?phase:2*len-phase))
+    cycle(cx,cz,Math.atan2(seg.dx,seg.dy)+(phase<len?0:Math.PI),env.elapsed*8+seed)
+    continue
+   }
+   let scale=.93+.025*(seed%6)
+   falls.walk(key,people[seed%3],u,v,scale,Math.atan2(s.dx,s.dy)+(t<len?0:Math.PI))
+  }
+  falls.finish()
+  for(let i=stains.length-1;i>=0;i--){
+   const {x:u,z:v,t,f}=stains[i],age=env.elapsed-t
+   if(age>18||age<0){stains.splice(i,1);continue}
+   const r=(.36+.39*f)*Math.min(1,age*1.6)
+   fade.array.fill(Math.min(1,(18-age)/3),stain.count,stain.count+3)
+   fade.needsUpdate=true
+   for(const j of [0,.45,-.48])put(stain,u+j*r,height(u,v)+.048,v+j*j*r,r*(j?.57:1),r*(j?.45:.74),1,t,0x821f2a,Math.PI/2)
+  }
+  if(!tour&&car.indicator&&car.clickPhase%2===0){
+   const dx=Math.cos(car.a),dz=Math.sin(car.a)
+   for(const end of [-1,1])put(halo,car.x+dx*end*2-dz*car.indicator*.7,height(car.x,car.y)+.79,car.y+dz*end*2+dx*car.indicator*.7,1.15,1.15,1,0,undefined,Math.PI/2)
+  }
+  for(const c of cars){
+   if(Math.hypot(c.x-x,c.z-z)>85)continue
+   const signal=c.wreck?env.elapsed%.8<.4:!!c.indicator&&env.elapsed%.7<.35
+   if(!signal&&night<=.03)continue
+   const a=c.angle,dx=Math.sin(a),dz=Math.cos(a)
+   const front=[2.01,2.12,1.85,2.31,2.08,2.42,2.56,5.27][c.i]??2.04,rear=[2.04,1.95,1.78,1.86,2.16,2.46,2.65,5.27][c.i]??2.05
+   for(const side of [-1,1])for(const end of [-1,1]){
+    const amber=signal&&(c.wreck||side===-c.indicator)
+    if(!amber&&night<=.03)continue
+    const l=end>0?front:-rear
+    anchor.set(side*.59,.66,l)
+    if(c.body299)anchor.applyMatrix4(c.body299)
+    else anchor.set(c.x+dx*l+dz*side*.59,height(c.x,c.z)+.73,c.z+dz*l-dx*side*.59)
+    const {x:u,y:h,z:v}=anchor
+    if(amber)put(halo,u,h+.04,v,1.25,1.25,1,0,undefined,Math.PI/2)
+    if(c.body299){
+     tmp.position.set(side*.59,.66,l);tmp.scale.set(.31,.123,.115);tmp.rotation.set(0,0,0);tmp.updateMatrix()
+     tmp.matrix.premultiply(c.body299)
+     if(glass.count<glass.instanceMatrix.count){
+      glass.setMatrixAt(glass.count,tmp.matrix)
+      glass.setColorAt(glass.count++,color.setHex(amber?0xff940a:end>0?0xfff5dc:0xff3218))
+     }
+    }
+    if(end<0||night<=.03||c.air>.12||Math.abs(c.roll||0)>.45)continue
+    const p=u+dx*6,q=v+dz*6
+    put(beams,p,height(p,q)+.09,q,5.6,1,12,a,0xffe6a8,Math.atan((height(p+dx*6,q+dz*6)-height(p-dx*6,q-dz*6))/12))
+   }
+  }
+  stats.people=people.reduce((n,m)=>n+m.count,0)
+  for(let m of groups){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}
+ }
+}

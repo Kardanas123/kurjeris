@@ -1,0 +1,53 @@
+
+*{box-sizing:border-box}body{margin:0;color:#163240;background:#f8f6ef;font:14px system-ui}canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:grab}aside,nav,footer,#info{position:absolute;background:#fffefaed;box-shadow:0 3px 20px #173a4721;border:1px solid #16324020;border-radius:12px}aside{left:16px;top:16px;width:232px;padding:18px}h1{margin:4px 0 14px;font-size:26px;letter-spacing:-1px}small{font-size:10px;font-weight:800;letter-spacing:2px;color:#008675}input,button{font:inherit;color:inherit;background:white;border:1px solid #d6ddd9;border-radius:7px;padding:9px}input[type=search]{width:100%}button{cursor:pointer;font-weight:600}button:hover,.on{background:#163240;color:white}label{display:flex;align-items:center;gap:8px;margin:9px 0}input{accent-color:#147e73}i{width:14px;height:7px;border-radius:1px}hr{border:0;border-top:1px solid #ddd;margin:14px 0}nav{top:16px;right:16px;display:grid;gap:4px;padding:6px}nav button{font-size:20px;width:44px}footer{bottom:10px;right:10px;padding:6px 10px;font-size:11px}a{color:inherit}#info{bottom:45px;left:50%;transform:translateX(-50%);padding:10px 14px;display:none}#scale{position:absolute;bottom:15px;left:18px;text-align:center;border:solid currentColor;border-width:0 2px 3px;font:bold 12px monospace;text-shadow:0 0 4px white;background:#ffffffa8}aside{max-height:calc(100vh - 92px);overflow:auto}summary{cursor:pointer;font-weight:600;margin-top:12px}#msg{font-size:12px;color:#a34320} @media(max-width:650px){aside{padding:10px;width:190px}h1{font-size:20px;margin:0 0 5px}footer{font-size:9px}#scale{bottom:46px}}
+
+#drive,#exit{color:white;background:#08776b;border:none;font-weight:bold}#drive{width:100%;margin-top:8px}#spot{font-size:12px;color:#0b7069}#legend{margin-bottom:10px;font-size:11px}#legend div{height:9px;border-radius:4px;background:linear-gradient(90deg,#22618e,#2f9fa1,#8ec18a,#e5da9c,#d4955b,#8f4b3c,#f5e2cf)}
+#hud,.driving aside,.driving nav,.driving #info{display:none!important}.driving #hud{display:block!important;position:absolute;top:15px;left:50%;transform:translateX(-50%);background:#102637ec;color:white;text-align:center;padding:11px 20px;border-radius:14px;min-width:min(95vw,520px);font-size:12px}#dash{font-size:16px;font-weight:bold;margin:5px 0 10px;white-space:pre-wrap}#exit{margin-left:10px}footer details{display:inline-block;max-width:275px;vertical-align:bottom}footer summary{margin:0} .driving canvas{pointer-events:none}
+
+#tools{display:none}.driving #tools{display:grid;position:absolute;right:14px;top:50%;transform:translateY(-50%);gap:5px;text-align:right}.driving #tools button{background:#102637ec;color:white;text-align:left;border:none;font-size:12px}.driving #tools button:hover{background:#008676}.driving #scale{display:none}#factor{color:#ffcb6e;font-size:12px}#scene{top:0;left:0}#hud{pointer-events:auto}
+
+#takeTour{width:100%;margin-bottom:10px;background:#193f46;color:#fff}
+#tourUI,.explore #hud,.explore #tools{display:none!important}.explore #tourUI{display:block!important;position:absolute;inset:0;pointer-events:none;color:#fff;background:linear-gradient(180deg,#0b203141,transparent 15%,transparent 80%,#091d3044)}
+.explore #scene{pointer-events:auto;cursor:grab}.explore #scene:active{cursor:grabbing}#tourUI button{pointer-events:auto;color:white;background:#14313aee;border:0;border-radius:20px;padding:10px 19px}
+#tourUI header,#tourActions,#tourHint,#tourBar{position:absolute}#tourUI header{left:20px;top:20px;letter-spacing:1.7px;font-size:12px;background:#14313aee;padding:13px 20px;border-radius:24px}#tourActions{right:20px;top:20px;display:flex;gap:8px}#tourUI #goDrive{background:#087667}
+#tourBar,#tourHint{left:50%;transform:translateX(-50%);white-space:nowrap}#tourBar{bottom:76px;background:#102e36ed;padding:8px;border-radius:40px;display:flex;gap:20px;align-items:center;text-align:center}#tourBar button{background:#ffffff1a;font-size:29px;line-height:28px;width:50px}#tourBar button:hover{background:#058477}#tourBar small{color:#9fe0c1}#tourBar strong{display:block;font-size:16px;min-width:220px}#tourHint{bottom:48px;font-size:12px;text-shadow:0 1px 5px #000;background:#142b3599;border-radius:18px;padding:4px 12px}
+@media(max-width:640px){#tourUI header,#tourHint{display:none}#tourBar{gap:4px}#tourBar strong{min-width:140px;font-size:13px}}
+#ride{display:none}.driving:not(.explore) #ride{display:block;position:absolute;inset:0;pointer-events:none;color:white;font:14px system-ui;font-variant-numeric:tabular-nums}#ride>div{position:absolute;background:rgba(9,24,33,.91);border:1px solid #ffffff20;border-radius:16px;box-shadow:0 6px 22px #00172132}#ride .left15{left:18px;top:18px;padding:13px 20px;max-width:45%}.city15{font-size:10px;font-weight:800;letter-spacing:2px;color:#67ebc0}#street15{font-size:18px;display:block;margin-top:3px}#warning15{color:#ffb44d;font-weight:bold}.right15{top:18px;right:18px;display:flex;align-items:center;padding:5px;pointer-events:auto}
+#ride button{background:transparent;color:#e3ecf2;border:none;font-size:13px;border-radius:11px;padding:10px;cursor:pointer}#ride button:hover{background:#ffffff1a}#ride #clock15{font-size:20px;font-weight:700;color:white}#ride #exit{background:#0d786d}#ride .speed15{left:18px;bottom:48px;padding:7px 20px;color:#b1c6cb}#ride #speed15{font-size:32px;color:#fff}.hints15{left:18px;bottom:13px;padding:5px 11px;font-size:11px}#ride #dash{font-size:14px;color:#9be2cc}#ride #factor:empty{display:none}#ride #factor{right:12px;bottom:70px;padding:10px}.driving footer{max-width:50%;font-size:9px}
+@media(max-width:770px){#ride .right15{top:96px;right:auto;left:8px}#ride .left15{max-width:90%;left:8px}.hints15{display:none}#ride button{padding:7px;font-size:11px}.driving footer{max-width:96%}}
+
+#ride #radar{position:absolute;inset:auto auto 119px 19px;width:154px;height:154px;box-sizing:border-box;border-radius:50%;border:5px solid #14252d;box-shadow:0 0 0 2px #86d7c3,0 6px 20px #0005}#fps{position:absolute;right:20px;bottom:65px;font:700 11px system-ui;color:#fff;background:#14252dcb;padding:5px 9px;border-radius:9px}
+@media(max-height:520px),(max-width:660px){#ride #radar{width:96px;height:96px;bottom:105px}#fps{bottom:83px}}
+
+#fps:empty{display:none}
+
+/* Driving overlay */
+#ride .tools22{top:14px;left:14px;pointer-events:auto;display:flex;padding:3px}
+#ride .right15,#ride .speed15,#ride .left15,#ride .tools22{border:0;background:#101921bc;border-radius:10px;box-shadow:none}
+#ride .right15{top:14px;right:14px;left:auto;padding:2px 6px}
+#ride #clock15{font-size:22px;letter-spacing:1px}
+#ride #weather15{color:#ffdc95;font-weight:700}
+#ride .speed15{inset:67px 14px auto auto;padding:4px 14px;color:#ffdc95;font-weight:700}
+#ride #speed15{font:bold italic 30px Arial}
+#ride #dash,#ride .hints15,#ride #fps{display:none}
+#ride #radar{inset:auto auto 17px 17px;width:clamp(104px,19vh,166px);height:clamp(104px,19vh,166px);border:4px solid #142129;box-shadow:0 0 0 2px #65cbad,0 6px 16px #0006}
+#ride .left15{inset:auto 21px 20px auto;background:none;text-align:right;padding:0;max-width:62%;text-shadow:1px 2px 2px #101318,0 0 8px #000b}
+#ride .city15{color:#ffdb93;letter-spacing:3px}
+#ride #street15{font:italic 900 clamp(21px,3vw,38px)/1.12 Arial,sans-serif;letter-spacing:-.6px;color:#fff4d7;-webkit-text-stroke:1.6px #29251f;paint-order:stroke fill}
+@media(max-width:500px){#ride .tools22{display:grid;left:6px;top:8px}#ride .right15{right:6px;top:8px}#ride .speed15{right:6px;top:61px}}
+
+.driving:not(.explore) footer{background:#101921bc;color:#ebebe3;bottom:4px;right:6px;max-width:calc(100% - 190px);padding:3px 7px;border:0;border-radius:4px;font-size:9px}
+.driving:not(.explore) footer a{color:inherit}
+#ride .left15{bottom:51px}
+@media(max-width:700px){#ride .left15{bottom:76px}.driving:not(.explore) footer{max-width:calc(100% - 140px)}}
+
+#ride #fps{display:block;position:absolute;inset:14px auto auto 50%;width:max-content;height:max-content;transform:translateX(-50%);padding:5px 10px;background:#111b20ac;border-radius:6px;color:#ffefcf;font:bold 13px monospace}
+#ride #fps:empty{display:none}
+#ride #street15{font-size:clamp(16px,2.1vw,26px);font-style:normal;letter-spacing:0}
+@media(max-width:500px){#ride #fps{top:86px}}
+
+#radioLogo,#radioNote,#indicators{position:absolute;left:50%;transform:translateX(-50%);top:52px;filter:drop-shadow(0 3px 4px #15100cb0)}
+#radioLogo{width:clamp(100px,14vh,155px);height:auto;max-height:24vh;object-fit:contain;z-index:4}
+#radioNote{background:#121920dc;color:#fff4d0;padding:7px 12px;border-radius:8px;text-align:center}
+#radioNote:empty{display:none}
+#indicators{top:auto;bottom:20px;font:bold 29px Arial;color:#ffb337}

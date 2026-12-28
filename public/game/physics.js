@@ -1,0 +1,110 @@
+const handling297={mass:1390,power:153000,force:6030,maxSpeed:220/3.6,wheelbase:2.7}
+function step(dt){
+ let b=car,{x,y,a,v}=b,dx=Math.cos(a),dy=Math.sin(a),road=surface(x,y)==1
+ let grade=(elev(x+dx*10,y+dy*10)-elev(x-dx*10,y-dy*10))/20
+ let gas=+(keys.KeyW||keys.ArrowUp||0)- +(keys.KeyS||keys.ArrowDown||0)
+ let turn=+(keys.KeyD||keys.ArrowRight||0)- +(keys.KeyA||keys.ArrowLeft||0)
+ // Yield warnings are advisory. Pedals always belong to the driver.
+ const wet=clip(Math.max(env.wet,env.water*.8),0,1)
+ let grip=(road?.9:.46)*(1-wet*.36),brake=gas*v<-.12,hand=keys.Space
+ const tune=b.handling||handling297
+ const pedals=(keys.KeyW||keys.ArrowUp)&&(keys.KeyS||keys.ArrowDown)
+ b.burnout=!!(pedals&&Math.abs(v)<1.2)
+ if(b.burnout){v=0;b.burnAngle=((b.burnAngle||0)+59*dt)%(2*Math.PI)}
+ brake=brake||pedals
+
+ // Separate braking from engaging reverse, even on a downhill grade.
+ if(gas>=0||hand)b.reverseDelay=0
+ else if(v>.12)b.reverseDelay=.27
+ else b.reverseDelay=Math.max(0,(b.reverseDelay||0)-dt)
+ brake=!!(brake||b.reverseDelay)
+ if(gas*v<0&&!brake)v=0
+ const target=brake||hand?0:gas
+ b.throttle=target?target+(Math.sign(b.throttle)===target?b.throttle-target:-target)*Math.exp(-dt*16):0
+ const drive=b.throttle*Math.min(grip*7.7,gas>0?tune.force/tune.mass:3.1,tune.power/tune.mass/Math.max(1,Math.abs(v)))
+ // Hill start assist prevents small backward rolls from re-engaging the brake.
+ const slope=9.81*grade/Math.hypot(1,grade)
+ const assist=target*slope>0?clip(1-Math.abs(v)/2,0,1):0
+ const resistance=.343*v*Math.abs(v)/tune.mass+slope*(1-assist)
+ v+=(drive-resistance)*dt
+ const decel=(road?.15:1.04)+(brake?grip*10.4:hand?grip*5.2:gas?0:.46)
+ v=Math.sign(v)*Math.max(0,Math.abs(v)-decel*dt)
+ v=clip(v,-8,road?(tune.maxSpeed??46):Math.max(9,Math.abs(b.v)-3*dt))
+ if(b.burnout)v=0
+ const speed=Math.abs(v),sliding=hand&&speed>4
+
+ // Single-track model. Blend parking geometry into axle forces at 4–8 m/s.
+ const L=tune.wheelbase,front=L*.41,rear=L-front
+ const steer=turn*.61/(1+.008*speed*speed)
+ const response=!turn?19:b.steer*turn<0?15:9
+ const skid=clip(b.skid296||0,0,1)
+ b.skid296=Math.max(0,skid-dt*.96)
+ b.spin296=(b.spin296||0)*Math.exp(-dt*(2.45+grip))
+ b.kick296=(b.kick296||0)*Math.exp(-dt*5)
+ const blend=clip((v-4)/4,0,1)
+ const steps=Math.ceil(dt*120)||1,h=dt/steps
+ const traction=grip*17.8*(1-.65*skid)*(brake?.82:1)
+ let yaw=b.yaw||0
+ for(let i=0;i<steps;i++){
+  b.steer+=(steer-b.steer)*(1-Math.exp(-response*h))
+  b.slip=sliding?1:(b.slip||0)*Math.exp(-h*6)
+  const parking=v*Math.tan(b.steer)/L
+  let lateral=0,torque=0
+  if(blend){
+   const af=b.steer-Math.atan2(b.side+front*yaw,v)
+   const ar=-Math.atan2(b.side-rear*yaw,v)
+   const f=.59*traction*Math.tanh(10*af)*Math.cos(b.steer)
+   const r=.41*traction*(1-.67*b.slip)*Math.tanh(13*ar)
+   lateral=f+r
+   torque=(front*f-rear*r)/1.65-yaw*(.35+speed*.011)
+  }
+  yaw+=blend*torque*h+(1-blend)*(parking-yaw)*(1-Math.exp(-18*h))
+  yaw=clip(yaw,-2.1,2.1)
+  const theta=(yaw+b.spin296)*h,cs=Math.cos(theta),sn=Math.sin(theta)
+  a+=theta
+  const side=b.side*cs-v*sn+blend*lateral*h
+  v+=blend*(v*(cs-1)+b.side*sn)
+  b.side=side+(rear*parking-side)*(1-blend)*(1-Math.exp(-18*h*(1-.85*skid)))
+ }
+ b.yaw=yaw
+ v=Math.min(v,tune.maxSpeed??46)
+ dx=Math.cos(a);dy=Math.sin(a)
+ let u=x+(dx*v-dy*b.side)*dt,w=y+(dy*v+dx*b.side)*dt
+ for(let p of [-2.11,0,2.11])for(let q of [-.85,.85])if(surface(u+p*dx-q*dy,w+p*dy+q*dx,true)<0){glass301.bump(Math.abs(v));b.v=-v*.16;b.side=0;return}
+ Object.assign(b,{x:u,y:w,v,a,grade,road,dist:b.dist+Math.hypot(u-x,w-y)})
+}
+const terrainIndex=new WeakMap()
+function tileItems(arr,X,Y){
+ if(!arr)return []
+ let zones=terrainIndex.get(arr)
+ if(!zones){
+ zones=new Map();terrainIndex.set(arr,zones)
+ for(let o of arr){
+ for(let i=Math.floor((o.a-13)/60);i<=Math.floor((o.d+13)/60);i++)
+ for(let j=Math.floor((o.b-13)/60);j<=Math.floor((o.e+13)/60);j++){
+ let k=i*10000+j
+ if(!zones.has(k))zones.set(k,[])
+ zones.get(k).push(o)
+ }
+ }
+ }
+ return zones.get(Math.floor(X/60)*10000+Math.floor(Y/60))||[]
+}
+function paintGround(g,X,Y,z,W,H,r){
+ g.setTransform(r,0,0,r,0,0);g.fillStyle='#f7f5ed';g.fillRect(0,0,W,H);g.save();g.translate(W/2,H/2);g.scale(z,z);g.translate(-X,-Y)
+ let visible=o=>o.a<X+W/2/z+12&&o.d>X-W/2/z-12&&o.b<Y+H/2/z+12&&o.e>Y-H/2/z-12
+ visible.items=W===H&&Math.abs(z-(W-4)/60)<.001?arr=>tileItems(arr,X,Y):arr=>arr;g.lineJoin=g.lineCap='round'
+ function layer(k,width=0,min=0,col=colors[k],arr=types[k],dash=[]){
+ g.fillStyle=g.strokeStyle=col;g.lineWidth=Math.max(width,min/z);g.setLineDash(dash.map(a=>a/z))
+ for(let o of visible.items(arr)||[])if(visible(o))width?g.stroke(o.path):g.fill(o.path,'evenodd')
+ }
+ if(textured&&ready&&z>.31){streets(g,X,Y,W,H,z,r,visible,layer,true)}else{
+ if(true)layer('g');if(true){layer('w');layer('v',2,1,colors.w)}
+ if(true){layer('h',0,0,'#768793');if(z>.5)layer('h',.25,.7)}
+ if(true)layer('p',1.8,.65);if(on.s)layer('s',3,.5)
+ if(on.t){layer('t',3,1.3);layer('t',1,.65,'white',types.t,[3,5])}
+ for(let k of ['r','m'])if(true){layer(k,k=='r'?8:12,k=='r'?1.9:3,'#fffdf7');layer(k,k=='r'?5.8:9,k=='r'?.9:1.9)}
+ }
+
+g.restore()}
+let buildingsOn=1

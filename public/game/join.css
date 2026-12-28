@@ -1,0 +1,15 @@
+#gate{position:fixed;inset:0;z-index:99999;background:#030404;color:white;display:grid;place-items:center;font:15px system-ui;overflow:auto}
+#gate[hidden],body:not(.mapAdmin) #exit{display:none!important}
+#joinForm{width:min(360px,86vw);padding:24px 0}
+#joinForm h1{font:900 clamp(32px,8vw,48px)/1 system-ui;letter-spacing:-.05em;margin:10px 0 36px;color:white}
+#joinForm small{color:#69eac5;font:bold 11px monospace;letter-spacing:3px}
+#joinForm label{display:block;color:#cad3d3;font-weight:600}
+#gate input,#gate button{display:block;margin:10px 0;width:100%;border-radius:10px;padding:15px;font:600 16px system-ui}
+#gate input{color:white;background:#151819;border:1px solid #394142;outline-color:#69eac5}
+#gate button{background:#69eac5;color:#061913;border:none;cursor:pointer}
+#gate button:disabled{opacity:.55}
+#joinNote{color:#ffb697;font-size:13px}
+#ride{transition:opacity .45s}
+.arrival #ride{opacity:0}
+.arrival #ride *{pointer-events:none!important}
+.driverTag{position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;color:white;background:#081619df;border-bottom:2px solid;border-radius:6px;padding:3px 8px;font:700 13px system-ui;translate:-50% -100%}

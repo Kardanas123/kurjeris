@@ -1,0 +1,15 @@
+[Unit]
+Description=Panevezys multiplayer
+After=network.target
+
+[Service]
+DynamicUser=yes
+WorkingDirectory=/opt/panevezys
+ExecStart=/usr/bin/node /opt/panevezys/server.cjs
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

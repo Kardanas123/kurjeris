@@ -1,0 +1,33 @@
+#ride{--btn:clamp(56px,min(19vw,17vh),86px);--base:max(30px,env(safe-area-inset-bottom));user-select:none;-webkit-user-select:none}
+#touchPad>div{position:absolute;display:grid;grid-template-columns:repeat(2,var(--btn));gap:7px;bottom:var(--base)}
+#touchPad .steer{left:max(12px,env(safe-area-inset-left))}
+#touchPad .pedals{right:max(12px,env(safe-area-inset-right))}
+#ride #touchPad button{display:grid;place-items:center;pointer-events:auto;touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;margin:0;padding:0;height:var(--btn);width:100%;border:1px solid #ffffff65;border-radius:18px;background:#0a1926c9;color:white;font:800 22px system-ui;box-shadow:0 3px 8px #0004}
+#ride #touchPad .pedals button{font-size:14px}
+#ride #touchPad button[data-code=KeyW]{background:#08775dda}
+#ride #touchPad button[data-code=KeyS]{background:#a33832d9}
+#ride #touchPad button[data-code=Space]{grid-column:span 2;height:44px}
+#ride #touchPad .steer button:nth-child(-n+2){height:44px;color:#ffca68}
+#ride #touchPad button.held{background:#ffcf77;color:#15232c;transform:scale(.94)}
+#touchPad .extra{grid-template-columns:repeat(3,44px);left:50%;transform:translateX(-50%);gap:5px}
+#ride #touchPad .extra button{height:44px;font-size:16px;border-radius:50%}
+#ride #radar{inset:10px auto auto 12px;width:clamp(78px,23vh,114px);height:clamp(78px,23vh,114px)}
+#ride .tools22{left:clamp(100px,calc(23vh + 22px),136px);top:9px;display:flex}
+#ride .tools22 button,#ride .right15 button{padding:6px;min-height:34px;font-size:11px}
+#ride .right15{top:9px;right:9px;padding:2px}
+#ride #clock15{font-size:16px}
+#ride .speed15{top:53px;padding:2px 8px}
+#ride #speed15{font-size:22px}
+#ride>span:not([id]){left:clamp(100px,calc(23vh + 22px),136px)!important;top:54px!important;font-size:11px!important}
+#ride .left15{bottom:calc(var(--base) + var(--btn) + 60px);right:12px;max-width:45%}
+#ride #indicators{bottom:calc(var(--base) + 46px)}
+#ride .city15{display:none}
+#ride #fps{top:10px;font-size:10px}
+@media(max-width:700px){#ride #fps{display:none}}
+@media(max-width:540px){
+ #touchPad .extra{bottom:calc(var(--base) + var(--btn) + 66px)}
+ #ride .left15{bottom:calc(var(--base) + var(--btn) + 120px);max-width:85%}
+ #ride .tools22{top:calc(clamp(78px,23vh,114px) + 18px);left:10px}
+ #ride>span:not([id]){left:12px!important;top:calc(clamp(78px,23vh,114px) + 66px)!important}
+ #ride #indicators{bottom:calc(var(--base) + 6px)}
+}

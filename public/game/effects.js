@@ -1,0 +1,88 @@
+const perf={scale:1,frames:0,stamp:0,good:0}
+function frameRate(t){
+ if(!perf.stamp||t-perf.stamp>2600){perf.stamp=t;perf.frames=0;return}
+ perf.frames++
+ if(t-perf.stamp<1200)return
+ let fps=1000*perf.frames/(t-perf.stamp)
+ perf.frames=0;perf.stamp=t
+ if(fps<42){perf.scale=Math.max(.68,perf.scale-.08);perf.good=0}
+ else if(fps>56&&++perf.good>3){perf.scale=Math.min(1,perf.scale+.04);perf.good=0}
+ hudText('fps',Math.round(fps)+' FPS')
+}
+const radar=document.createElement('canvas'),mini=radar.getContext('2d')
+radar.id='radar';radar.width=radar.height=320;$('ride').append(radar)
+const radarArrow=new Path2D('M0 -26 L18 19 L0 11 L-18 19 Z')
+const chart=document.createElement('canvas'),mc=chart.getContext('2d')
+chart.width=chart.height=600
+let mx=Infinity,my=Infinity,radarTime=-1
+function updateRadar(){
+ if(panels.mapOpen)return
+ if(Math.hypot(car.x-mx,car.y-my)>120){
+ mx=car.x;my=car.y
+ mc.setTransform(1,0,0,1,300-mx,300-my)
+ mc.fillStyle='#b8b59f';mc.fillRect(mx-301,my-301,602,602)
+ const near=(o)=>o.a<mx+300&&o.d>mx-300&&o.b<my+300&&o.e>my-300
+ function local(items){
+  const found=new Set()
+  for(let i=Math.floor((mx-300)/60);i<=Math.floor((mx+300)/60);i++)
+  for(let j=Math.floor((my-300)/60);j<=Math.floor((my+300)/60);j++)
+   for(const o of tileItems(items,i*60,j*60))if(near(o))found.add(o)
+  return found
+ }
+ for(let [k,col] of [['g','#809766'],['w','#548998'],['h','#969082']]){
+ mc.fillStyle=col;for(let o of local(types[k]))mc.fill(o.path,'evenodd')}
+ mc.lineCap=mc.lineJoin='round'
+ let ways=local(routes)
+ for(let pad of [3,0])for(let o of ways){mc.strokeStyle=pad?'#9b998d':o.k=='m'?'#ffde91':o.k=='s'?'#d8d1bd':'#fff8df';mc.lineWidth=Math.max(o.width,5)+pad;mc.stroke(o.path)}
+ }
+ mini.setTransform(1,0,0,1,160,160)
+ mini.rotate(-follow-Math.PI/2)
+ mini.drawImage(chart,mx-car.x-300,my-car.y-300)
+ liveDrivers.radar(mini)
+ mini.fillStyle='#152833';mini.beginPath();mini.arc(0,-132,20,0,7);mini.fill()
+ mini.save();mini.translate(0,-132);mini.rotate(follow+Math.PI/2);mini.fillStyle='white';mini.font='bold 24px system-ui';mini.textAlign='center';mini.fillText('N',0,8);mini.restore()
+ const sx=1814-car.x,sy=832-car.y,sd=Math.hypot(sx,sy),sk=Math.min(1,134/(sd||1))
+ mini.save();mini.translate(sx*sk,sy*sk);mini.rotate(follow+Math.PI/2);spawnFlag(mini,sd>134?14:17);mini.restore()
+ mini.rotate(car.a+Math.PI/2)
+ mini.fillStyle='#50ffd3';mini.strokeStyle='#152833';mini.lineWidth=6;mini.lineJoin='round'
+ mini.stroke(radarArrow);mini.fill(radarArrow)
+}
+// A repeating noise field for moving cloud cover and wet asphalt.
+function skyField(T){
+ const N=256,a=new Uint8Array(N*N*4)
+ for(let n of [4,8,16,32,64,128]){
+ const b=Float32Array.from({length:n*n},()=>Math.random()),f=(i,j)=>b[(i%n)+(j%n)*n]
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+ let x=i*n/N,y=j*n/N,u=Math.floor(x),v=Math.floor(y),p=x-u,q=y-v
+ p*=p*(3-2*p);q*=q*(3-2*q)
+ let val=(f(u,v)*(1-p)+f(u+1,v)*p)*(1-q)+(f(u,v+1)*(1-p)+f(u+1,v+1)*p)*q
+ let k=(j*N+i)*4;a[k]+=val*100*Math.pow(.6,Math.log2(n/4));a[k+3]=255
+ }}
+ let tex=new T.DataTexture(a,N,N);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.minFilter=tex.magFilter=T.LinearFilter;tex.needsUpdate=true
+ return {skyNoise:{value:tex},climate17:{value:new T.Vector4()},skyTint:{value:new T.Color()},sunVec:{value:new T.Vector3()}}
+}
+function wetAsphalt(T,map,shared){
+ const m=new T.MeshLambertMaterial({map})
+ m.onBeforeCompile=s=>{
+ Object.assign(s.uniforms,shared)
+ s.vertexShader='varying vec3 world17;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nworld17=(modelMatrix*vec4(position,1.)).xyz;')
+ s.fragmentShader='varying vec3 world17; uniform sampler2D skyNoise; uniform vec4 climate17; uniform vec3 skyTint,sunVec;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+ vec2 p17=world17.xz;
+ vec2 drift17=climate17.x*vec2(.003,.001);
+ float cloud17=smoothstep(.31,.67,texture2D(skyNoise,p17/190.+drift17).r);
+ outgoingLight*=1.-cloud17*climate17.y*.34;
+ if(climate17.z>.01){
+ vec3 col17=diffuseColor.rgb;
+ float asphalt17=(1.-smoothstep(.15,.32,col17.g))*(1.-smoothstep(.028,.09,abs(col17.g-col17.b)));
+ vec2 n17=vec2(texture2D(skyNoise,p17*.042).r,texture2D(skyNoise,p17*.19).r);
+ float pool=(.56+.36*dot(n17,vec2(.65,.35)))*asphalt17*climate17.z;
+ vec3 eye17=normalize(world17-cameraPosition);
+ vec3 ray17=reflect(eye17,normalize(vec3(.026*(n17.x-.5),1.,.026*(n17.y-.5))));
+ float cover17=texture2D(skyNoise,ray17.xz/max(.18,ray17.y)*.31+drift17).r;
+ vec3 refl=skyTint*(.36+cover17*1.1)+vec3(1.,.68,.37)*pow(max(0.,dot(ray17,sunVec)),42.)*climate17.w;
+ outgoingLight=mix(outgoingLight*(1.-asphalt17*.16*climate17.z),refl,pool*(.08+.29*pow(1.-clamp(ray17.y,0.,1.),1.8)));
+ }
+ #include <opaque_fragment>`)
+ }
+ return m
+}

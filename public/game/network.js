@@ -1,0 +1,124 @@
+const liveDrivers=(()=>{
+ const status=document.createElement('span')
+ status.id='online296'
+ document.querySelector('.tools22').append(status)
+ const peers=new Map()
+ let self,ws,last,backoff=1000,reply
+ const labels=new Map()
+ function verify(admin,cb){
+  if(ws.readyState!==1)return cb(false)
+  const timer=setTimeout(()=>{reply=null;cb(false)},5000)
+  reply=ok=>{clearTimeout(timer);reply=null;cb(ok)}
+  ws.send(JSON.stringify({admin}))
+ }
+ function tags(camera,T,height){
+  for(const [id,l] of labels)if(!peers.has(id)){l.remove();labels.delete(id)}
+  for(const p of peers.values()){
+   let l=labels.get(p.id)
+   if(!l){
+    l=document.createElement('b');l.className='driverTag';l.style.borderColor=p.color
+    $('ride').append(l);labels.set(p.id,l)
+   }
+   if(l.textContent!==p.name)l.textContent=p.name
+   const pt=new T.Vector3(p.x,height(p.x,p.z)+3.6,p.z).project(camera)
+   l.hidden=tour||Math.hypot(p.x-car.x,p.z-car.y)>100||Math.max(Math.abs(pt.x),Math.abs(pt.y),Math.abs(pt.z))>1
+   if(!l.hidden)l.style.transform='translate('+((pt.x+1)*W/2)+'px,'+((1-pt.y)*H/2-9)+'px)'
+  }
+ }
+ function connect(){
+  status.textContent='Jungiamasi…'
+  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+new URL('ws',location.href).pathname)
+  last=performance.now()
+  ws.onmessage=e=>{
+   last=performance.now()
+   const msg=JSON.parse(e.data);hud296.packet(e.data,msg.players?.length)
+   if('saved' in msg){panels.saved(msg.saved);return}
+   citySync.receive(msg)
+   if(msg.beep)return
+   if('admin' in msg){reply?.(msg.admin);return}
+   if(msg.id){self=msg.id;backoff=1000;return}
+   const seen=new Set()
+   for(const [id,x,z,a,v,indicator,name] of msg.players){
+    if(id===self)continue
+    seen.add(id)
+    let p=peers.get(id)
+    if(!p){
+     p={id,x,z,a,i:0,color:'hsl('+((id*137)%360)+',85%,62%)'}
+     peers.set(id,p)
+    }
+    Object.assign(p,{tx:x,tz:z,ta:a,v,indicator,name})
+   }
+   for(const id of peers.keys())if(!seen.has(id))peers.delete(id)
+   if(driving&&panels.mapOpen)panels.blips()
+   const label='● '+msg.players.length+' / 32'
+   if(status.textContent!==label)status.textContent=label
+  }
+  ws.onclose=()=>{
+   peers.clear();if(driving&&panels.mapOpen)panels.blips();citySync.clear();entry.lock()
+   status.textContent='Jungiamasi…'
+   setTimeout(connect,backoff);backoff=Math.min(10000,backoff*2)
+  }
+ }
+ document.addEventListener("DOMContentLoaded",connect,{once:true})
+ setInterval(()=>{
+  if(!ws)return
+  if(performance.now()-last>6000){ws.close();return}
+  if(ws.readyState===1&&ws.bufferedAmount<1024)
+   ws.send(JSON.stringify(driving&&car?[car.x,car.y,car.a,car.v||0,car.indicator||0,entry.name||'Admin']:null))
+ },66)
+ function radar(ctx){
+  ctx.save()
+  for(const p of peers.values()){
+   const x=p.x-car.x,y=p.z-car.y,k=Math.min(1,132/(Math.hypot(x,y)||1))
+   ctx.beginPath();ctx.arc(x*k,y*k,9,0,Math.PI*2)
+   ctx.lineWidth=4;ctx.strokeStyle='#112531';ctx.stroke();ctx.fillStyle=p.color;ctx.fill()
+  }
+  ctx.restore()
+ }
+ function world(T,scene,height,van,paint){
+  const model=van.clone(true),models=new Map()
+  const marker=new T.ConeGeometry(.38,.62,4)
+  let prev=performance.now()
+  return ()=>{
+   const now=performance.now(),k=1-Math.exp(-(now-prev)/72)
+   prev=now
+   for(const [id,m] of models)if(!peers.has(id)){
+    scene.remove(m.obj);m.body.dispose();m.pin.dispose();models.delete(id)
+   }
+   const nearby=[]
+   for(const p of peers.values()){
+    const f=Math.hypot(p.tx-p.x,p.tz-p.z)>12?1:k
+    p.x+=(p.tx-p.x)*f;p.z+=(p.tz-p.z)*f
+    p.a+=Math.atan2(Math.sin(p.ta-p.a),Math.cos(p.ta-p.a))*f
+    p.angle=Math.PI/2-p.a
+    let m=models.get(p.id)
+    if(!m){
+     const obj=model.clone(true),body=paint.clone(),pin=new T.MeshBasicMaterial({color:p.color})
+     body.color.set(p.color)
+     obj.traverse(n=>{if(n.material===paint)n.material=body})
+     const arrow=new T.Mesh(marker,pin)
+     arrow.rotation.z=Math.PI;arrow.position.y=2.65;obj.add(arrow)
+     scene.add(obj);m={obj,body,pin};models.set(p.id,m)
+    }
+    m.obj.visible=!tour&&Math.hypot(p.x-car.x,p.z-car.y)<300
+    if(!m.obj.visible)continue
+    m.obj.position.set(p.x,height(p.x,p.z)+.017,p.z)
+    m.obj.rotation.y=-p.a
+    nearby.push(p)
+   }
+   return nearby
+  }
+ }
+ function spawn(x,y,a){
+  for(const d of [0,-6,6,-12,12,-18,18]){
+   const u=x+d*Math.cos(a),w=y+d*Math.sin(a)
+   if((!d||surface(u,w)===1)&&![...peers.values()].some(p=>Math.hypot(u-p.x,w-p.z)<5))return [u,w]
+  }
+  return [x,y]
+ }
+ function send(data){
+  if(ws.readyState!==1)return false
+  ws.send(JSON.stringify(data));return true
+ }
+ return {world,radar,spawn,verify,tags,send,players:()=>peers.values()}
+})()
