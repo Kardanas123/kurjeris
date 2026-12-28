@@ -1,4 +1,5 @@
 function cityObjects(T,scene,height){
+ const model92=maxima92(T,height)
  const skins34=new Map()
  const signMaterial=buildingSigns(T)
  const structures=types.h.filter(o=>!(o.p[0][0]==90.1&&o.p[0][1]==139.9))
@@ -56,6 +57,12 @@ function cityObjects(T,scene,height){
  for(let o of needed){
  if(residents.has(o))continue
  let t=o.t||{},level=parseInt(t['building:levels']),high=parseFloat(t.height)
+ if(o.site92){
+  const obj=model92(o)
+  obj.userData={o,solid:obj.material}
+  residents.set(o,obj);block.add(obj)
+  continue
+ }
  if(mode==2&&!high&&!level)continue
  let p=o.p.slice(0,-1).filter(([x,y],i)=>!i||x!=o.p[i-1][0]||y!=o.p[i-1][1])
  if(p.length<3)continue
@@ -83,7 +90,7 @@ function cityObjects(T,scene,height){
  if(length>longest){longest=length;dx=(u-x)/length;dy=(v-y)/length}
  if(kind==='fuel')continue
  if(kind){
-  const repeats=['shop','mall','market'].includes(kind)?1:Math.max(1,Math.round(length/(kind==='garage'?13:12)))
+  const repeats=['shop','market'].includes(kind)?1:Math.max(1,Math.round(length/(kind==='garage'?13:12)))
   for(let i of [0,1,2,2,1,3])vertex(i%2?u:x,i>1?top:bottom,i%2?v:y,(reverse?1-i%2:i%2)*repeats,i>1?level:0,facade)
  }else if(ref){
  let repeats=cityStyles[style]?Math.max(.055,length/cityStyles[style][1]):style==='mall'&&length<24?.12:style.endsWith('flats')?Math.max(.18,Math.round(length/34)||length/34):style==='bank'?Math.max(.15,length/23):1
@@ -212,7 +219,7 @@ if(ref){dx=Math.cos(ref[4]);dy=Math.sin(ref[4])}
  let {o,solid}=child.userData,hide=false
  if(!tour&&dist<95&&o.a<Math.max(car.x,camera.position.x)+2&&o.d>Math.min(car.x,camera.position.x)-2&&o.b<Math.max(car.y,camera.position.z)+2&&o.e>Math.min(car.y,camera.position.z)-2)
  for(let s=.04;s<1&&!hide;s+=.055)hide=detector.isPointInPath(o.path,car.x+dx*s,car.y+dy*s)
- child.material=hide?see:solid
+ child.material=hide?(o.site92?model92.faded:see):solid
  }
  }
 }

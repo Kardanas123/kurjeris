@@ -282,7 +282,7 @@ function streets(g,X,Y,W,H,z,r,visible,layer,game){
  if(show('s'))for(let l of (visible.items?.(lots)??lots))if(visible(l)&&(l.k=='parking'||l.k=='plaza')){
  g.fillStyle=l.k=='plaza'?square:l.t.surface=='paving_stones'?brick:asphalt;g.fill(l.path)
  if(l.k=='plaza')continue
- g.fillStyle='#8993a223';g.fill(l.path);if(game)bays32(g,l)
+ g.fillStyle='#8993a223';g.fill(l.path);if(game&&!klaipedos92.isLot(l))bays32(g,l)
 
  }
  if(game&&typeof gardenPaint32==='function')gardenPaint32(g,X,Y,W/z/2,H/z/2)
@@ -309,7 +309,9 @@ function streets(g,X,Y,W,H,z,r,visible,layer,game){
  else if(!game){g.translate(0,o.width/2+.85);g.scale(Math.max(1,4/z),Math.max(1,4/z));g.fillStyle='#192936';g.fillRect(-.46,-1.15,.92,2.3);['#ff6552','#ffcd38','#2dda91'].forEach((col,i)=>{g.fillStyle=col;g.beginPath();g.arc(0,(i-1)*.7,.26,0,7);g.fill()})}
  g.restore()}
  }
+ if(show('s')&&visible(klaipedos92.bounds))klaipedos92.paint(g,patterns)
  if(show('h'))for(let o of (visible.items?.(types.h)??types.h))if(visible(o)){
+ if(game&&o.site92==='canopy')continue
  let t=o.t
  g.fillStyle=t.building=='garage'||t.building=='garages'?'#777f83':t.building=='industrial'?'#9aa8ab':t.building=='apartments'?'#bcc0b6':t['roof:shape']=='gabled'?'#ba715d':['#9ca6ac','#abaaa3','#9e9c92','#b9b6aa'][Math.abs(Math.floor(o.a+o.b))%4]
  g.fill(o.path,'evenodd');g.strokeStyle='#374952';g.lineWidth=.21;g.stroke(o.path)}
@@ -319,7 +321,7 @@ function surface(x,y,collision=false){
  if(x<-8370||x>4770||y<-5070||y>5070)return -1
  let road=mainRoad18(x,y)||(x>=475&&x<=491.9&&y>94&&y<144)||(x>=471&&x<475&&y>139&&y<144),water=false
  for(let o of cells.get(cell(x,y))||[]){
- if(o.k=='h'){if(detector.isPointInPath(o.path,x,y,'evenodd'))return -1}
+ if(o.k=='h'){if(detector.isPointInPath(o.collisionPath||o.path,x,y,'evenodd'))return -1}
  else if(o.k=='w'){if(!road&&detector.isPointInPath(o.path,x,y,'evenodd'))water=true}
  else if(o.k=='parking'||o.k=='plaza'){if(detector.isPointInPath(o.path,x,y))road=true}else if(!road){detector.lineWidth=o.width;if(detector.isPointInStroke(o.path,x,y)&&(!o.taper||o.segs.some(s=>{const d=clip((x-s.x)*s.dx+(y-s.y)*s.dy,0,s.l);return Math.hypot(x-s.x-d*s.dx,y-s.y-d*s.dy)<=width309(o,s.start+d)/2})))road=true}
  }

@@ -6,7 +6,6 @@ function profile34(o,p,t){
   '1774.2,771.3':['block',5,16],'1669.9,845.6':['block',5,16],
   '700.1,1386.1':['fuel',1,5.2],'715,1473':['market',1,6.4],
   '680.9,1310':['tower',12,38],'-1231.4,-18.6':['clinic',4,15],
-  '-1308.8,60.5':['mall',1,9]
  }[key]
  if(special)return special
  if(/^garages?$/.test(t.building))return ['garage',1,2.85]
@@ -27,7 +26,7 @@ function facade34(T,kind){
  const paper=document.createElement('canvas'),g=paper.getContext('2d')
  paper.width=512;paper.height=192
  const rect=(c,...a)=>{g.fillStyle=c;g.fillRect(...a)}
- const shop=['shop','mall','market','workshop'].includes(kind)
+ const shop=['shop','market','workshop'].includes(kind)
  rect(kind==='clinic'?'#bb785c':kind==='tower'?'#dcc49b':kind==='house'?'#e1cfae':'#cac6b8',0,0,512,192)
  if(kind==='garage'||kind==='workshop'){
   for(let i=0;i<4;i++){
@@ -45,7 +44,7 @@ function facade34(T,kind){
   for(let i=0;i<512;i+=32){rect('#f3f2e7',i,62,3,124);rect('#83989d66',i+3,64,28,38)}
   rect('#ece8da',0,102,512,3)
   g.fillStyle='#192e44';g.font='bold 22px Arial'
-  g.fillText(kind==='shop'?'Sanistål                 Husqvarna':kind==='mall'?'ElektroMarkt':'PARDUOTUVĖ',40,40)
+  g.fillText(kind==='shop'?'Sanistål                 Husqvarna':'PARDUOTUVĖ',40,40)
  }else{
   const count=kind==='clinic'?6:4,step=512/count
   for(let i=0;i<count;i++){
