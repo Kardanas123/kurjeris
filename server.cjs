@@ -48,9 +48,9 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       })
     }
     const file = path==='/' ? '/index.html' : path
-    if(file!=='/game/kurjeris.webmanifest' && file!=='/index.html' && !/^\/game\/(textures\/)?[\w.-]+\.(js|css|avif)$/.test(file))
+    if(file!=='/game/kurjeris.webmanifest' && file!=='/index.html' && !/^\/game\/(textures\/)?[\w.-]+\.(js|css|avif|wav)$/.test(file))
       return res.writeHead(404).end()
-    const types={webmanifest:'application/manifest+json',js:'text/javascript',html:'text/html',css:'text/css',avif:'image/avif'}
+    const types={webmanifest:'application/manifest+json',js:'text/javascript',html:'text/html',css:'text/css',avif:'image/avif',wav:'audio/wav'}
     if(file!=='/index.html'){
       const stat=fs.statSync(__dirname+'/public'+file,{throwIfNoEntry:false})
       if(!stat?.isFile())return res.writeHead(404).end()

@@ -74,6 +74,10 @@ test('bendra rinka, vienalaikis priėmimas ir atlygis vieną kartą', {timeout: 
   function order(ws, action, id) { ws.send(JSON.stringify({order: {action, id}})) }
   function place(ws, x, y) { ws.send(JSON.stringify([x, y, 0, 0, 0])) }
 
+  const sound = await fetch(base + '/game/new-order.wav')
+  assert.equal(sound.headers.get('content-type'), 'audio/wav')
+  assert.equal(Buffer.from(await sound.arrayBuffer()).toString('ascii', 0, 4), 'RIFF')
+
   const a = await register('Kurjeris A')
   const b = await register('Kurjeris B')
 
@@ -148,5 +152,20 @@ test('bendra rinka, vienalaikis priėmimas ir atlygis vieną kartą', {timeout: 
   await new Promise(r => setTimeout(r, 60))
   const row = (await postgres.query('SELECT status FROM kurjeris.orders WHERE id = $1', [id])).rows[0]
   assert.equal(row.status, 'DELIVERED')
+
+  // Kitas žaidėjas atsisako nepaimto užsakymo.
+  const nextId = goneList.orders.list[0][0]
+  const accepted = message(loserWs, d => d.order?.id === nextId)
+  order(loserWs, 'accept', nextId)
+  assert.equal((await accepted).order.cancelPenaltyMs, config.abuseCooldownMs)
+  const cancelled = message(loserWs, d => d.order === null)
+  const returned = message(winner.ws, d => d.orders?.list.some(o => o[0] === nextId))
+  order(loserWs, 'cancel', nextId)
+  const state = await cancelled
+  assert.ok(state.cooldownUntil > state.now)
+  await returned
+  const refused = result(loserWs)
+  order(loserWs, 'accept', nextId)
+  assert.equal((await refused).reason, 'cooldown')
 })
 

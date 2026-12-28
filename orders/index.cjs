@@ -20,7 +20,7 @@ module.exports = function createOrders({hub, accounts, config: configOverride, n
 
   function activePacket(o) {
     return {
-      id: o.id, status: o.status,
+      id: o.id, status: o.status, cancelPenaltyMs: cfg.abuseCooldownMs,
       px: o.pickup.x, py: o.pickup.y, dx: o.dropoff.x, dy: o.dropoff.y,
       rewardCents: o.rewardCents, routeMeters: o.routeMeters,
       expiresAt: o.expiresAt, venue: o.pickup.name,
@@ -31,7 +31,7 @@ module.exports = function createOrders({hub, accounts, config: configOverride, n
   function sendAvailableTo(ws) {
     if (ws.readyState !== 1 || ws.bufferedAmount >= 8192) return
     const t = now()
-    ws.send(JSON.stringify({orders: {rev: store.rev, now: t, list: store.availableList(t)}}))
+    ws.send(JSON.stringify({orders: {snapshot: true, rev: store.rev, now: t, list: store.availableList(t)}}))
     ws.ordersRev = store.rev
   }
 
@@ -50,9 +50,12 @@ module.exports = function createOrders({hub, accounts, config: configOverride, n
 
   function sendActive(playerId) {
     const order = store.activeFor(playerId)
-    const packet = JSON.stringify({order: order ? activePacket(order) : null})
+    const packet = JSON.stringify({order: order ? activePacket(order) : null,
+      cooldownUntil: store.cooldownUntil(playerId), now: now()})
     for (const ws of hub.clients) {
-      if (ws.readyState === 1 && ws.player.id === playerId && ws.bufferedAmount < 8192) ws.send(packet)
+      if (ws.readyState !== 1 || ws.player.id !== playerId || ws.bufferedAmount >= 8192) continue
+      ws.send(packet)
+      if (!order) sendAvailableTo(ws)
     }
   }
 
@@ -80,6 +83,16 @@ module.exports = function createOrders({hub, accounts, config: configOverride, n
       if (res.ok) { repo.pickedUp(res.order).catch(() => {}); sendActive(playerId) }
       return
     }
+    if (action === 'cancel') {
+      const res = store.cancel(playerId, id)
+      reply(ws, id, res.ok, res.reason, ws.player.balanceCents)
+      if (res.ok) {
+        persist(res.event)
+        sendActive(playerId)
+        broadcastAvailable()
+      }
+      return
+    }
     if (action === 'deliver') {
       const res = store.deliver(playerId, id, pos)
       if (!res.ok) { reply(ws, id, false, res.reason, ws.player.balanceCents); return }
@@ -96,9 +109,8 @@ module.exports = function createOrders({hub, accounts, config: configOverride, n
   }
 
   function join(ws) {
-    const order = store.join(ws.player.id)
+    store.join(ws.player.id)
     ws.ordersRev = -1
-    if (!order) sendAvailableTo(ws)
     sendActive(ws.player.id)
   }
 
