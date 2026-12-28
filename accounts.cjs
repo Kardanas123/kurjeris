@@ -7,7 +7,7 @@ const {Pool} = require('pg')
 const sessionAge = 30 * 24 * 60 * 60
 const passwordOptions = {type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1}
 const sessionQuery = `
-  SELECT s.token_hash, p.id, p.nickname, p.is_admin
+  SELECT s.token_hash, p.id, p.nickname, p.is_admin, p.balance_cents
   FROM kurjeris.sessions s JOIN kurjeris.players p ON p.id = s.player_id
   WHERE s.expires_at > now() AND NOT p.is_blocked`
 
@@ -26,7 +26,7 @@ function createPool(env) {
 }
 
 function publicPlayer(row) {
-  return {id: row.id, nickname: row.nickname, isAdmin: row.is_admin}
+  return {id: row.id, nickname: row.nickname, isAdmin: row.is_admin, balanceCents: Number(row.balance_cents)}
 }
 
 function digest(token) {
@@ -163,7 +163,7 @@ function createAccounts({env = process.env, db = createPool(env)} = {}) {
             WITH player AS (
               INSERT INTO kurjeris.players (nickname, nickname_key, password_hash)
               VALUES ($1, $2, $3) ON CONFLICT (nickname_key) DO NOTHING
-              RETURNING id, nickname, is_admin
+              RETURNING id, nickname, is_admin, balance_cents
             ), session AS (
               INSERT INTO kurjeris.sessions (token_hash, player_id, expires_at)
               SELECT $4, id, now() + $5 * interval '1 second' FROM player
@@ -185,7 +185,7 @@ function createAccounts({env = process.env, db = createPool(env)} = {}) {
           }
           const loggedIn = await db.query(`
             WITH player AS (
-              SELECT id, nickname, is_admin FROM kurjeris.players WHERE id = $1 AND NOT is_blocked
+              SELECT id, nickname, is_admin, balance_cents FROM kurjeris.players WHERE id = $1 AND NOT is_blocked
             ), session AS (
               INSERT INTO kurjeris.sessions (token_hash, player_id, expires_at)
               SELECT $2, id, now() + $3 * interval '1 second' FROM player

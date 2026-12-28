@@ -24,6 +24,9 @@ const entry=(()=>{
  function enter(account){
   player=account
   garage33.load(account.id);$('nick331').textContent=account.nickname
+  const balance=$('balance333')
+  balance.hidden=!Number.isSafeInteger(account.balanceCents)
+  balance.textContent=balance.hidden?'':(account.balanceCents/100).toLocaleString('lt-LT',{style:'currency',currency:'EUR'})
   setAdmin(account.isAdmin)
   lockMap(false)
   gate.hidden=true

@@ -1,0 +1,3 @@
+ALTER TABLE kurjeris.players
+  ADD COLUMN IF NOT EXISTS balance_cents bigint NOT NULL DEFAULT 0
+  CHECK (balance_cents BETWEEN 0 AND 9007199254740991);
