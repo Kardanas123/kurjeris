@@ -3,27 +3,36 @@
 #bolt331{background:#edf6ff;opacity:0}
 #shafts331{opacity:0;background:repeating-conic-gradient(from 120deg at -5% -30%,transparent 0deg 3deg,#ffecc1 4deg,transparent 6deg 9deg,#fff1ce99 9.6deg,transparent 10deg 13deg);mask-image:linear-gradient(145deg,black,transparent 75%);filter:blur(5px)}
 #ride #radar{z-index:5}
-#ride #now29,#ride .right15>*:not([hidden]),#ride .speed15{
- background:linear-gradient(125deg,#52677999,#16263ab8);backdrop-filter:blur(10px) saturate(135%);border:1px solid #ffffff3b;box-shadow:0 3px 12px #0e17241f,inset 0 1px #ffffff18;color:white;text-shadow:0 1px 3px #16233080;font:650 15px/1.1 'Segoe UI',sans-serif}
+#ride #now29,#ride .right15>*:not([hidden]),#ride .speed15,#ride .tools22,#ride #mixer296:not([hidden]){
+ background:linear-gradient(135deg,#f6ffff99,#c2dde778);backdrop-filter:blur(10px) saturate(135%);border:1px solid #ffffff3b;box-shadow:0 3px 12px #0e17241f,inset 0 1px #ffffff18;color:#102d38;text-shadow:0 1px 2px #ffffff66;font:650 15px/1.1 'Segoe UI',sans-serif}
 #ride #now29{transform:translateX(-50%);border-radius:13px;font-size:13px;padding:5px 10px 5px 6px;gap:8px;white-space:nowrap}
 #ride #now29 img{border-radius:8px}
 #ride .right15{background:none;box-shadow:none;padding:0;display:grid;grid-template-columns:auto auto;gap:6px;pointer-events:none}
 #ride .right15>*:not([hidden]){display:flex;align-items:center;justify-content:center;gap:9px;border-radius:10px;padding:10px 13px;opacity:1}
-#ride #clock15,#ride #weather15{all:unset;font:inherit;color:white}
+#ride #clock15,#ride #weather15{all:unset;font:inherit;color:#102d38}
 #ride #name331{grid-column:span 2;justify-self:end}
-#name331 svg{fill:white;width:16px;height:16px}
-#icon331{font-size:19px;color:#ffde9a}
-#ride .speed15{inset:auto auto var(--edge) calc(var(--edge) + var(--dial) - 30px);display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto 4px;column-gap:7px;row-gap:2px;align-items:center;justify-items:start;padding:9px 18px 10px 37px;border-radius:5px 26px 26px 5px;pointer-events:none;z-index:3;font-size:10px;color:#97f8df}
-#ride #speed15{grid-row:span 2;font:800 31px/1 'Segoe UI',sans-serif;color:white;min-width:2ch;font-variant-numeric:tabular-nums}
+#name331 svg{fill:currentColor;width:16px;height:16px}
+#icon331{font-size:19px;color:#975000}
+#ride .speed15{inset:auto auto var(--edge) calc(var(--edge) + var(--dial)/2);display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto 4px;column-gap:7px;row-gap:2px;align-items:center;justify-items:start;padding:9px 18px 10px calc(var(--dial)/2 + 7px);border-radius:5px 26px 26px 5px;pointer-events:none;z-index:3;font-size:10px;color:#005851}
+#ride #speed15{grid-row:span 2;font:800 31px/1 'Segoe UI',sans-serif;color:#102d38;min-width:2ch;font-variant-numeric:tabular-nums}
 #gear331{background:#4cdac12e;padding:1px 5px;border-radius:4px}
-#ride .speed15 i{grid-column:span 2;width:100%;height:4px;background:#aeeae44d;border-radius:4px;overflow:hidden}
-#bar331{display:block;width:100%;height:100%;transform-origin:left;background:#79efd8}
+#ride .speed15 i{grid-column:span 2;width:100%;height:4px;background:#17394f44;border-radius:4px;overflow:hidden}
+#bar331{display:block;width:100%;height:100%;transform-origin:left;background:#00796d}
 #ride #dash{display:none}
 #ride.touch29{--dial:clamp(78px,23vh,114px)}
-#ride.touch29 .speed15{inset:calc(10px + var(--dial) - 44px) auto auto calc(var(--dial) - 10px);padding:5px 10px 6px 26px;font-size:8px}
+#ride.touch29 .speed15{inset:calc(10px + var(--dial) - 44px) auto auto calc(12px + var(--dial)/2);padding:5px 10px 6px calc(var(--dial)/2 + 5px);font-size:8px}
 #ride.touch29.radioOn .speed15{top:calc(58px + var(--dial) - 44px)}
 #ride.touch29 #speed15{font-size:21px}
 #ride.touch29 .right15>*:not([hidden]){font-size:11px;padding:6px 8px;gap:5px}
 #ride.touch29 #now29{font-size:10px;gap:4px;padding:3px 5px}
-@media(max-height:450px){#ride.touch29.radioOn .speed15{top:68px;left:58px}}
+@media(max-height:350px){#ride.touch29.radioOn .speed15{top:68px;left:45px;padding-left:38px;bottom:auto}}
 @media(prefers-reduced-motion:reduce){#bolt331,#shafts331{display:none}}
+#ride .tools22{border-radius:14px;padding:3px;gap:3px}
+#ride .tools22 button{background:#ffffff42;color:inherit;border:0;border-radius:10px;box-shadow:none}
+#ride .tools22 button:hover,#ride #audio15[aria-expanded=true]{background:#ffffff99}
+#ride #online296,#ride #mixer296 output{color:#073e40}
+#ride #mixer296:not([hidden]){display:grid;grid-template-columns:1fr auto;gap:10px;padding:15px;background:linear-gradient(120deg,#f8ffffed,#d5ebefd9);border-radius:16px;pointer-events:auto}
+#mixer296 strong,#mixer296 span{grid-column:span 2}
+#mixer296 span{font-size:12px}
+#ride #mixer296 input{accent-color:#00796d;width:min(154px,48vw)}
+#ride #mixer296 output{text-align:right}
