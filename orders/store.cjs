@@ -44,8 +44,8 @@ module.exports = function createStore({config, venues, route, distance, now = Da
     const base = baseRewardCents(meters, config)
     const order = {
       id: randomUUID(), status: 'AVAILABLE',
-      pickup: {x: pickup.x, y: pickup.y, venueId: pickup.id, name: pickup.name},
-      dropoff: {x: dropoff.x, y: dropoff.y},
+      pickup: {x: pickup.x, y: pickup.y, venueId: pickup.id, name: pickup.name, street: pickup.street || ''},
+      dropoff: {x: dropoff.x, y: dropoff.y, street: dropoff.street || ''},
       baseCents: base, rewardCents: base, routeMeters: Math.round(meters),
       createdAt: t, expiresAt: t + config.expiryMs, playerId: null,
       acceptedAt: null, pickedUpAt: null, deliveredAt: null, cancelledAt: null, cancelReason: null, reservedUntil: null

@@ -19,7 +19,7 @@ const ordersClient=(()=>{
  const reasons={taken:'Šis užsakymas jau paimtas.',far:'Privažiuok arčiau taško.',moving:'Sustok prie taško.',limit:'Jau turi aktyvų užsakymą.',cooldown:'Trumpam negali imti užsakymų.',state:'Netinkama užsakymo būsena.'}
  const statusNames={ACCEPTED:'Priimtas',PICKED_UP:'Paimta'}
 
- let list=[], active=null, clockOffset=0
+ let list=[], active=null, clockOffset=0, raf=0
 
  const phone=document.getElementById('phone')
  const empty={receive(){},list:()=>[],active:()=>null,accept(){},pickup(){},deliver(){}}
@@ -43,7 +43,67 @@ const ordersClient=(()=>{
 
 
  function serverNow(){return Date.now()+clockOffset}
- function carPos(){return typeof car!=='undefined'&&car?{x:car.x,y:car.y,v:car.v||0}:null}
+ function carPos(){return typeof car!=='undefined'&&car?{x:car.x,y:car.y,v:car.v||0,a:car.a||0}:null}
+
+ function navTarget(a){return a.status==='ACCEPTED'?{x:a.px,y:a.py}:{x:a.dx,y:a.dy}}
+ function navActive(){return !!active&&!orders.hidden&&!phone.hidden}
+ function startNav(){if(!raf&&navActive())raf=requestAnimationFrame(navFrame)}
+ function navFrame(){
+  raf=0
+  if(!navActive())return
+  drawNav()
+  raf=requestAnimationFrame(navFrame)
+ }
+ function drawNav(){
+  const c=document.getElementById('ordNav')
+  if(!c||!active)return
+  const w=c.clientWidth,h=c.clientHeight
+  if(!w||!h)return
+  const dpr=Math.min(2,window.devicePixelRatio||1)
+  if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
+  const g=c.getContext('2d')
+  g.setTransform(dpr,0,0,dpr,0,0)
+  g.fillStyle='#0b1a24';g.fillRect(0,0,w,h)
+  const pos=carPos(),target=navTarget(active)
+  const cx=pos?pos.x:target.x,cy=pos?pos.y:target.y
+  const pad=22,span=Math.max(140,pos?Math.hypot(target.x-cx,target.y-cy):140)
+  const scale=Math.min((w-pad*2)/span,(h-pad*2)/span)
+  const mid={x:(cx+target.x)/2,y:(cy+target.y)/2}
+  const sx=x=>w/2+(x-mid.x)*scale,sy=y=>h/2+(y-mid.y)*scale
+  if(span<1500&&typeof routes!=='undefined'){
+   const hw=w/(2*scale),hh=h/(2*scale)
+   g.strokeStyle='#2c4a58';g.lineWidth=Math.max(1.5,3*scale);g.lineCap='round'
+   let drawn=0
+   for(const o of routes){
+    if(drawn>260)break
+    if(o.a>mid.x+hw||o.d<mid.x-hw||o.b>mid.y+hh||o.e<mid.y-hh)continue
+    drawn++
+    g.beginPath()
+    for(const s of o.segs){g.moveTo(sx(s.x),sy(s.y));g.lineTo(sx(s.x+s.dx*s.l),sy(s.y+s.dy*s.l))}
+    g.stroke()
+   }
+  }
+  if(pos){
+   g.strokeStyle='#5ee6c0';g.lineWidth=2;g.setLineDash([6,5])
+   g.beginPath();g.moveTo(sx(cx),sy(cy));g.lineTo(sx(target.x),sy(target.y));g.stroke()
+   g.setLineDash([])
+  }
+  const tx=sx(target.x),ty=sy(target.y)
+  g.fillStyle='#5ee6c0';g.beginPath();g.arc(tx,ty,6,0,7);g.fill()
+  g.strokeStyle='#0b1a24';g.lineWidth=2;g.stroke()
+  if(pos){
+   const px=sx(cx),py=sy(cy),a=pos.a||0
+   const fx=Math.cos(a),fy=Math.sin(a)
+   g.fillStyle='#ffd166';g.beginPath()
+   g.moveTo(px+fx*9,py+fy*9)
+   g.lineTo(px-fy*6-fx*5,py+fx*6-fy*5)
+   g.lineTo(px+fy*6-fx*5,py-fx*6-fy*5)
+   g.closePath();g.fill()
+  }
+  g.strokeStyle='#ffffff22';g.lineWidth=1;g.strokeRect(.5,.5,w-1,h-1)
+ }
+ function openPhone(){if(phone.hidden){const l=document.getElementById('phoneLaunch');if(l)l.click()}}
+ function revealNavigation(){showOrders();openPhone();startNav()}
 
  function listHTML(){
   if(!list.length)return '<div class="ordEmpty">Laisvų užsakymų nėra — palauk…</div>'
@@ -60,11 +120,12 @@ const ordersClient=(()=>{
 
  function activeHTML(a){
   const picked=a.status==='PICKED_UP'
-  return `<div class="ordCard">
+  const street=picked?(a.dropStreet||''):(a.pickupStreet||'')
+  return `<div class="ordCard ordNavCard">
    <div class="ordStatus">${statusNames[a.status]||a.status}</div>
-   <div class="ordName">🍽 ${a.venue}</div>
-   <div class="ordRow"><span>🏠 pristatymas ${km(a.routeMeters)}</span></div>
-   <div class="ordRow"><span>📍 iki taško <b id="ordPickDist">—</b></span></div>
+   <div class="ordName">${picked?'🏠 Pristatymas':'📦 Paėmimas'}: ${picked?(a.dropStreet||'klientas'):a.venue}</div>
+   <canvas id="ordNav" class="ordNav" aria-label="Navigacija"></canvas>
+   <div class="ordNavInfo"><span id="ordArrow" class="ordArrow">▲</span><b id="ordNavDist">—</b><span id="ordNavStreet" class="ordNavStreet">${street}</span></div>
    <div class="ordRow"><span>Atlygis</span><span class="ordReward">${euro(a.rewardCents)}</span></div>
    <div class="ordMsg" id="ordHint"></div>
    ${picked?'<button data-act="deliver">Pristatyta klientui</button>':'<button data-act="pickup">Paimta iš restorano</button>'}
@@ -93,17 +154,20 @@ const ordersClient=(()=>{
    const ds=card.querySelector('.ordDist');if(ds)ds.textContent=pos?km(Math.hypot(px-pos.x,py-pos.y)):'—'
   }
   if(active){
-   const target=active.status==='ACCEPTED'?{x:active.px,y:active.py}:{x:active.dx,y:active.dy}
-   const distEl=document.getElementById('ordPickDist')
+   const target=navTarget(active)
+   const distEl=document.getElementById('ordNavDist')
+   const arrowEl=document.getElementById('ordArrow')
    const hint=document.getElementById('ordHint')
    if(pos){
     const d=Math.hypot(target.x-pos.x,target.y-pos.y)
-    if(distEl)distEl.textContent=km(d)
-    if(hint)hint.textContent=d>18?'Privažiuok arčiau taško ('+km(d)+').':Math.abs(pos.v)>1.5?'Sustok prie taško.':'✓ Vietoje – spausk mygtuką.'
+    if(distEl)distEl.textContent=d>=1000?(d/1000).toFixed(1)+' km':Math.round(d)+' m'
+    if(arrowEl)arrowEl.style.transform='rotate('+(Math.atan2(target.y-pos.y,target.x-pos.x)-(pos.a||0))+'rad)'
+    if(hint)hint.textContent=d>18?'Privažiuok arčiau taško.':Math.abs(pos.v)>1.5?'Sustok prie taško.':'✓ Vietoje – spausk mygtuką.'
    }else{
     if(distEl)distEl.textContent='—'
     if(hint)hint.textContent=''
    }
+   startNav()
   }
   const info=document.getElementById('ordHomeInfo')
   if(info)info.textContent=active?'Aktyvus užsakymas':'Laisvų užsakymų: '+list.length
@@ -130,7 +194,7 @@ const ordersClient=(()=>{
 
  function receive(m){
   if(m.orders){list=m.orders.list||[];if(Number.isFinite(m.orders.now))clockOffset=m.orders.now-Date.now();refresh()}
-  if(Object.prototype.hasOwnProperty.call(m,'order')){active=m.order;refresh()}
+  if(Object.prototype.hasOwnProperty.call(m,'order')){const was=!!active;active=m.order;if(active&&!was)revealNavigation();refresh()}
   if(m.orderResult)handleResult(m.orderResult)
  }
 
@@ -143,6 +207,12 @@ const ordersClient=(()=>{
   if(act&&active)send({order:{action:act.dataset.act,id:active.id}})
  })
  setInterval(tickUI,1000)
+ // Atidarius telefoną su aktyviu užsakymu – iškart rodoma navigacija.
+ new MutationObserver(()=>{
+  if(phone.hidden)return
+  if(active&&orders.hidden)showOrders()
+  startNav()
+ }).observe(phone,{attributes:true,attributeFilter:['hidden']})
 
  return {
   receive,

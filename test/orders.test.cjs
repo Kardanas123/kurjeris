@@ -93,6 +93,8 @@ test('bendra rinka, vienalaikis priėmimas ir atlygis vieną kartą', {timeout: 
   // Vienalaikis to paties užsakymo priėmimas: laimi tik vienas.
   const entry = listA.orders.list[0]
   const id = entry[0]
+  const orderA = message(wsA, d => d.order).catch(() => null)
+  const orderB = message(wsB, d => d.order).catch(() => null)
   const replyA = result(wsA)
   const replyB = result(wsB)
   order(wsA, 'accept', id)
@@ -102,6 +104,13 @@ test('bendra rinka, vienalaikis priėmimas ir atlygis vieną kartą', {timeout: 
   assert.equal([ra.reason, rb.reason].includes('taken'), true, 'kitas gauna „taken“')
   const winner = ra.ok ? {ws: wsA, player: a.player} : {ws: wsB, player: b.player}
   const loserWs = ra.ok ? wsB : wsA
+
+  // Aktyvaus užsakymo pranešimas turi navigacijos duomenis (gatvės).
+  const activeOrder = (ra.ok ? await orderA : await orderB).order
+  assert.equal(activeOrder.status, 'ACCEPTED')
+  assert.equal(typeof activeOrder.pickupStreet, 'string')
+  assert.equal(typeof activeOrder.dropStreet, 'string')
+  assert.ok(activeOrder.venue.length > 0)
 
   // Priimtas užsakymas dingsta iš kito žaidėjo sąrašo.
   const goneList = await message(loserWs, d => d.orders && !d.orders.list.some(o => o[0] === id))

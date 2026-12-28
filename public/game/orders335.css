@@ -23,3 +23,9 @@
 #ride #phone .ordEmpty{opacity:.72;font:13px system-ui;text-align:center;padding:22px 6px}
 #ride #phone .ordList{display:flex;flex-direction:column;gap:8px;overflow:auto;max-height:min(360px,52dvh)}
 #ride #phone .ordBal{font:13px system-ui;opacity:.92}
+#ride #phone .ordNav{display:block;width:100%;height:150px;border-radius:12px;background:#0b1a24}
+#ride #phone .ordNavInfo{display:flex;align-items:center;gap:8px;font:14px system-ui}
+#ride #phone .ordArrow{display:inline-block;color:#5ee6c0;font-size:18px;line-height:1;transform-origin:50% 50%}
+#ride #phone .ordNavInfo b{font-size:16px}
+#ride #phone .ordNavStreet{opacity:.85;font-size:13px;margin-left:auto;text-align:right}
+#ride #phone .ordNavCard .ordMsg{margin-top:2px}

@@ -37,6 +37,7 @@ test('kiekviena užsakymų vieta pasiekiama automobiliu (šalia kelio)', () => {
   for (const d of venues.dropoffs) {
     assert.equal(dIds.has(d.id), false, 'unikalus pristatymo id: ' + d.id)
     dIds.add(d.id)
+    assert.ok(typeof d.street === 'string' && d.street.length, d.id + ' turi gatvės pavadinimą')
     assert.ok(nearestRoad(d.x, d.y) < 20, d.id + ' turi būti prie kelio')
   }
 })
