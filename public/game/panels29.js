@@ -53,6 +53,9 @@ const panels=(()=>{
   try{
    X=view.x;Y=view.y;z=view.z
    cityPlan295.paint()
+   g.save();g.translate(W/2,H/2);g.scale(z,z);g.translate(-X,-Y)
+   ordersClient.drawRoute(g,car,z)
+   g.restore()
    blips()
    const pos=(u,v)=>[W/2+(u-X)*z,H/2+(v-Y)*z]
    g.save();g.translate(...pos(1814,832));spawnFlag(g,14);g.restore()

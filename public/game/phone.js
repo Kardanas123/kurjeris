@@ -7,7 +7,7 @@
  launch.setAttribute('aria-controls','phone')
  launch.setAttribute('aria-expanded','false')
  launch.innerHTML=icon('M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2ZM10 18h4')+'<kbd>P</kbd>'
- $('audio15').after(launch)
+ $('ride').append(launch)
 
  const phone=document.createElement('section')
  phone.id='phone'
