@@ -1,3 +1,4 @@
+const parking=require('./parking334.cjs')
 const crossing=require('./yield304.cjs')
 const detour=require('./detour304.cjs')
 const pass=require('./pass301.cjs')
@@ -75,7 +76,7 @@ function opposingRight(left,right){
    const station=o.taper?o.stations[i-1]:0;const offsets=o.sets[dir].tracks
    const e={a,b,len,dx,dz,station,offsets,o,dir,stop:lights.get(approachKey(...b,dx,dz)),limit:o.limit}
    if(!from.has(a.join()))from.set(a.join(),[])
-   from.get(a.join()).push(e);edges.push(e)
+   e.bay=parking.bay(e);from.get(a.join()).push(e);edges.push(e)
   }
  }
  for(const e of edges){
@@ -166,13 +167,13 @@ const grid=new Map()
   spawn-=dt
   if(spawn<=0){
    spawn=.8
-   const goal=density(minutes)
+   const goal=Math.round(density(minutes)*.75)
    for(const p of players){
     const x=Math.floor(p.x/200),z=Math.floor(p.y/200)
     let added=0
     let count=cars.filter(c=>Math.hypot(c.x-p.x,c.z-p.y)<195).length
     if(count>goal){
-     const idx=cars.findIndex(c=>!c.wreck&&dist(c)>162&&Math.hypot(c.x-p.x,c.z-p.y)<195)
+     const idx=cars.findIndex(c=>!c.park&&!c.wreck&&dist(c)>162&&Math.hypot(c.x-p.x,c.z-p.y)<195)
      if(idx>=0)cars.splice(idx,1)
     }
     if(count>=goal||cars.length>=180)continue
@@ -210,6 +211,8 @@ const grid=new Map()
     if(c.cleared||dist(c)>235)cars.splice(i,1)
     continue
    }
+   if(c.park&&dist(c)>235){cars.splice(i,1);continue}
+   if((c.park||e.bay)&&parking.move(c,time,dt,cars,players,services,activeWalkers))continue
    if(c.ut){if(detour.turn(c,dt))plan(c);continue}
    if(c.i>=6)target=Math.min(target,11.5)
    if(e.o.ring)target=Math.min(target,6.6)

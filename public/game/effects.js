@@ -41,8 +41,8 @@ function updateRadar(){
  liveDrivers.radar(mini)
  mini.fillStyle='#152833';mini.beginPath();mini.arc(0,-132,20,0,7);mini.fill()
  mini.save();mini.translate(0,-132);mini.rotate(follow+Math.PI/2);mini.fillStyle='white';mini.font='bold 24px system-ui';mini.textAlign='center';mini.fillText('N',0,8);mini.restore()
- const sx=1814-car.x,sy=832-car.y,sd=Math.hypot(sx,sy),sk=Math.min(1,134/(sd||1))
- mini.save();mini.translate(sx*sk,sy*sk);mini.rotate(follow+Math.PI/2);spawnFlag(mini,sd>134?14:17);mini.restore()
+ const sx=1814-car.x,sy=832-car.y,sd=Math.hypot(sx,sy),sk=Math.min(1,146/(sd||1))
+ mini.save();mini.translate(sx*sk,sy*sk);mini.rotate(follow+Math.PI/2);spawnFlag(mini,sd>146?14:17);mini.restore()
  mini.rotate(car.a+Math.PI/2)
  mini.fillStyle='#50ffd3';mini.strokeStyle='#152833';mini.lineWidth=6;mini.lineJoin='round'
  mini.stroke(radarArrow);mini.fill(radarArrow)

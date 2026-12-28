@@ -190,14 +190,15 @@ function sidewalkLife(T,scene,height){
    for(const end of [-1,1])put(halo,car.x+dx*end*2-dz*car.indicator*.7,height(car.x,car.y)+.79,car.y+dz*end*2+dx*car.indicator*.7,1.15,1.15,1,0,undefined,Math.PI/2)
   }
   for(const c of cars){
-   if(Math.hypot(c.x-x,c.z-z)>85)continue
+   if(c.parking===2||Math.hypot(c.x-x,c.z-z)>85)continue
+   const lit=night>.03||c.parking===3||c.parking===4
    const signal=c.wreck?env.elapsed%.8<.4:!!c.indicator&&env.elapsed%.7<.35
-   if(!signal&&night<=.03)continue
+   if(!signal&&!lit)continue
    const a=c.angle,dx=Math.sin(a),dz=Math.cos(a)
    const front=[2.01,2.12,1.85,2.31,2.08,2.42,2.56,5.27][c.i]??2.04,rear=[2.04,1.95,1.78,1.86,2.16,2.46,2.65,5.27][c.i]??2.05
    for(const side of [-1,1])for(const end of [-1,1]){
     const amber=signal&&(c.wreck||side===-c.indicator)
-    if(!amber&&night<=.03)continue
+    if(!amber&&!lit)continue
     const l=end>0?front:-rear
     anchor.set(side*.59,.66,l)
     if(c.body299)anchor.applyMatrix4(c.body299)
@@ -212,7 +213,7 @@ function sidewalkLife(T,scene,height){
       glass.setColorAt(glass.count++,color.setHex(amber?0xff940a:end>0?0xfff5dc:0xff3218))
      }
     }
-    if(end<0||night<=.03||c.air>.12||Math.abs(c.roll||0)>.45)continue
+    if(end<0||!lit||c.air>.12||Math.abs(c.roll||0)>.45)continue
     const p=u+dx*6,q=v+dz*6
     put(beams,p,height(p,q)+.09,q,5.6,1,12,a,0xffe6a8,Math.atan((height(p+dx*6,q+dz*6)-height(p-dx*6,q-dz*6))/12))
    }

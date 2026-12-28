@@ -17,9 +17,10 @@ function curves331(g,local,asphalt,paving){
   seen.add(v)
   v.forEach(({x,z,a,w,l},i)=>{
    const other=v[(i+1)%v.length],b=(other.a-a+Math.PI*2)%(Math.PI*2)
-   if(b<.87||b>2.43)return
+   if(b<.72||b>2.65)return
    const c=Math.cos(b),s=Math.sin(b),d=(other.w+w*c)/s,t=(w+other.w*c)/s
-   const r=Math.min(3.5,l-d,other.l-t)
+   if(Math.min(d,t)<0||Math.max(d,t)>1.65*Math.max(w,other.w))return
+   const r=Math.min(5.2,.95*Math.min(w,other.w)+1,l*.49-d,other.l*.49-t)
    if(r<1)return
    const u=x+d*Math.cos(a)-w*Math.sin(a),y=z+d*Math.sin(a)+w*Math.cos(a)
    const ax=Math.cos(a)*r,ay=Math.sin(a)*r,bx=Math.cos(other.a)*r,by=Math.sin(other.a)*r
@@ -38,7 +39,7 @@ function stops331(T,batch){
 function light331(day,wet,twilight,flash){
  const e=env,storm=e.storm,gold=e.minutes<720?'255,188,100':'255,132,62'
  const coat=$('grade331'),sun=$('shafts331')
- coat.style.background='linear-gradient(145deg,rgba('+gold+','+(.04*day+.21*twilight)+'),transparent 86%),linear-gradient(rgba(38,113,196,'+wet*.23+'),rgba(24,56,110,'+(.085*wet+.13*(1-day))+')),radial-gradient(ellipse at 50% 46%,transparent 45%,rgba(16,12,24,.23))'
+ coat.style.background='linear-gradient(145deg,rgba('+gold+','+(.04*day+.21*twilight)+'),transparent 86%),linear-gradient(rgba(105,122,134,'+wet*.08+'),rgba(24,56,110,'+(.04*wet+.13*(1-day))+')),radial-gradient(ellipse at 50% 46%,transparent 45%,rgba(16,12,24,.23))'
  const strength=clip((.065*day+.27*twilight)*(1-wet)*(1-e.cloud),0,.35)
  sun.style.opacity=strength
  sun.style.transform='translateX('+Math.round(Math.sin(env.elapsed*.13)*12)+'px) scaleX('+(e.minutes<720?1:-1)+')'

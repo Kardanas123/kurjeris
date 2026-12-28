@@ -2,7 +2,7 @@ const hud296=(()=>{
  const icon=$('audio15'),tools=icon.parentElement
  const mixer=document.createElement('section')
  mixer.id='mixer296';mixer.hidden=true
- mixer.innerHTML='<strong>Nustatymai</strong><span>Garsumas</span><input aria-label="Garsumas" type="range" min="0" max="100"><output></output>'
+ mixer.innerHTML='<strong>Nustatymai</strong><span>Garsumas</span><input aria-label="Garsumas" type="range" min="0" max="100"><output></output><span>Radijas</span><input aria-label="Radijo garsumas" type="range" min="0" max="100"><output></output>'
  tools.append(mixer)
  const slider=mixer.querySelector('input')
  mixer.setAttribute('aria-label','Nustatymai')
@@ -10,15 +10,21 @@ const hud296=(()=>{
  icon.setAttribute('aria-expanded','false')
  icon.innerHTML='<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M10 2h4l.6 2.6 2 .9 2.3-1.4 2.9 3-1.4 2.3.8 2 2.3.6v3l-2.7.6-.9 2 1.2 2.1-2.8 2.7-2.2-1.3-2 .8-.5 2.1H10l-.6-2.5-2-.9-2.3 1.3-2.8-2.8 1.4-2.3-.9-2L.5 14v-3.5l2.5-.6.9-2-1.2-2.2 2.8-2.6L8 4.5l1.5-.5Z" transform="translate(1 0) scale(.91)"/><circle cx="12" cy="12" r="3.6"/></svg>'
  icon.title='Nustatymai';icon.setAttribute('aria-label','Nustatymai')
+ const radio=mixer.querySelectorAll('input')[1]
+ radio.value=48
+ try{radio.value=localStorage.getItem('radio334')??48}catch{}
+ radio.oninput=()=>{apply();try{localStorage.setItem('radio334',radio.value)}catch{}}
+ radio.onkeydown=e=>e.stopPropagation()
  let level=1
  try{level=clip(Number(localStorage.getItem('gain296')??100)/100,0,1)}catch{}
  slider.value=Math.round(level*100)
  function apply(){
   level=Number(slider.value)/100
   env.muted=!level
-  mixer.lastChild.value=slider.value+'%'
+  slider.nextElementSibling.value=slider.value+'%'
+  mixer.lastChild.value=radio.value+'%'
   audioLevel()
-  if(station)station.volume=.48*level
+  if(station)station.volume=radio.value/100*level
  }
  slider.oninput=()=>{apply();try{localStorage.setItem('gain296',slider.value)}catch{}}
  function hide(){mixer.hidden=true;icon.setAttribute('aria-expanded','false')}
@@ -68,7 +74,7 @@ const hud296=(()=>{
     elapsedMs:round(t-recorder.start),intervalMs:round(t-stamp),mode:panels.mapOpen?'MAP':tour?'3D':panels.paused?'AFK':'LIVE',
     frames:data.frames,fps:round(data.frames/seconds),maxFrameMs:round(data.peak),over33ms:over33,over50ms:over50,
     x:round(car.x),z:round(car.y),kmh:round(car.v*3.6),players:n('players'),nearbyPlayers:n('remote'),
-    npcCars:n('cars'),crashes:n('crashes'),parked:n('parked'),pedestrians:n('people'),lamps:n('lamps'),
+    server:data.server, npcCars:n('cars'),crashes:n('crashes'),parked:n('parked'),pedestrians:n('people'),lamps:n('lamps'),
     signs:n('signs'),props:n('props'),signals:n('signals'),tiles,queue,tilesCreated:done,tileBuildMs,
     drawCalls:stats.calls||0,triangles:stats.triangles||0,renderScale:perf.scale,
     wsBytes:data.bytes,wsPackets:data.packets,wsKiBps:round(data.bytes/1024/seconds),wsMsgPerSec:round(data.packets/seconds),
@@ -76,21 +82,26 @@ const hud296=(()=>{
    })
   }
   if(!box.hidden)box.textContent=[
-   'DEV  /  33.1     '+(panels.mapOpen?'MAP':tour?'3D':panels.paused?'AFK':'LIVE'),
+   'DEV  /  33.4     '+(panels.mapOpen?'MAP':tour?'3D':panels.paused?'AFK':'LIVE'),
    Math.round(data.frames/seconds)+' FPS   max '+data.peak.toFixed(1)+' ms',
    'X '+car.x.toFixed(1)+'  Z '+car.y.toFixed(1)+'  '+Math.round(car.v*3.6)+' km/h',
    'Žaidėjai '+n('players')+'   šalia '+n('remote'),
-   'NPC auto '+n('cars')+'   avarijos '+n('crashes'),
+   'KLIENTAS · NPC auto '+n('cars')+'   avarijos '+n('crashes'),
    'Parkuoja '+n('parked')+'   pėstieji '+n('people'),
    'Žibintai '+n('lamps')+'   ženklai '+n('signs'),
    'Kiti objektai '+n('props')+'   sankryžų signalai '+n('signals'),
    'Plytelės '+tiles+'   eilė '+queue+'   sukurta '+done,
    'Draw calls '+(stats.calls||0)+'   tris '+Math.round((stats.triangles||0)/1000)+'k',
    'WS ↓ '+(data.bytes/1024/seconds).toFixed(1)+' KiB/s   '+Math.round(data.packets/seconds)+' msg/s',
+   ...(data.server?[
+    'SERVERIS · ryšiai '+data.server.clients+'   vairuoja '+data.server.drivers,
+    'NPC '+data.server.cars+'   stovi '+data.server.parked+'   avarijos '+data.server.crashes,
+    'Tarnybos '+data.server.services+'   simuliacija '+data.server.tickMs+' ms'
+   ]:[]),
    'Paskutinis paketas '+(net?Math.max(0,Math.round(t-net))+' ms':'—')
   ].join('\n')
   resetWindow(t)
  }
- return {get level(){return level},apply,hide,clear,frame,packet,data}
+ return {get radioGain(){return radio.value/100*level},get level(){return level},apply,hide,clear,frame,packet,data}
 })()
 hud296.apply()

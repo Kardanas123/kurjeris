@@ -138,7 +138,14 @@ function createServer(accounts = createAccounts()){
       else if(ws.readyState===1&&ws.pos&&age<2500)players.push([ws.id,...ws.pos,ws.player.nickname,ws.vehicle??0])
     }
     const snapshot=world.tick(players)
-    for(const ws of hub.clients)if(ws.readyState===1&&ws.bufferedAmount<8192)ws.send(JSON.stringify({players,...snapshot(ws)}))
+    const roster=JSON.stringify(players)
+    for(const ws of hub.clients)if(ws.readyState===1&&ws.bufferedAmount<8192){
+      const packet=snapshot(ws)
+      if(ws.lastRoster!==roster||Date.now()-ws.rosterTime>=1000){
+        packet.players=players;ws.lastRoster=roster;ws.rosterTime=Date.now()
+      }
+      if(packet.players||packet.state||packet.server)ws.send(JSON.stringify(packet))
+    }
   }, 66)
   let checking=false
   const recheck=setInterval(async()=>{

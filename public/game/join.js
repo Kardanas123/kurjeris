@@ -26,7 +26,7 @@ const entry=(()=>{
   garage33.load(account.id);$('nick331').textContent=account.nickname
   const balance=$('balance333')
   balance.hidden=!Number.isSafeInteger(account.balanceCents)
-  balance.textContent=balance.hidden?'':(account.balanceCents/100).toLocaleString('lt-LT',{style:'currency',currency:'EUR'})
+  balance.textContent=balance.hidden?'':(account.balanceCents/100).toLocaleString('lt-LT',{minimumFractionDigits:2,maximumFractionDigits:2})
   setAdmin(account.isAdmin)
   lockMap(false)
   gate.hidden=true
@@ -34,6 +34,7 @@ const entry=(()=>{
   $('logoutNote').textContent=''
   if(!driving){
    flight=matchMedia('(prefers-reduced-motion: reduce)').matches?0:3.4
+   document.body.style.setProperty('--cloud334','1')
    document.body.classList.toggle('arrival',flight>0)
    toggleDrive()
   }
@@ -114,9 +115,10 @@ const entry=(()=>{
 
  function camera(dt){
   if(flight<=0)return
+  document.body.style.setProperty('--cloud334',Math.min(1,flight/2.5)**2)
   flight=Math.max(0,flight-dt)
   const t=flight/3.4,k=t*t*(3-2*t)
-  range+=225*k*k;tilt-=32*k;azimuth+=1.24*k
+  range+=270*k*k;tilt-=32*k;azimuth+=1.24*k
   if(!flight)document.body.classList.remove('arrival')
  }
  return {
