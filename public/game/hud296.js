@@ -1,18 +1,21 @@
 const hud296=(()=>{
  const icon=$('audio15'),tools=icon.parentElement
- const mixer=document.createElement('label')
+ const mixer=document.createElement('section')
  mixer.id='mixer296';mixer.hidden=true
- mixer.innerHTML='<input aria-label="Garsumas" type="range" min="0" max="100"><output></output>'
+ mixer.innerHTML='<strong>Nustatymai</strong><span>Garsumas</span><input aria-label="Garsumas" type="range" min="0" max="100"><output></output>'
  tools.append(mixer)
- const slider=mixer.firstChild
- icon.title='Garsumas';icon.setAttribute('aria-label','Garsumas')
+ const slider=mixer.querySelector('input')
+ mixer.setAttribute('aria-label','Nustatymai')
+ icon.setAttribute('aria-controls',mixer.id)
+ icon.setAttribute('aria-expanded','false')
+ icon.innerHTML='<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M10 2h4l.6 2.6 2 .9 2.3-1.4 2.9 3-1.4 2.3.8 2 2.3.6v3l-2.7.6-.9 2 1.2 2.1-2.8 2.7-2.2-1.3-2 .8-.5 2.1H10l-.6-2.5-2-.9-2.3 1.3-2.8-2.8 1.4-2.3-.9-2L.5 14v-3.5l2.5-.6.9-2-1.2-2.2 2.8-2.6L8 4.5l1.5-.5Z" transform="translate(1 0) scale(.91)"/><circle cx="12" cy="12" r="3.6"/></svg>'
+ icon.title='Nustatymai';icon.setAttribute('aria-label','Nustatymai')
  let level=1
  try{level=clip(Number(localStorage.getItem('gain296')??100)/100,0,1)}catch{}
  slider.value=Math.round(level*100)
  function apply(){
   level=Number(slider.value)/100
   env.muted=!level
-  icon.innerHTML='<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3Z"/><path d="'+(level?'M16 8Q20 12 16 16'+(level>.5?' M19 5Q25 12 19 19':''):'M16 9l6 6m0-6-6 6')+'"/></svg>'
   mixer.lastChild.value=slider.value+'%'
   audioLevel()
   if(station)station.volume=.48*level
@@ -20,8 +23,11 @@ const hud296=(()=>{
  slider.oninput=()=>{apply();try{localStorage.setItem('gain296',slider.value)}catch{}}
  function hide(){mixer.hidden=true;icon.setAttribute('aria-expanded','false')}
  icon.onclick=()=>{allowSound();mixer.hidden=!mixer.hidden;icon.setAttribute('aria-expanded',String(!mixer.hidden))}
- document.addEventListener('pointerdown',e=>{if(!tools.contains(e.target))hide()},true)
- slider.onkeydown=e=>{e.stopPropagation();if(e.key==='Escape')hide()}
+ document.addEventListener('pointerdown',e=>{if(!icon.contains(e.target)&&!mixer.contains(e.target))hide()},true)
+ slider.onkeydown=e=>e.stopPropagation()
+ document.addEventListener('keydown',e=>{
+  if(!mixer.hidden&&e.key==='Escape'){e.stopPropagation();hide();icon.focus()}
+ },true)
  const check=document.createElement('label')
  check.innerHTML='<input type="checkbox" id="metrics296"> Debug · diagnostika'
  $('options29').append(check)
