@@ -77,9 +77,10 @@ function makeWorld(){
  const beacon=new T.Mesh(new T.RingGeometry(.72,1,40),new T.MeshBasicMaterial({color:0xff9a0b,side:T.DoubleSide,depthTest:false}));beacon.rotation.x=-Math.PI/2;beacon.renderOrder=10;scene.add(beacon)
  let cx=Infinity,cy=Infinity,size=0,mult=1,oldReady=false
  function height(x,y){return (elev(x,y)-52)*mult}
- const onlineCars=liveDrivers.world(T,scene,height,van,paint)
- const shared=skyField(T),signals=traffic17(T,scene,height),moving=cityTraffic(T,scene,height);let shadeAt=-100,ratio=0,shadowTour=null;const caster=new T.Mesh(new T.BoxGeometry(4.05,.95,1.73),new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}))
- caster.position.y=.69;caster.castShadow=true;van.add(caster);const climate=atmosphere(T,scene,van,key,sky,renderer,body,front299),stream=streamGround(T,scene,height,renderer,shared);let switching=false;const squareSet=squareFabric(T,scene,height);const updateTrees=treesFor(scene,T,height);const houses=cityObjects(T,scene,height);function bake(side,amp){
+ const skin33=garage33.mount(T,van)
+ const onlineCars=liveDrivers.world(T,scene,height,van,paint,skin33)
+ const shared=skyField(T),signals=traffic17(T,scene,height),moving=cityTraffic(T,scene,height);let shadeAt=-100,ratio=0,shadowTour=null
+ const climate=atmosphere(T,scene,van,key,sky,renderer,body,front299),stream=streamGround(T,scene,height,renderer,shared);let switching=false;const squareSet=squareFabric(T,scene,height);const updateTrees=treesFor(scene,T,height);const houses=cityObjects(T,scene,height);function bake(side,amp){
  if(ground.width===1)ground.width=ground.height=Math.min(3072,renderer.capabilities.maxTextureSize);size=side;mult=amp
  cx=side>=13200?-1800:Math.round(X/15)*15;cy=side>=13200?0:Math.round(Y/15)*15
  paintGround(ctx,cx,cy,ground.width/side,ground.width,ground.width,1)
@@ -113,6 +114,12 @@ function makeWorld(){
  const b=car,front=new T.Vector3(Math.cos(b.a),0,Math.sin(b.a)),up=new T.Vector3(height(b.x-1,b.y)-height(b.x+1,b.y),2,height(b.x,b.y-1)-height(b.x,b.y+1)).normalize()
  const right=new T.Vector3().crossVectors(front,up).normalize();front.crossVectors(up,right)
  van.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(front,up,right))
+ garage33.update(b);skin33(van,garage33.id)
+ if(garage33.id===3)for(const m of van.children.at(-1).children.slice(1,5)){
+  m.rotation.order='YXZ'
+  m.rotation.y=(m.position.z>0?Math.PI:0)-(m.position.x>0?b.steer:0)
+  m.rotation.z=(m.position.z>0?1:-1)*b.dist/.324
+ }
  van.position.set(b.x,height(b.x,b.y)+.017,b.y)
  body.rotation.x=clip(b.side*.018+(b.kick296||0),-.4,.4);body.rotation.z=(keys.Space?-.035:keys.KeyW?.014:0)
  for(let {wheel,i} of tires){wheel.rotation.order='YXZ';wheel.rotation.y=i>0?-b.steer:0;wheel.rotation.z=-b.dist/.317-(i>0?b.burnAngle||0:0)}
@@ -128,7 +135,7 @@ function makeWorld(){
  scene.background.copy(scene.fog.color)
  shared.climate17.value.set(now,env.cloud,env.water,day)
  shared.skyTint.value.copy(scene.fog.color)
- if(shadowTour!==tour||now<shadeAt||now-shadeAt>(Math.abs(car.v)>1?.07:.32)||Math.hypot(x-key.target.position.x,y-key.target.position.z)>4){
+ if(shadowTour!==tour||now<shadeAt||now-shadeAt>(compact32?.12:.058)||Math.hypot(x-key.target.position.x,y-key.target.position.z)>4){
  shadowTour=tour;shadeAt=now
  let dx=128*Math.cos(phase),dy=55+Math.max(0,Math.sin(phase))*125,dz=73
  key.position.set(x+dx,h+dy,y+dz);key.target.position.set(x,h,y)
@@ -161,7 +168,7 @@ function tick(t){
   }
  }else b.candidate=null
  hudText('warning15',link&&link.o.direction&&Math.sign(b.v)*link.o.direction*(Math.cos(b.a)*link.s.dx+Math.sin(b.a)*link.s.dy)<-.5&&Math.abs(b.v)>1?'PRIEŠ EISMĄ':'')
- hudText('speed15',(b.v<-.1?'R ':'')+Math.round(Math.abs(b.v)*3.6))
+ dash331(b);hudText('speed15',Math.round(Math.abs(b.v)*3.6))
  hudText('dash',(b.dist<1000?Math.round(b.dist)+' m':(b.dist/1000).toFixed(2)+' km')+'　'+(100*b.grade).toFixed(1)+' %')
  }
  if(panels.mapOpen)dashboard([],dt)
@@ -191,7 +198,7 @@ function van(){
  g.restore()
 }
 function toggleDrive(){if(driving)return;stopTour();
- driving=!driving;keys={};if(driving)allowSound();audioLevel();document.body.classList.toggle('driving',driving)
+ driving=!driving;keys={};if(driving)allowSound();audioLevel();garage33.open.hidden=true;document.body.classList.toggle('driving',driving)
  if(driving){oldView=[X,Y,z,sel];if(!entry.admin){sel='';targetSpot=null}spawn(sel);resetCam();prepare3D();sel='';measuring=false;reset();drag=null;last=performance.now();frame=requestAnimationFrame(tick)}
  else{world?.release();cancelAnimationFrame(frame);$("scene").hidden=true;[X,Y,z,sel]=oldView;draw()}
 }

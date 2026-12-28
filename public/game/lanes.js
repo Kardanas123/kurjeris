@@ -82,7 +82,7 @@ function approachArrows(g,o){
    const x=s.x+s.dx*(d-s.start),y=s.y+s.dy*(d-s.start),r=centreProfile(o,y)
    for(let j=0;j<count;j++){
     let turns=list[j]||'through',dx=s.dx*dir,dz=s.dy*dir
-    let u=x-dz*offset(j),v=y+dx*offset(j)
+    const off=dir*lateral309(o,d,dir*offset(j),dir);let u=x-dz*off,v=y+dx*off
     if(inJunction(u,v,1.5))continue
     if(r)u=dz>0?r[2]-(j+.5)*(r[2]-r[1])/count:r[3]+(j+.5)*(r[4]-r[3])/count
     g.save();g.translate(u,v);g.rotate(Math.atan2(dz,dx))

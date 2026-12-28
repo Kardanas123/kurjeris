@@ -23,7 +23,7 @@ function treesFor(scene,T,height){
  }}
  for(let [x,z,r] of tour?grove:grove.concat(extras17)){
  let m=Math.hypot(x-ox,z-oy)
- if(!tour&&(m<7||m>145||m<46&&(x-ox)*Math.cos(follow)+(z-oy)*Math.sin(follow)<0&&Math.abs((x-ox)*Math.sin(follow)-(z-oy)*Math.cos(follow))<r+1.35))continue
+ if(!tour&&m>145)continue
  let h=height(x,z)
  draw(x,z,r,h,m)
  }
@@ -95,7 +95,7 @@ sq([267,132,309,146,306,159,368,172,412,177,457,173,515,168,545,153,548,139,560,
  if(show('p'))for(let o of visible.items?.(types.p)??types.p)if(visible(o)){
  if(o.t.footway==='crossing'||o.t.cycleway==='crossing')continue
  g.lineWidth=o.t.highway==='pedestrian'?3.8:o.t.highway==='cycleway'?2.15:1.55
- g.strokeStyle=o.t.highway==='cycleway'?red:slab;g.stroke(o.path)
+ g.strokeStyle=o.t.highway==='cycleway'?red:slab;pave309(g,o)
  }
  const local=(visible.items?.(routes)??routes).filter(o=>visible(o)&&show(o.k))
  // Shoulders and curbs below all asphalt. Intersecting streets cut through them.
@@ -113,13 +113,13 @@ sq([267,132,309,146,306,159,368,172,412,177,457,173,515,168,545,153,548,139,560,
    }
    g.lineWidth=2.7;g.strokeStyle=slab;g.stroke(o.walk)
   }else{
-   g.lineWidth=o.width+(o.k==='m'?5.85:4.55);g.strokeStyle='#827f73';g.stroke(o.path)
-   g.lineWidth=o.width+(o.k==='m'?5.4:4.1);g.strokeStyle=o.k==='m'?slab:paving;g.stroke(o.path)
+   g.lineWidth=o.width+(o.k==='m'?5.85:4.55);g.strokeStyle='#827f73';pave309(g,o)
+   g.lineWidth=o.width+(o.k==='m'?5.4:4.1);g.strokeStyle=o.k==='m'?slab:paving;pave309(g,o)
   }
  }
  for(let o of local)if(o.k!=='s'){
-  g.lineWidth=o.width+.65;g.strokeStyle='#746f65';g.stroke(o.path)
-  g.lineWidth=o.width+.44;g.strokeStyle='#d9d3c4';g.stroke(o.path)
+  g.lineWidth=o.width+.65;g.strokeStyle='#746f65';pave309(g,o)
+  g.lineWidth=o.width+.44;g.strokeStyle='#d9d3c4';pave309(g,o)
   if(o.bays)for(const p of o.bays){
    g.save();g.translate(p.x,p.z);g.rotate(Math.PI/2-p.angle)
    g.fillStyle=slab;g.fillRect(-3.23,.9,6.46,2.4)
@@ -131,9 +131,10 @@ sq([267,132,309,146,306,159,368,172,412,177,457,173,515,168,545,153,548,139,560,
  g.restore()
  g.save();g.lineCap=g.lineJoin='round'
  for(let o of local){
- g.strokeStyle=o.t.surface=='paving_stones'?slab:/gravel|unpaved|dirt/.test(o.t.surface)?'#b09d7a':asphalt;g.lineWidth=o.width;g.stroke(o.path)
+ g.strokeStyle=o.t.surface=='paving_stones'?slab:/gravel|unpaved|dirt/.test(o.t.surface)?'#b09d7a':asphalt;g.lineWidth=o.width;pave309(g,o)
  }
  g.restore()
+ curves331(g,local,asphalt,slab)
  if(show('m'))orthoJunctions(g,visible,asphalt,slab,grass)
  if(show('s'))for(let i=fixed.length-1;i>=0;i--){let o=fixed[i];g.fillStyle=o.paint||ink[o.k];g.fill(o.path)}
  if(visible({a:0,b:-55,d:400,e:400})){
@@ -203,6 +204,47 @@ for(let k of ['m','r','s','h','p'])for(let o of types[k]||[]){
  o.segs.push({x,y,l,dx:(u-x)/l,dy:(v-y)/l,start:o.length});o.length+=l}
  routes.push(o)
 }
+
+
+function lateral309(o,d,off,dir=0){
+ if(!o.taper)return off
+ const t=o.taper,k=d<t[2]/2?0:1,target=t[4+k]
+ if(!target)return off
+ const f=Math.max(0,1-Math.min(d,t[2]-d)/t[3]),mix=f*f*(3-2*f)
+ const [n,m,N,M]=target
+ const lane=(off/o.width+.5)*n
+ let dest
+ if(dir){
+  const rank=Math.floor(Math.max(0,dir>0?n-lane:lane))
+  const center=Math.min(rank,Math.max(0,(dir>0?N-M:M)-1))+.5
+  dest=dir>0?N-center:center
+ }else dest=lane<m?Math.min(lane,M):Math.max(M,N-(n-lane))
+ return off+mix*((dest/N-.5)*t[k]-off)
+}
+function width309(o,d){
+ const t=o.taper
+ if(!t)return o.width
+ const k=Math.max(0,1-Math.min(d,t[2]-d)/t[3])
+ return o.width+((d<t[2]/2?t[0]:t[1])-o.width)*k*k*(3-2*k)
+}
+
+function pave309(g,o){
+ if(!o.taper)return g.stroke(o.path)
+ const extra=g.lineWidth-o.width
+ g.save();g.fillStyle=g.strokeStyle;g.beginPath()
+ for(const s of o.segs){
+  const n=Math.ceil(s.l/3)
+  for(let i=0;i<=n;i++){
+   const d=s.l*i/n,x=s.x+d*s.dx,y=s.y+d*s.dy,r=(width309(o,s.start+d)+extra)/2
+   g.moveTo(x+r,y);g.arc(x,y,r,0,Math.PI*2)
+   if(i===n)continue
+   const l=s.l/n,b=(width309(o,s.start+d+l)+extra)/2
+   g.moveTo(x+s.dy*r,y-s.dx*r);g.lineTo(x+l*s.dx+s.dy*b,y+l*s.dy-s.dx*b)
+   g.lineTo(x+l*s.dx-s.dy*b,y+l*s.dy+s.dx*b);g.lineTo(x-s.dy*r,y+s.dx*r);g.closePath()
+  }
+ }
+ g.fill();g.restore()
+}
 function closest(x,y){
  let best=Infinity,res=null
  for(let o of cells.get(cell(x,y))||[])if(o.segs)for(let s of o.segs){
@@ -240,10 +282,12 @@ function streets(g,X,Y,W,H,z,r,visible,layer,game){
  if(show('s'))for(let l of (visible.items?.(lots)??lots))if(visible(l)&&(l.k=='parking'||l.k=='plaza')){
  g.fillStyle=l.k=='plaza'?square:l.t.surface=='paving_stones'?brick:asphalt;g.fill(l.path)
  if(l.k=='plaza')continue
- g.fillStyle='#8993a223';g.fill(l.path)
+ g.fillStyle='#8993a223';g.fill(l.path);if(game)bays32(g,l)
 
  }
+ if(game&&typeof gardenPaint32==='function')gardenPaint32(g,X,Y,W/z/2,H/z/2)
  precise(g,X,Y,W,H,z,visible,show,patterns);if(z>.52){
+ if(game)for(const o of near)wear32(g,o)
  g.lineCap='butt'
  for(let o of near){
  lanePaint(g,o);approachArrows(g,o)
@@ -275,7 +319,7 @@ function surface(x,y,collision=false){
  for(let o of cells.get(cell(x,y))||[]){
  if(o.k=='h'){if(detector.isPointInPath(o.path,x,y,'evenodd'))return -1}
  else if(o.k=='w'){if(!road&&detector.isPointInPath(o.path,x,y,'evenodd'))water=true}
- else if(o.k=='parking'||o.k=='plaza'){if(detector.isPointInPath(o.path,x,y))road=true}else if(!road){detector.lineWidth=o.width;if(detector.isPointInStroke(o.path,x,y))road=true}
+ else if(o.k=='parking'||o.k=='plaza'){if(detector.isPointInPath(o.path,x,y))road=true}else if(!road){detector.lineWidth=o.width;if(detector.isPointInStroke(o.path,x,y)&&(!o.taper||o.segs.some(s=>{const d=clip((x-s.x)*s.dx+(y-s.y)*s.dy,0,s.l);return Math.hypot(x-s.x-d*s.dx,y-s.y-d*s.dy)<=width309(o,s.start+d)/2})))road=true}
  }
  if(water&&!road)return -1;if(collision||road)return 1;let ground=$('survey').checked&&(cells.get(cell(x,y))||[]).some(l=>l.k==='parking'&&x>=l.a-5&&x<=l.d+5&&y>=l.b-5&&y<=l.e+5)?survey(x,y):0;return road||ground==1||ground==2?1:0
 }

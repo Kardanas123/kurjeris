@@ -116,6 +116,11 @@ function createServer(accounts = createAccounts()){
         return
       }
       if(world.command(ws,p))return
+      if(Array.isArray(p)&&p.length===6){
+        const vehicle=p.pop()
+        if(![0,1,2,3].includes(vehicle))return ws.terminate()
+        ws.vehicle=vehicle
+      }
       if(p!==null && (!Array.isArray(p)||p.length!==5||!p.every(Number.isFinite)||
          Math.max(Math.abs(p[0]),Math.abs(p[1]))>50000||Math.abs(p[2])>1e5||
          Math.abs(p[3])>100||![-1,0,1].includes(p[4])))return ws.terminate()
@@ -130,7 +135,7 @@ function createServer(accounts = createAccounts()){
       ws.budget=Math.min(40,ws.budget+2)
       const age=Date.now()-ws.last
       if(age>12000)ws.terminate()
-      else if(ws.readyState===1&&ws.pos&&age<2500)players.push([ws.id,...ws.pos,ws.player.nickname])
+      else if(ws.readyState===1&&ws.pos&&age<2500)players.push([ws.id,...ws.pos,ws.player.nickname,ws.vehicle??0])
     }
     const snapshot=world.tick(players)
     for(const ws of hub.clients)if(ws.readyState===1&&ws.bufferedAmount<8192)ws.send(JSON.stringify({players,...snapshot(ws)}))

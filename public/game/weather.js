@@ -55,7 +55,7 @@ function atmosphere(T,scene,van,key,sky,renderer,body,lens){
  beam.position.set(2.2,.742,s*.64);beam.target.position.set(16,-.72,s*1.72)
  body.add(beam,beam.target);beams.push(beam)
  }
- const rainCount=1350,pos=new Float32Array(rainCount*6),geo=new T.BufferGeometry()
+ const rainCount=compact32?1350:2250,pos=new Float32Array(rainCount*6),geo=new T.BufferGeometry()
  const attr=new T.BufferAttribute(pos,3).setUsage(T.DynamicDrawUsage);geo.setAttribute('position',attr)
  const rain=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xc2e2f5,transparent:true,opacity:.38,depthWrite:false}))
  rain.frustumCulled=false;scene.add(rain)
@@ -66,19 +66,22 @@ function atmosphere(T,scene,van,key,sky,renderer,body,lens){
  const sunPhase=tour?1:Math.sin((e.minutes-360)*Math.PI/720)
  const twilight=Math.max(0,1-Math.abs(sunPhase-.17)*2.65)*(1-wet*.8)
  warm.set(e.minutes<720?0xffad59:0xff9446);key.color.copy(dark).lerp(noon,day).lerp(warm,twilight)
- key.intensity=(.27+2.45*day+twilight*1.15)*(1-.18*e.cloud)*(1-.68*wet)+flash*2.25
- sky.color.set(0xe5f0ff).lerp(dark,night*.78).lerp(glow,wet*.26)
+ light331(day,wet,twilight,flash)
+ key.color.lerp(glow,wet*.44)
+ key.intensity=(.27+2.45*day+twilight*1.15)*(1-.18*e.cloud)*(1-.68*wet)+flash*5.2
+ sky.color.set(0xe5f0ff).lerp(dark,night*.78).lerp(glow,wet*.52)
  sky.color.lerp(warm,twilight*.36);sky.groundColor.set(0xb6a79b).lerp(dark,night*.67)
- sky.intensity=.42+1.04*day+flash*1.7-.25*twilight
+ sky.intensity=.42+1.04*day+flash*3.1-.25*twilight
  scene.fog.color.copy(haze).lerp(warm,twilight*(e.minutes<720?.26:.68)).lerp(glow,wet*.36).multiplyScalar(.11+.89*day+.16*e.mist)
  for(let beam of beams)beam.intensity=(night+wet*.23)*67;lens.color.set(day>.75&&wet<.5?0xc1d4df:0xfff9dd)
  rain.visible=wet>.025
  if(rain.visible){
  let N=Math.floor(rainCount*wet*(.66+.34*storm))
- geo.setDrawRange(0,N*2);rain.material.opacity=.29+storm*.16
+ geo.setDrawRange(0,N*2);rain.material.opacity=.43+storm*.2
+ const t=e.elapsed,gust=4+storm*4+3*Math.sin(t*1.4)+2*Math.cos(t*.8),drift=t*(4+storm*4)-2.14*Math.cos(t*1.4)+2.5*Math.sin(t*.8)
  for(let i=0;i<N;i++){
- let n=i*6,xx=((i*43.1817+e.elapsed*2.2-X)%62+93)%62-31+X,yy=((i*19.2731-Y)%62+93)%62-31+Y,alt=((i*7.713-e.elapsed*(17+i%8))%25+25)%25
- pos[n]=xx;pos[n+1]=h+alt;pos[n+2]=yy;pos[n+3]=xx-.16;pos[n+4]=h+alt+.66+.25*storm;pos[n+5]=yy+.07
+ let n=i*6,xx=((i*43.1817+drift-X)%62+93)%62-31+X,yy=((i*19.2731-Y)%62+93)%62-31+Y,alt=((i*7.713-e.elapsed*(17+i%8))%25+25)%25
+ pos[n]=xx;pos[n+1]=h+alt;pos[n+2]=yy;pos[n+3]=xx-gust*.065;pos[n+4]=h+alt+1.1+.44*storm;pos[n+5]=yy+.14*Math.sin(t)
  }
  attr.needsUpdate=true
  }

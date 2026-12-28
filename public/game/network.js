@@ -40,7 +40,7 @@ const liveDrivers=(()=>{
    if(msg.beep)return
    if(!Array.isArray(msg.players))return
    const seen=new Set()
-   for(const [id,x,z,a,v,indicator,name] of msg.players){
+   for(const [id,x,z,a,v,indicator,name,vehicle=0] of msg.players){
     if(id===self)continue
     seen.add(id)
     let p=peers.get(id)
@@ -48,7 +48,7 @@ const liveDrivers=(()=>{
      p={id,x,z,a,i:0,color:'hsl('+((id*137)%360)+',85%,62%)'}
      peers.set(id,p)
     }
-    Object.assign(p,{tx:x,tz:z,ta:a,v,indicator,name})
+    Object.assign(p,{tx:x,tz:z,ta:a,v,indicator,name,vehicle})
    }
    for(const id of peers.keys())if(!seen.has(id))peers.delete(id)
    if(driving&&panels.mapOpen)panels.blips()
@@ -81,7 +81,7 @@ const liveDrivers=(()=>{
   if(!ws)return
   if(performance.now()-last>6000){ws.close();return}
   if(connected&&ws.readyState===1&&ws.bufferedAmount<1024)
-   ws.send(JSON.stringify(driving&&car?[car.x,car.y,car.a,car.v||0,car.indicator||0]:null))
+   ws.send(JSON.stringify(driving&&car?[car.x,car.y,car.a,car.v||0,car.indicator||0,garage33.id]:null))
  },66)
  function radar(ctx){
   ctx.save()
@@ -92,7 +92,7 @@ const liveDrivers=(()=>{
   }
   ctx.restore()
  }
- function world(T,scene,height,van,paint){
+ function world(T,scene,height,van,paint,skin33){
   const model=van.clone(true),models=new Map()
   const marker=new T.ConeGeometry(.38,.62,4)
   let prev=performance.now()
@@ -117,7 +117,7 @@ const liveDrivers=(()=>{
      arrow.rotation.z=Math.PI;arrow.position.y=2.65;obj.add(arrow)
      scene.add(obj);m={obj,body,pin};models.set(p.id,m)
     }
-    m.obj.visible=!tour&&Math.hypot(p.x-car.x,p.z-car.y)<300
+    skin33(m.obj,p.vehicle);m.obj.visible=!tour&&Math.hypot(p.x-car.x,p.z-car.y)<300
     if(!m.obj.visible)continue
     m.obj.position.set(p.x,height(p.x,p.z)+.017,p.z)
     m.obj.rotation.y=-p.a
