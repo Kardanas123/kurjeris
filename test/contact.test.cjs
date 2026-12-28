@@ -1,0 +1,36 @@
+const test=require('node:test'),assert=require('node:assert/strict')
+const contacts=require('../contact.cjs')
+const player=(id,x,z,v,a=0)=>({id,pos:[x,z,a,v,0],contacts:true,last:0,readyState:1,messages:[],send(data){this.messages.push(JSON.parse(data))}})
+test('stationary player gets equal opposite impact and no double hit',()=>{
+ const a=player(1,0,0,9),b=player(2,4,0,0),tick=contacts()
+ a.last=810;tick([a,b],810);tick([a,b],880)
+ assert.equal(a.messages.length,1);assert.equal(b.messages.length,1)
+ assert.equal(a.messages[0].contact[0],-1);assert.equal(b.messages[0].contact[0],1)
+ assert.equal(a.messages[0].contact[3],b.messages[0].contact[3])
+})
+test('swept head-on impact triggers one shared roll',()=>{
+ const a=player(1,-4,0,60),b=player(2,4,0,60,Math.PI),tick=contacts()
+ tick([a,b],0);assert.equal(a.messages.length,0)
+ a.pos[0]=3;b.pos[0]=-3;tick([a,b],120)
+ assert.ok(a.messages[0].contact[3]>60)
+ assert.deepEqual(a.messages[1].flip,b.messages[1].flip)
+})
+test('parallel lanes, stale and legacy clients stay clear',()=>{
+ const a=player(1,0,0,20),b=player(2,0,2,1),tick=contacts()
+ tick([a,b],0);b.pos[1]=0;b.contacts=false;tick([a,b],60)
+ b.contacts=true;tick([a,b],2000);assert.equal(a.messages.length,0)
+})
+test('side impact causes spin',()=>{
+ const a=player(1,1,-3,14,Math.PI/2),b=player(2,0,0,0)
+ contacts()([a,b],0)
+ assert.ok(Math.abs(b.messages[0].contact[4])>0)
+})
+test('roll finishes upright without residual height or angle',()=>{
+ const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'../public/game/network.js'),'utf8')
+ let now=0
+ const roll=require('node:vm').runInNewContext('('+source.slice(source.indexOf('function roll('),source.indexOf('function world('))+')',{performance:{now:()=>now}})
+ const car={flip:{start:0,duration:1000,dir:1}}
+ const frame=()=>{const obj={position:{y:0},angle:0,rotateX(a){this.angle=a}};roll(obj,car);return obj}
+ now=500;assert.equal(frame().angle,Math.PI);assert.ok(frame().position.y>1.5)
+ now=1001;assert.equal(frame().angle,0);assert.equal(frame().position.y,0);assert.ok(!car.flip)
+})

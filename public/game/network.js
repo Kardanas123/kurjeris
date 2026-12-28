@@ -25,7 +25,7 @@ const liveDrivers=(()=>{
   const url=new URL('ws',location.href)
   url.protocol=location.protocol==='https:'?'wss:':'ws:'
   const socket=ws=new WebSocket(url),codec=delta34()
-  socket.onopen=()=>socket.send('{"delta34":true}')
+  socket.onopen=()=>socket.send('{"delta34":true,"contacts":true}')
   last=performance.now()
   socket.onmessage=e=>{
    if(ws!==socket)return
@@ -35,6 +35,32 @@ const liveDrivers=(()=>{
    if(msg.player){
     if(msg.id){self=msg.id;backoff=1000;connected=true}
     entry.updatePlayer(msg.player)
+    return
+   }
+   if(msg.contact){
+    if(!driving||!car||entry.flying||panels.paused)return
+    const [nx,nz,push,dv,spin]=msg.contact,c=Math.cos(car.a),s=Math.sin(car.a)
+    const lateral=c*nz-s*nx
+    for(let i=0,n=Math.ceil(push/.24);i<n;i++){
+     const x=car.x+nx*push/n,y=car.y+nz*push/n
+     if([-2.11,0,2.11].some(p=>[-.85,.85].some(q=>surface(x+p*c-q*s,y+p*s+q*c,true)<0)))break
+     car.x=x;car.y=y
+    }
+    car.v=clip(car.v+(nx*c+nz*s)*dv,-75,75)
+    car.side=clip(car.side+lateral*dv,-32,32)
+    if(dv>1){
+     car.spin296=spin;car.kick296=clip(lateral*dv*.035,-.34,.34)
+     car.skid296=clip((dv-2)/18,0,1)
+     glass301.bump(dv);roadSound(true,Math.min(1,dv/8))
+    }
+    return
+   }
+   if(msg.flip){
+    const [a,b,time]=msg.flip
+    for(const id of [a,b]){
+     const target=id===self?car:peers.get(id)
+     if(target)target.flip={start:performance.now(),duration:Math.abs(time)*1000,dir:(id===a?1:-1)*Math.sign(time)}
+    }
     return
    }
    if(msg.radioMs)radioClock(msg.radioMs)
@@ -97,6 +123,14 @@ const liveDrivers=(()=>{
   }
   ctx.restore()
  }
+ function roll(obj,p){
+  if(!p.flip)return
+  const t=(performance.now()-p.flip.start)/p.flip.duration
+  if(t>=1){delete p.flip;return}
+  const angle=p.flip.dir*Math.PI*2*t
+  obj.rotateX(angle)
+  obj.position.y+=Math.sin(Math.PI*t)*1.95
+ }
  function world(T,scene,height,van,paint,skin33){
   const model=van.clone(true),models=new Map()
   const marker=new T.ConeGeometry(.38,.62,4)
@@ -125,7 +159,7 @@ const liveDrivers=(()=>{
     skin33(m.obj,p.vehicle);m.obj.visible=!tour&&Math.hypot(p.x-car.x,p.z-car.y)<300
     if(!m.obj.visible)continue
     m.obj.position.set(p.x,height(p.x,p.z)+.017,p.z)
-    m.obj.rotation.y=-p.a
+    m.obj.rotation.set(0,-p.a,0);roll(m.obj,p)
     nearby.push(p)
    }
    return nearby
@@ -142,5 +176,5 @@ const liveDrivers=(()=>{
   if(!connected||ws?.readyState!==1)return false
   ws.send(JSON.stringify(data));return true
  }
- return {world,radar,spawn,start,stop,tags,send,players:()=>peers.values()}
+ return {roll,world,radar,spawn,start,stop,tags,send,players:()=>peers.values()}
 })()
