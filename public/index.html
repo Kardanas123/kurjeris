@@ -1,4 +1,50 @@
 <!doctype html><html lang="lt"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="game/kurjeris.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Kurjeris"><meta name="theme-color" content="#101921"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none}body{position:fixed;inset:0}footer{max-width:100%;white-space:normal;overflow-wrap:anywhere}#grade331,#shafts331{display:none!important}#ride #mixer296{max-height:65dvh;overflow:auto}#ride #mixer296 select{grid-column:span 2;padding:7px;border-radius:8px}</style><title>Panevėžys · miesto planas</title>
+<style>
+#boot35{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:radial-gradient(ellipse at center,#303337,#191b1e 76%);color:#ffeac4;font-family:Arial,sans-serif}
+#boot35 strong{font:1000 clamp(44px,12vw,142px)/1 Impact,"Arial Black",system-ui;letter-spacing:-.045em;transform:skew(-6deg);-webkit-text-stroke:.07em #0b0b0f;paint-order:stroke fill;text-shadow:.025em .055em #110f16,.04em .087em #514152}
+#boot35 i{font-style:normal;color:#ffad72}
+#boot35 section{position:absolute;bottom:15%;width:min(72vw,440px);font:600 12px system-ui;letter-spacing:.08em;color:#e3ded7}
+#boot35 output{float:right}
+#boot35 progress{display:block;width:100%;height:6px;margin-top:12px;border:0;border-radius:4px;overflow:hidden;appearance:none;background:#44464a;accent-color:#ffad72}
+#boot35 progress::-webkit-progress-bar{background:#44464a}
+#boot35 progress::-webkit-progress-value{background:linear-gradient(90deg,#ff9269,#ffe0a6)}
+</style>
+<div id="boot35"><strong>PNVZ <i>RP</i></strong><section><output>0%</output><span>KRAUNAMAS MIESTAS</span><progress aria-label="Žaidimo įkėlimas" max="61" value="0"></progress></section></div>
+<script>
+(()=>{
+ const root=document.getElementById('boot35'),bar=root.querySelector('progress')
+ let failed=false
+ function advance(){
+  bar.value++
+  root.querySelector('output').textContent=Math.round(100*bar.value/bar.max)+'%'
+ }
+ function resource(e){
+  if(!e.target.matches?.('script[defer][src]'))return
+  if(e.type==='error')failed=true
+  else advance()
+ }
+ document.addEventListener('load',resource,true)
+ document.addEventListener('error',resource,true)
+ document.addEventListener('DOMContentLoaded',()=>{
+  document.removeEventListener('load',resource,true)
+  document.removeEventListener('error',resource,true)
+  const button=document.getElementById('joinBtn')
+  function retry(){
+   root.querySelector('section').innerHTML='<button type="button">Nepavyko įkelti. Bandyti dar kartą</button>'
+   root.querySelector('button').onclick=()=>location.reload()
+  }
+  if(failed)return retry()
+  const timer=setTimeout(()=>{observer.disconnect();retry()},45000)
+  const observer=new MutationObserver(done)
+  function done(){
+   if(button.disabled)return
+   clearTimeout(timer);observer.disconnect();advance()
+   requestAnimationFrame(()=>requestAnimationFrame(()=>root.remove()))
+  }
+  observer.observe(button,{attributes:true,attributeFilter:['disabled']});done()
+ })
+})()
+</script>
 <link rel="stylesheet" href="game/style.css">
 <link rel="stylesheet" href="game/join.css?v=accounts">
 <section id="gate">
@@ -52,4 +98,5 @@
 <script defer src="game/phone.js?v=337"></script>
 <script defer src="game/navigation.js"></script>
 <script defer src="game/orders335.js?v=343"></script>
+<link rel="stylesheet" href="game/status35.css">
 </html>

@@ -15,7 +15,16 @@ const hud296=(()=>{
   try{localStorage.setItem('graphics34',graphics34)}catch{}
   world?.invalidate()
  }
- tools.append(mixer)
+ mixer.append($('logoutBtn'),$('logoutNote'))
+ tools.append($('nick331'),mixer)
+ const stack=document.createElement('div'),row=document.createElement('div')
+ stack.id='status35';row.id='user35'
+ const info=document.querySelector('#ride .right15'),address=document.querySelector('#ride .left15')
+ $('name331').remove()
+ row.append(tools,$('online296'))
+ stack.append(row,info,address)
+ $('ride').append(stack)
+ $('street15').insertAdjacentHTML('beforebegin','<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>')
  const slider=mixer.querySelector('input')
  mixer.setAttribute('aria-label','Nustatymai')
  icon.setAttribute('aria-controls',mixer.id)

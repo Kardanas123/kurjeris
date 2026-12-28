@@ -51,12 +51,24 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
     if(file!=='/game/kurjeris.webmanifest' && file!=='/index.html' && !/^\/game\/(textures\/)?[\w.-]+\.(js|css|avif|wav)$/.test(file))
       return res.writeHead(404).end()
     const types={webmanifest:'application/manifest+json',js:'text/javascript',html:'text/html',css:'text/css',avif:'image/avif',wav:'audio/wav'}
-    if(file!=='/index.html'){
+    if(file==='/index.html'){
+      // Version local assets independently so deploying a HUD change keeps the map cached.
+      return fs.readFile(__dirname+'/public/index.html','utf8',(err,html)=>{
+        if(err)return res.writeHead(500).end()
+        const page=html.replace(/"((?:game\/)(?:textures\/)?[\w.-]+\.(?:js|css))(?:\?[^"]*)?"/g,(src,name)=>{
+          const s=fs.statSync(__dirname+'/public/'+name,{throwIfNoEntry:false})
+          return s?'"'+name+'?rev='+s.size+'-'+s.mtimeMs+'"':src
+        })
+        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache'}).end(page)
+      })
+    }
+    {
       const stat=fs.statSync(__dirname+'/public'+file,{throwIfNoEntry:false})
       if(!stat?.isFile())return res.writeHead(404).end()
       const etag='"'+stat.size+'-'+stat.mtimeMs+'"'
       res.setHeader('ETag',etag)
-      res.setHeader('Cache-Control','private, no-cache')
+      const versioned=req.url===file+'?rev='+stat.size+'-'+stat.mtimeMs
+      res.setHeader('Cache-Control',versioned?'private, max-age=31536000, immutable':'private, no-cache')
       if(req.headers['if-none-match']===etag)return res.writeHead(304).end()
     }
     res.setHeader('Content-Type',types[file.split('.').pop()])

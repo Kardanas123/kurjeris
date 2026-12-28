@@ -1,0 +1,34 @@
+#ride #status35{position:absolute;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));z-index:42;display:flex;flex-direction:column;align-items:flex-start;gap:7px;pointer-events:none;font:650 14px system-ui}
+#user35{display:flex;align-items:center;gap:10px}
+#ride #status35 .tools22,#ride #status35 .right15,#ride #status35 .left15{position:relative;inset:auto;transform:none;display:flex;align-items:center;max-width:none;margin:0}
+#ride #status35 .tools22{pointer-events:auto;padding:4px;gap:7px}
+#ride #status35 #nick331{display:block;color:#10242e;padding:0 12px 0 2px;max-width:min(42vw,210px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:700 15px system-ui}
+#ride #status35 #online296{padding:0 4px;color:#99ffdf;text-shadow:0 1px 3px #001c23,0 0 6px #001c23;font:bold 14px system-ui}
+#ride #status35 .right15{gap:5px;padding:0;background:none;box-shadow:none}
+#ride #status35 .right15>span:not([hidden]){padding:7px 10px;gap:5px;white-space:nowrap;font:650 13px system-ui}
+#ride #status35 .right15 button{padding:0;min-height:0;font:inherit}
+#ride #status35 .city15,#ride #status35 #warning15:empty,#ride #logoutNote:empty{display:none}
+#ride #status35 .left15{gap:6px;flex-wrap:wrap;max-width:min(88vw,400px);background:#10222dcc;color:#86efcf;padding:7px 10px;border-radius:10px;text-shadow:none}
+#ride #status35 #street15{color:white;font:650 14px system-ui;letter-spacing:0;-webkit-text-stroke:0;text-shadow:none}
+#ride #status35 #mixer296{top:calc(100% + 5px);left:0;right:auto;pointer-events:auto;max-height:calc(100dvh - 84px)}
+#ride #status35 #logoutBtn,#ride #status35 #logoutNote{grid-column:span 2}
+#ride #status35 #logoutBtn{background:#713543;color:white;padding:10px;font-weight:700}
+body #adminMenu29{top:12px;left:auto;right:max(12px,env(safe-area-inset-right));transform:none}
+@media(max-width:600px),(any-pointer:coarse){
+ #ride #status35{left:max(8px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));gap:4px}
+ #ride #status35 #nick331{max-width:29vw;font-size:12px;padding-right:5px}
+ #ride #status35 .right15>span:not([hidden]),#ride #status35 #street15,#ride #status35 #online296{font-size:11px;padding:4px 6px}
+ #ride #status35 .left15{padding:2px 6px}
+ #user35{gap:3px}
+ body #adminMenu29{font-size:10px;padding:6px}
+}
+@media(any-pointer:coarse) and (orientation:landscape){
+ #ride.touch29 #status35{left:calc(clamp(78px,23vh,114px) + 22px + env(safe-area-inset-left))}
+}
+@media(any-pointer:coarse) and (orientation:portrait){
+ #ride.touch29 #status35{top:calc(clamp(78px,23vh,114px) + 18px + env(safe-area-inset-top))}
+ #ride.touch29.radioOn #status35{margin-top:49px}
+ #ride #status35 #mixer296{max-height:50dvh}
+}
+
+#ride #street15:empty::after{content:"Panevėžys"}
