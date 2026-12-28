@@ -27,7 +27,9 @@ function step(dt){
  const assist=target*slope>0?clip(1-Math.abs(v)/2,0,1):0
  const resistance=.343*v*Math.abs(v)/tune.mass+slope*(1-assist)
  v+=(drive-resistance)*dt
- const pedalBraking=grip*(road?13:10.4)
+ // Keep the service brake decisive at city speeds while preserving the
+ // reduced grip on wet roads and loose surfaces.
+ const pedalBraking=grip*(road?18:15)
  const decel=(road?.15:1.04)+(brake?pedalBraking:hand?grip*5.2:gas?0:.46)
  v=Math.sign(v)*Math.max(0,Math.abs(v)-decel*dt)
  v=clip(v,-8,road?(tune.maxSpeed??46):Math.max(9,Math.abs(b.v)-3*dt))
