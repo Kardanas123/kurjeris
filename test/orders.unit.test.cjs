@@ -141,3 +141,39 @@ test('nuolatinis rezervavimas ir atšaukimas užkertamas', () => {
   assert.equal(ctx.store.accept('a', id).reason, 'cooldown')
 })
 
+
+test('atsisakyti gali tik savininkas, užsakymas grįžta kitiems, pertrauka lieka prisijungus', () => {
+  const {store, advance} = makeStore()
+  store.tick(1)
+  advance(10000)
+  store.tick(1)
+  const id = store.availableList()[0][0]
+  assert.ok(store.accept(1, id).ok)
+  assert.equal(store.cancel(2, id).ok, false)
+  assert.equal(store.cancel(1, 'wrong').ok, false)
+  assert.equal(store.cancel(1, id).event.type, 'returned')
+  assert.equal(store.activeFor(1), null)
+  assert.ok(store.accept(2, id).ok)
+  assert.equal(store.cancel(1, id).ok, false)
+  store.leave(1)
+  store.join(1)
+  advance(config.abuseCooldownMs - 1)
+  assert.equal(store.accept(1, id).reason, 'cooldown')
+  advance(1)
+  assert.equal(store.accept(1, id).reason, 'taken')
+})
+
+test('atsisakius jau paimto užsakymo jis anuliuojamas be atlygio', () => {
+  const {store, advance} = makeStore()
+  store.tick(1)
+  advance(10000)
+  store.tick(1)
+  const id = store.availableList()[0][0]
+  store.accept(1, id)
+  assert.ok(store.pickup(1, id, {x: 0, y: 0, v: 0}).ok)
+  const {event} = store.cancel(1, id)
+  assert.equal(event.type, 'cancelled')
+  assert.equal(event.order.cancelReason, 'courier')
+  assert.equal(store.deliver(1, id, {x: 100, y: 0, v: 0}).ok, false)
+  assert.equal(store.availableCount, 0)
+})

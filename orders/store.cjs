@@ -55,8 +55,8 @@ module.exports = function createStore({config, venues, route, distance, now = Da
     return order
   }
 
-  // Rezervacijos pabaiga: grąžina užsakymą į rinką arba atšaukia.
-  function finalizeReservation(playerId, t) {
+  // Atsisakymas arba rezervacijos pabaiga: grąžina užsakymą į rinką arba atšaukia.
+  function releaseOrder(playerId, t, reason) {
     const order = byPlayer.get(playerId)
     reservations.delete(playerId)
     if (!order) return null
@@ -74,10 +74,18 @@ module.exports = function createStore({config, venues, route, distance, now = Da
     }
     order.status = 'CANCELLED'
     order.cancelledAt = t
-    order.cancelReason = 'disconnect'
+    order.cancelReason = reason
     byPlayer.delete(playerId)
     rev++
     return {type: 'cancelled', order}
+  }
+
+  function cancel(playerId, orderId, t = now()) {
+    const order = byPlayer.get(playerId)
+    if (!order || order.id !== orderId) return {ok: false, reason: 'state'}
+    const event = releaseOrder(playerId, t, 'courier')
+    abuseState(playerId, t).cooldownUntil = t + config.abuseCooldownMs
+    return {ok: true, event}
   }
 
   function tick(count) {
@@ -88,7 +96,7 @@ module.exports = function createStore({config, venues, route, distance, now = Da
     }
     for (const [playerId, res] of reservations) {
       if (t >= res.until) {
-        const event = finalizeReservation(playerId, t)
+        const event = releaseOrder(playerId, t, 'disconnect')
         if (event) events.push(event)
       }
     }
@@ -154,7 +162,7 @@ module.exports = function createStore({config, venues, route, distance, now = Da
   function join(playerId) {
     const t = now()
     const res = reservations.get(playerId)
-    if (res && t >= res.until) finalizeReservation(playerId, t)
+    if (res && t >= res.until) releaseOrder(playerId, t, 'disconnect')
     else reservations.delete(playerId)
     return byPlayer.get(playerId) || null
   }
@@ -176,7 +184,8 @@ module.exports = function createStore({config, venues, route, distance, now = Da
   }
 
   return {
-    tick, accept, pickup, deliver, join, leave, availableList,
+    tick, accept, pickup, deliver, cancel, join, leave, availableList,
+    cooldownUntil: playerId => abuse.get(playerId)?.cooldownUntil || 0,
     activeFor: playerId => byPlayer.get(playerId) || null,
     get rev() { return rev },
     get availableCount() { return available.size }
