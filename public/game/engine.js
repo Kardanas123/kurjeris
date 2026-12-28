@@ -119,6 +119,7 @@ function makeWorld(){
  }
  van.position.set(b.x,height(b.x,b.y)+.017,b.y)
  liveDrivers.roll(van,b)
+ shadow.visible=!b.flip&&garage33.id===0
  body.rotation.x=clip(b.side*.018+(b.kick296||0),-.4,.4);body.rotation.z=(keys.Space?-.035:keys.KeyW?.014:0)
  for(let {wheel,i} of tires){wheel.rotation.order='YXZ';wheel.rotation.y=i>0?-b.steer:0;wheel.rotation.z=-b.dist/.317-(i>0?b.burnAngle||0:0)}
  for(let lamp of lights)lamp.material.emissive.setHex(keys.Space||keys.KeyS||keys.ArrowDown?0xf82714:env.night>.45?0xb60d03:0x360000)
@@ -196,7 +197,7 @@ function van(){
  g.restore()
 }
 function toggleDrive(){if(driving)return;stopTour();
- driving=!driving;keys={};if(driving)allowSound();audioLevel();garage33.open.hidden=true;document.body.classList.toggle('driving',driving)
+ driving=!driving;keys={};if(driving)allowSound();audioLevel();document.body.classList.toggle('driving',driving)
  if(driving){oldView=[X,Y,z,sel];if(!entry.admin){sel='';targetSpot=null}spawn(sel);resetCam();prepare3D();sel='';measuring=false;reset();drag=null;last=performance.now();frame=requestAnimationFrame(tick)}
  else{world?.release();cancelAnimationFrame(frame);$("scene").hidden=true;[X,Y,z,sel]=oldView;draw()}
 }

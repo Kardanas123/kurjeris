@@ -37,7 +37,7 @@ module.exports=function contacts(){
    if(!s.contacts||s.readyState!==1||!s.pos||now-s.last>(Math.abs(s.pos[3])<.1?1600:450))continue
    const [x,z,angle,v]=s.pos,old=previous.get(s.id)
    const sweep=old&&Math.hypot(x-old.x,z-old.z)<10
-   cars.push({ws:s,x,z,px:sweep?old.x:x,pz:sweep?old.z:z,c:Math.cos(angle),s:Math.sin(angle),v,m:[1390,1480,1650,1435][s.vehicle]||1390})
+   cars.push({ws:s,x,z,px:sweep?old.x:x,pz:sweep?old.z:z,c:Math.cos(angle),s:Math.sin(angle),v,m:[1390,1140,1910,1435][s.vehicle]||1390})
   }
   previous.clear()
   for(const a of cars)previous.set(a.ws.id,a)
@@ -55,8 +55,24 @@ module.exports=function contacts(){
     const fraction=q.m/(a.m+b.m)
     p.ws.send(JSON.stringify({contact:[dir*x,dir*z,push*fraction,dv*fraction,spin]}))
    }
-   if(roll)for(const s of clients)if(s.contacts&&s.readyState===1)
-    s.send(JSON.stringify({flip:[a.ws.id,b.ws.id,roll]}))
+   if(roll){
+    // Lateral hits trip the outside wheels more readily than straight impacts.
+    const motion=(p,q,dir)=>{
+     const side=dir*(z*p.c-x*p.s),forward=dir*(x*p.c+z*p.s)
+     const force=dv*q.m/(a.m+b.m)
+     const energy=force*(.64+.52*Math.abs(side))+.85*Math.abs(spin)
+     if(energy<14||now<p.ws.rollUntil)return null
+     const power=Math.min(1,(energy-14)/27)
+     const duration=1.65-.34*power
+     p.ws.rollUntil=now+duration*1000
+     return [Math.sign(side||spin||dir),forward,power,duration]
+    }
+    const first=motion(a,b,-1),second=motion(b,a,1)
+    if(first||second){
+     const packet=JSON.stringify({flip:[a.ws.id,b.ws.id,roll,first,second]})
+     for(const s of clients)if(s.contacts&&s.readyState===1)s.send(packet)
+    }
+   }
   }
  }
 }
