@@ -61,7 +61,7 @@ function facade34(T,kind){
   rect('#0002',0,188,512,4)
  }
  const map=new T.CanvasTexture(paper);map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping
- return new T.MeshStandardMaterial({map,side:T.DoubleSide,...finish36(T,'stucco')})
+ return track36(T,new T.MeshStandardMaterial({map,side:T.DoubleSide}),'stucco')
 }
 function yard34(g,X,Y,W,H,z,lot,slab){
  function patch(x,y,a,fn){

@@ -166,7 +166,7 @@ const liveDrivers=(()=>{
     p.angle=Math.PI/2-p.a
     let m=models.get(p.id)
     if(!m){
-     const obj=model.clone(true),body=paint.clone(),pin=new T.MeshBasicMaterial({color:p.color})
+     const obj=model.clone(true),body=track36(T,paint.clone(),'paint'),pin=new T.MeshBasicMaterial({color:p.color})
      body.color.set(p.color)
      obj.traverse(n=>{if(n.material===paint)n.material=body})
      const arrow=new T.Mesh(marker,pin)
