@@ -4,7 +4,7 @@ const config = require('../orders/config.cjs')
 const {escalationFactor, baseRewardCents, rewardCents} = require('../orders/rewards.cjs')
 const createStore = require('../orders/store.cjs')
 
-const venues = {pickups: [{id: 'p1', name: 'Testinė kavinė', x: 0, y: 0}], dropoffs: [{x: 100, y: 0}]}
+const venues = {pickups: [{id: 'p1', name: 'Testinė kavinė', x: 0, y: 0, street: 'Testo g.'}], dropoffs: [{x: 100, y: 0, street: 'Kliento g.'}]}
 const distance = (ax, ay, bx, by) => Math.hypot(bx - ax, by - ay)
 const route = () => 1000
 
@@ -62,6 +62,8 @@ test('generavimas pagal žaidėjų skaičių ir galiojimas', () => {
   const created = ctx.store.tick(1).events.filter(e => e.type === 'created')
   assert.equal(created.length, 1)
   assert.equal(created[0].order.status, 'AVAILABLE')
+  assert.equal(created[0].order.pickup.street, 'Testo g.')
+  assert.equal(created[0].order.dropoff.street, 'Kliento g.')
   assert.equal(ctx.store.availableCount, 1)
   ctx.advance(180000)
   const expired = ctx.store.tick(1).events.filter(e => e.type === 'expired')

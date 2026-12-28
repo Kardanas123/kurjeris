@@ -23,7 +23,8 @@ module.exports = function createOrders({hub, accounts, config: configOverride, n
       id: o.id, status: o.status,
       px: o.pickup.x, py: o.pickup.y, dx: o.dropoff.x, dy: o.dropoff.y,
       rewardCents: o.rewardCents, routeMeters: o.routeMeters,
-      expiresAt: o.expiresAt, venue: o.pickup.name
+      expiresAt: o.expiresAt, venue: o.pickup.name,
+      pickupStreet: o.pickup.street || '', dropStreet: o.dropoff.street || ''
     }
   }
 

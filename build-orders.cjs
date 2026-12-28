@@ -47,7 +47,7 @@ function sample(kinds, minWidth, step, offset, spacing, cap, twoWayOnly) {
         const px = x - uy * off, py = y + ux * off
         if (!inside(px, py) || !far(px, py)) continue
         grid.add(cell(px, py))
-        chosen.push({x: Math.round(px * 10) / 10, y: Math.round(py * 10) / 10, h: Math.round(Math.atan2(uy, ux) * 1000) / 1000})
+        chosen.push({x: Math.round(px * 10) / 10, y: Math.round(py * 10) / 10, h: Math.round(Math.atan2(uy, ux) * 1000) / 1000, street: o.n || ''})
       }
     }
   }
@@ -72,9 +72,9 @@ function spread(points, count) {
 
 const pickupPoints = spread(sample(['m'], 6, 150, 3.4, 90, 2000, false), pickupNames.length)
 const pickups = pickupPoints
-  .map((p, i) => ({id: 'p' + String(i + 1).padStart(2, '0'), name: pickupNames[i][0], type: pickupNames[i][1], x: p.x, y: p.y, heading: p.h}))
+  .map((p, i) => ({id: 'p' + String(i + 1).padStart(2, '0'), name: pickupNames[i][0], type: pickupNames[i][1], x: p.x, y: p.y, heading: p.h, street: p.street}))
 const dropoffs = sample(['r'], 5, 90, 2.8, 48, 320, true)
-  .map((p, i) => ({id: 'd' + String(i + 1).padStart(4, '0'), x: p.x, y: p.y}))
+  .map((p, i) => ({id: 'd' + String(i + 1).padStart(4, '0'), x: p.x, y: p.y, street: p.street}))
 
 const out = {pickups, dropoffs}
 fs.writeFileSync(root + 'orders/venues.json', JSON.stringify(out))
