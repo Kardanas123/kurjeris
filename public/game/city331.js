@@ -37,12 +37,7 @@ function stops331(T,batch){
  return batch(m.build(),new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),20)
 }
 function light331(day,wet,twilight,flash){
- const e=env,storm=e.storm,gold=e.minutes<720?'255,188,100':'255,132,62'
- const coat=$('grade331'),sun=$('shafts331')
- coat.style.background='linear-gradient(145deg,rgba('+gold+','+(.04*day+.21*twilight)+'),transparent 86%),linear-gradient(rgba(105,122,134,'+wet*.08+'),rgba(24,56,110,'+(.04*wet+.13*(1-day))+')),radial-gradient(ellipse at 50% 46%,transparent 45%,rgba(16,12,24,.23))'
- const strength=clip((.065*day+.27*twilight)*(1-wet)*(1-e.cloud),0,.35)
- sun.style.opacity=strength
- sun.style.transform='translateX('+Math.round(Math.sin(env.elapsed*.13)*12)+'px) scaleX('+(e.minutes<720?1:-1)+')'
+ const storm=env.storm
  $('bolt331').style.opacity=clip(flash*(.28+storm*.16),0,.42)
 }
 function dash331(b){

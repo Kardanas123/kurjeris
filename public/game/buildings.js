@@ -1,4 +1,5 @@
 function cityObjects(T,scene,height){
+ const skins34=new Map()
  const signMaterial=buildingSigns(T)
  const structures=types.h.filter(o=>!(o.p[0][0]==90.1&&o.p[0][1]==139.9))
  for(let [p,t] of [[[[91.8, 93.4], [105.3, 99.0], [103.3, 107.4], [104.3, 130.1], [105.0, 139.0], [90.1, 139.9], [88.6, 105.7], [91.8, 93.4]], {"building:levels": "14"}], [[[78.3, 70.1], [66.1, 95.8], [88.6, 105.7], [91.8, 93.4], [105.3, 99.0], [103.3, 107.4], [104.3, 130.1], [115.0, 129.2], [113.4, 88.2], [78.3, 70.1]], {"building:levels": "2"}]]){
@@ -58,9 +59,14 @@ function cityObjects(T,scene,height){
  if(mode==2&&!high&&!level)continue
  let p=o.p.slice(0,-1).filter(([x,y],i)=>!i||x!=o.p[i-1][0]||y!=o.p[i-1][1])
  if(p.length<3)continue
- const seed=Math.abs(Math.floor(o.a*12+o.e*32)),ap=t.building=='apartments',garage=/garage|shed|roof/.test(t.building),north=o.a>104&&o.a<215&&o.b>43&&o.b<58,west=o.a>103&&o.a<108&&o.b>138&&o.b<202,pitch=north||west||/gabled|hipped/.test(t['roof:shape']||'')
+ const profile=profile34(o,p,t),kind=profile?.[0]
+ const seed=Math.abs(Math.floor(o.a*12+o.e*32)),ap=t.building=='apartments'||kind==='block'||kind==='tower',garage=/garage|shed|roof/.test(t.building),north=o.a>104&&o.a<215&&o.b>43&&o.b<58,west=o.a>103&&o.a<108&&o.b>138&&o.b<202,pitch=kind==='house'||north||west||/gabled|hipped/.test(t['roof:shape']||'')
  level=clip(north?3:level||Math.round(high/3.3)||(garage?1:ap?5:Math.min(o.d-o.a,o.e-o.b)<9?1:2),1,22)
- const ref=elevations18.get(o.a+','+o.b),style=ref?.[0]
+ if(profile){
+  level=profile[1];high=profile[2]
+  if(!skins34.has(kind))skins34.set(kind,facade34(T,kind))
+ }
+ const ref=!profile&&elevations18.get(o.a+','+o.b),style=ref?.[0]
  if(ref)high=ref[1]+ref[2]
  const rise=ref?ref[2]:pitch?parseFloat(t['roof:height'])||2.4:0
  const base=p.map(([x,y])=>height(x,y)),bottom=Math.min(...base)-.6
@@ -75,7 +81,11 @@ function cityObjects(T,scene,height){
  for(let j=0;j<p.length;j++){
  let [x,y]=p[j],[u,v]=p[(j+1)%p.length],length=Math.hypot(x-u,y-v),rep=Math.max(1,Math.round(length/3))
  if(length>longest){longest=length;dx=(u-x)/length;dy=(v-y)/length}
- if(ref){
+ if(kind==='fuel')continue
+ if(kind){
+  const repeats=['shop','mall','market'].includes(kind)?1:Math.max(1,Math.round(length/(kind==='garage'?13:12)))
+  for(let i of [0,1,2,2,1,3])vertex(i%2?u:x,i>1?top:bottom,i%2?v:y,(reverse?1-i%2:i%2)*repeats,i>1?level:0,facade)
+ }else if(ref){
  let repeats=cityStyles[style]?Math.max(.055,length/cityStyles[style][1]):style==='mall'&&length<24?.12:style.endsWith('flats')?Math.max(.18,Math.round(length/34)||length/34):style==='bank'?Math.max(.15,length/23):1
  for(let i of [0,1,2,2,1,3])vertex(i%2?u:x,i>1?top:bottom,i%2?v:y,(reverse?1-i%2:i%2)*repeats,i>1?1:0,facade)
  }else for(let i of [0,1,2,2,1,3])vertex(i%2?u:x,i>1?top:bottom,i%2?v:y,i%2?rep:0,i>1?level:(bottom-Math.min(...base))/3,facade)
@@ -151,9 +161,34 @@ if(ref){dx=Math.cos(ref[4]);dy=Math.sin(ref[4])}
   }
  }
  const signs=[]
+ if(kind==='fuel'||kind==='shop'||kind==='tower'||kind==='market'){
+  const box=(x,z,y,w,d,h,c)=>{
+   const col=new T.Color(c)
+   for(const f of [[0,1,5,4],[1,3,7,5],[3,2,6,7],[2,0,4,6],[4,5,7,6]])
+   for(const i of [0,1,2,0,2,3]){
+    const n=f[i];vertex(x+((n&1)-.5)*w,y+(n>>2)*h,z+(((n>>1)&1)-.5)*d,.1,.1,col)
+   }
+  }
+  const cx=(o.a+o.d)/2,cz=(o.b+o.e)/2
+  if(kind==='fuel'){
+   box(cx,cz,top-.62,o.d-o.a,o.e-o.b,.48,0xb73230)
+   box(cx,cz,top-.15,o.d-o.a,o.e-o.b,.17,0xeae2cd)
+   for(const i of [-1,1])for(const j of [-1,1]){
+    const x=cx+i*2.7,z=cz+j*5
+    box(x,z,bottom,.46,.46,top-bottom,0xbcbab1)
+    box(x,z+1,bottom,1,1,2.4,0xba3432)
+    box(x,z+1,bottom+1.6,1.04,1.04,.5,0x354046)
+   }
+  }else if(kind==='shop'){
+   for(let i=-2;i<=2;i++)box(cx+i*4,cz+i*5,top,2.7,1.5,.49,0xa9bbc0)
+   for(const i of [-6,6])box(1802+i*.806,854-i*.59,bottom,.45,.45,top-bottom,0xe4aa37)
+   signs.push(['PANEVĖŽIO AUTOSERVISAS',d=>[1802+d*.806,854-d*.59],top-.7,12,1.1])
+  }else if(kind==='tower')box(cx,cz,top,7,6,2.6,0xb3ab97)
+  else for(let i=-3;i<=3;i++)box(cx+i*3,cz,top,2.6,14,.15,0x374658)
+ }
  if(ref)landmarkDetails(T,style,p,top,reverse,vertex,o,signs)
  const geo=new T.BufferGeometry()
- const end=positions.length/3,materials=[ref?elevation(style):wallMat,roofMat]
+ const end=positions.length/3,materials=[kind?skins34.get(kind):ref?elevation(style):wallMat,roofMat]
  geo.addGroup(0,count,0);geo.addGroup(count,end-count,1)
  for(let [text,f,y,w,h] of signs){
   geo.addGroup(positions.length/3,6,materials.length);materials.push(signMaterial(text))

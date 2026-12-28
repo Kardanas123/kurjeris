@@ -275,7 +275,7 @@ function streets(g,X,Y,W,H,z,r,visible,layer,game){
  g.fillStyle=ink[o.k];g.fill(o.path,'evenodd')
  }g.restore()}
  if(!game&&$('alt').checked)shade()
- if(show('w')){layer('w',0,0,'#537e83');layer('v',2,1,'#537e83')}
+ if(show('w')){layer('w',0,0,'#537e83');layer('v',7.4,1,'#536244');layer('v',4.4,1,'#807451');layer('v',2,1,'#537e83')}
  if(show('t')){layer('t',3,1.3);layer('t',1,.65,'white',types.t,[3,5])}
  g.setLineDash([])
 
@@ -286,7 +286,9 @@ function streets(g,X,Y,W,H,z,r,visible,layer,game){
 
  }
  if(game&&typeof gardenPaint32==='function')gardenPaint32(g,X,Y,W/z/2,H/z/2)
+ if(game)yard34(g,X,Y,W,H,z,lotTex,slab)
  precise(g,X,Y,W,H,z,visible,show,patterns);if(z>.52){
+ if(game)bridges34(g,X,Y,W/z,H/z,asphalt,slab)
  if(game)for(const o of near)wear32(g,o)
  g.lineCap='butt'
  for(let o of near){

@@ -1,3 +1,4 @@
+const delta34=require('./public/game/delta34.js')
 const http = require('node:http')
 const fs = require('node:fs')
 const {WebSocketServer} = require('ws')
@@ -32,13 +33,32 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
         const stream=fs.createReadStream(mp3,{start,end})
         stream.on('error',()=>res.headersSent?res.destroy():res.writeHead(404).end())
         res.on('close',()=>stream.destroy())
-        stream.once('open',()=>{res.writeHead(range?206:200,headers);stream.pipe(res)})
+        stream.once('open',()=>{res.writeHead(range?206:200,headers);let timer
+          res.on('close',()=>clearTimeout(timer))
+          // Limit read-ahead on long radio files after a 256 KiB startup buffer.
+          stream.on('data',chunk=>{
+            const ready=res.write(chunk)
+            if(!ready||stream.bytesRead>262144){
+              stream.pause()
+              const resume=()=>{timer=setTimeout(()=>stream.resume(),stream.bytesRead>262144?chunk.length/80:0)}
+              if(ready)resume();else res.once('drain',resume)
+            }
+          })
+          stream.on('end',()=>res.end())})
       })
     }
     const file = path==='/' ? '/index.html' : path
     if(file!=='/game/kurjeris.webmanifest' && file!=='/index.html' && !/^\/game\/(textures\/)?[\w.-]+\.(js|css|avif)$/.test(file))
       return res.writeHead(404).end()
     const types={webmanifest:'application/manifest+json',js:'text/javascript',html:'text/html',css:'text/css',avif:'image/avif'}
+    if(file!=='/index.html'){
+      const stat=fs.statSync(__dirname+'/public'+file,{throwIfNoEntry:false})
+      if(!stat?.isFile())return res.writeHead(404).end()
+      const etag='"'+stat.size+'-'+stat.mtimeMs+'"'
+      res.setHeader('ETag',etag)
+      res.setHeader('Cache-Control','private, no-cache')
+      if(req.headers['if-none-match']===etag)return res.writeHead(304).end()
+    }
     res.setHeader('Content-Type',types[file.split('.').pop()])
     fs.createReadStream(__dirname+'/public'+file).on('error',()=>res.writeHead(404).end()).pipe(res)
   })
@@ -119,6 +139,7 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
         void adminCommand(ws,p.setWorld)
         return
       }
+      if(p?.delta34===true){ws.codec??=delta34();return}
       if(p&&typeof p==='object'&&p.order){void orders.command(ws,p.order);return}
       if(world.command(ws,p))return
       if(Array.isArray(p)&&p.length===6){
@@ -150,7 +171,20 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       if(ws.lastRoster!==roster||Date.now()-ws.rosterTime>=1000){
         packet.players=players;ws.lastRoster=roster;ws.rosterTime=Date.now()
       }
-      if(packet.radioMs||packet.players||packet.state||packet.server)ws.send(JSON.stringify(packet))
+      if(ws.codec){
+        ws.codec.pack(packet)
+        if(packet.state){
+          const now=Date.now()
+          if(now-ws.skyAt<240&&packet.state.bolt===ws.bolt)delete packet.state
+          else{ws.skyAt=now;ws.bolt=packet.state.bolt}
+        }
+        for(const k of ['tows','patrols'])if(packet[k]){
+          const next=JSON.stringify(packet[k])
+          if(ws[k]===next)delete packet[k]
+          else ws[k]=next
+        }
+      }
+      if(Object.values(packet).some(Boolean))ws.send(JSON.stringify(packet))
     }
   }, 66)
   let checking=false
