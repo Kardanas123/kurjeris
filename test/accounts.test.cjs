@@ -12,6 +12,11 @@ test('accounts, sessions, WebSocket identity and admin authorization', {timeout:
   const postgres = new PGlite()
   await postgres.exec('CREATE ROLE anon; CREATE ROLE authenticated;')
   await postgres.exec(readFileSync(resolve(__dirname, '../sql/001_accounts.sql'), 'utf8'))
+  await postgres.exec("INSERT INTO kurjeris.players(nickname,nickname_key,password_hash) VALUES ('Old','old','test')")
+  const migration = readFileSync(resolve(__dirname, '../sql/002_balance.sql'), 'utf8')
+  await postgres.exec(migration)
+  assert.equal(Number((await postgres.query('SELECT balance_cents FROM kurjeris.players')).rows[0].balance_cents), 0)
+  await postgres.exec("DELETE FROM kurjeris.players WHERE nickname_key='old'")
   const db = {
     async query(sql, params) {
       const result = await postgres.query(sql, params)
@@ -72,7 +77,7 @@ test('accounts, sessions, WebSocket identity and admin authorization', {timeout:
   visitor.on('error', () => {})
 
   const secret = 'test-123'
-  const credentials = {nickname: 'Ąžuolas', password: secret, isAdmin: true}
+  const credentials = {nickname: 'Ąžuolas', password: secret, isAdmin: true, balanceCents: 50000}
   const crossOrigin = await api('register', credentials, null, 'https://other.example.test')
   assert.equal(crossOrigin.status, 403)
   const tooShort = await api('register', {...credentials, password: secret.slice(0, -1)})
@@ -86,6 +91,7 @@ test('accounts, sessions, WebSocket identity and admin authorization', {timeout:
   const registered = attempts.find(res => res.status === 201)
   const player = await registered.json()
   assert.equal(player.isAdmin, false)
+  assert.equal(player.balanceCents, 0)
   const setCookie = registered.headers.get('set-cookie')
   assert.match(setCookie, /^__Host-kurjeris_session=.+; Path=\/; HttpOnly; SameSite=Strict; Max-Age=2592000; Secure$/)
   const originalCookie = setCookie.split(';')[0]
@@ -99,9 +105,14 @@ test('accounts, sessions, WebSocket identity and admin authorization', {timeout:
   assert.equal((await api('login', {...credentials, password: 'wrong password'})).status, 401)
   assert.deepEqual(await (await api('me', undefined, originalCookie)).json(), player)
 
+  await assert.rejects(db.query('UPDATE kurjeris.players SET balance_cents = -1'))
+  await db.query('UPDATE kurjeris.players SET balance_cents = 12345 WHERE id = $1', [player.id])
+  await postgres.exec(migration)
+  player.balanceCents = 12345
+  assert.deepEqual(await (await api('me', undefined, originalCookie)).json(), player)
   const login = await api('login', credentials, originalCookie)
   assert.equal(login.status, 200)
-  assert.equal((await login.json()).id, player.id)
+  assert.deepEqual(await login.json(), player)
   const cookie = login.headers.get('set-cookie').split(';')[0]
   assert.notEqual(cookie, originalCookie)
   assert.equal((await api('me', undefined, originalCookie)).status, 401)
