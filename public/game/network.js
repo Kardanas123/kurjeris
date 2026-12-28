@@ -38,6 +38,7 @@ const liveDrivers=(()=>{
    }
    if(msg.radioMs)radioClock(msg.radioMs)
    citySync.receive(msg)
+   if(msg.orders||msg.orderResult||'order' in msg){ordersClient.receive(msg);return}
    if(msg.beep)return
    if(!Array.isArray(msg.players))return
    const seen=new Set()

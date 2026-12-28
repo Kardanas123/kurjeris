@@ -217,7 +217,7 @@ function createAccounts({env = process.env, db = createPool(env)} = {}) {
   }
 
   return {
-    origin, route, authenticate, activeSessions, logWorldChange,
+    origin, route, authenticate, activeSessions, logWorldChange, db,
     cleanSessions: () => db.query('DELETE FROM kurjeris.sessions WHERE expires_at <= now()'),
     close: () => db.end()
   }
