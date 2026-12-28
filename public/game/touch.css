@@ -31,3 +31,10 @@
  #ride>span:not([id]){left:12px!important;top:calc(clamp(78px,23vh,114px) + 66px)!important}
  #ride #indicators{bottom:calc(var(--base) + 6px)}
 }
+
+body.driving{overscroll-behavior:none}
+body.driving #ride.touch29{top:env(safe-area-inset-top);left:env(safe-area-inset-left);right:env(safe-area-inset-right);width:auto;height:auto}
+#ride.touch29 .steer{left:12px}
+#ride.touch29 .pedals{right:12px}
+#ride.touch29 #expand336{font:22px/1 system-ui;min-width:36px;touch-action:manipulation}
+#ride.touch29 #expand336[hidden]{display:none}

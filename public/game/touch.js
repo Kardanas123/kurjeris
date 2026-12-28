@@ -2,7 +2,39 @@
  if(!navigator.maxTouchPoints&&!matchMedia('(any-pointer: coarse)').matches)return
  const ride=document.getElementById('ride');ride.classList.add('touch29')
  const css=document.createElement('link')
- css.rel='stylesheet';css.href='game/touch.css';document.head.append(css)
+ css.rel='stylesheet';css.href='game/touch.css?v=336';document.head.append(css)
+ const root=document.documentElement
+ const installed=()=>navigator.standalone||matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches
+ const full=()=>document.fullscreenElement||document.webkitFullscreenElement
+ const request=root.requestFullscreen||root.webkitRequestFullscreen
+ const expand=document.createElement('button')
+ expand.id='expand336';expand.type='button';expand.textContent='⛶'
+ expand.title='Visas ekranas';expand.setAttribute('aria-label',expand.title)
+ ride.querySelector('.tools22').prepend(expand)
+ const refresh=()=>{expand.hidden=!!full()||!!installed()||!request}
+ for(const event of ['fullscreenchange','webkitfullscreenchange','pageshow'])window.addEventListener(event,refresh)
+ refresh()
+ let pending=false
+ async function enterScreen(){
+  if(!request||pending||full()||installed())return
+  pending=true
+  try{
+   if(root.requestFullscreen)await root.requestFullscreen({navigationUI:'hide'})
+   else root.webkitRequestFullscreen()
+  }catch{}finally{pending=false;refresh()}
+ }
+ expand.onclick=()=>{tried=true;enterScreen()}
+ let tried=false
+ document.getElementById('joinForm').addEventListener('submit',()=>{
+  tried=true
+  enterScreen()
+ },true)
+ // Restored sessions skip the sign-in form. Touch activation starts on release.
+ document.addEventListener('pointerup',e=>{
+  if(tried||!driving||tour||!e.isTrusted||e.target.closest('.tools22,input,dialog'))return
+  tried=true
+  enterScreen()
+ },true)
  const pad=document.createElement('section')
  pad.id='touchPad'
  ride.append(pad)
