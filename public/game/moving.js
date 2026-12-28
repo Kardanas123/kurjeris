@@ -26,7 +26,7 @@ function cityTraffic(T,scene,height){
   const dt=clip(env.elapsed-clock,0,.1);clock=env.elapsed
   if(Math.hypot(x-cx,z-cz)>35){
    cx=x;cz=z
-   parked=parkedBays.filter(p=>!p.empty&&dist(p)<175).sort((a,b)=>dist(a)-dist(b)).slice(0,64)
+   parked=parkedBays.filter(p=>!p.empty&&dist(p)<118).sort((a,b)=>dist(a)-dist(b)).slice(0,48)
   }
   const cars=citySync.nearby(focus)
   for(const m of meshes)m.count=0
@@ -34,7 +34,7 @@ function cityTraffic(T,scene,height){
   for(const p of parked){
    obj.position.set(p.x,height(p.x,p.z)+.05,p.z);obj.rotation.set(0,p.angle,0,'YXZ');obj.scale.setScalar(1);obj.updateMatrix()
    const m=meshes[p.i];m.setMatrixAt(m.count++,obj.matrix)
-   obj.rotation.x-=Math.PI/2;obj.scale.set(c.i>=6?1.39:1.13,c.i===7?5.4:2.55,1);obj.updateMatrix();shade.setMatrixAt(shade.count++,obj.matrix)
+   obj.rotation.x-=Math.PI/2;obj.scale.set(1.13,2.55,1);obj.updateMatrix();shade.setMatrixAt(shade.count++,obj.matrix)
    if(!panels.paused&&dist(p)<9)vehicleImpact({...p},dt)
   }
   if(!tour)car.yieldGap=Infinity

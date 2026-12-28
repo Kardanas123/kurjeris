@@ -21,7 +21,7 @@ function streamGround(T,scene,height,renderer,shared){
  const follow=-Math.PI/2-azimuth
  if(Math.hypot(X-lastCX,Y-lastCY)>3||Math.abs(oldAngle-follow)>.105||Math.abs(car.v-oldVelocity)>4||Math.abs(range-oldRange)>1.5||aspect!==oldAspect){
  oldRange=range;lastCX=X;lastCY=Y;oldAngle=follow;oldVelocity=car.v;oldAspect=aspect
- const camHalf=20*Math.PI/180,fx=Math.cos(follow),fy=Math.sin(follow),far=Math.min(161,range*Math.sin(camHalf)/Math.cos(tilt*Math.PI/180+camHalf)),width=(range+far*Math.sin(tilt*Math.PI/180))*Math.tan(camHalf)*aspect,reach=width+14,ahead=Math.max(0,car.v)*1.45
+ const camHalf=20*Math.PI/180,fx=Math.cos(follow),fy=Math.sin(follow),far=Math.min(123,range*Math.sin(camHalf)/Math.cos(tilt*Math.PI/180+camHalf)),width=(range+far*Math.sin(tilt*Math.PI/180))*Math.tan(camHalf)*aspect,reach=Math.min(116,width+12),ahead=Math.max(0,car.v)*.85
  const radius=Math.ceil((Math.hypot(reach,far+ahead)+55)/cellSize),cx=Math.floor(X/cellSize),cy=Math.floor(Y/cellSize)
  let wanted=new Set();waiting=[]
  for(let i=cx-radius;i<=cx+radius;i++)for(let j=cy-radius;j<=cy+radius;j++){
@@ -31,7 +31,7 @@ function streamGround(T,scene,height,renderer,shared){
  let k=i*10000+j;wanted.add(k)
  if(!cached.has(k))waiting.push({k,i,j,urgent:side<pad+width+4&&f<pad+far+4&&f> -pad-range*.52,score:Math.hypot(dx,dy)-f*.2})
  }
- for(let [k,t] of cached)if(!wanted.has(k)&&Math.hypot(t.position.x-X,t.position.z-Y)>reach+42)remove(k,t)
+ for(let [k,t] of cached)if(!wanted.has(k)&&Math.hypot(t.position.x-X,t.position.z-Y)>reach+28)remove(k,t)
  waiting.sort((a,b)=>Number(b.urgent)-Number(a.urgent)||a.score-b.score)
  }
  if(waiting.length){const cold=!cached.size||waiting.length>cached.size,start=performance.now();do{make(waiting.shift())}while(waiting[0]?.urgent&&(cold||performance.now()-start<2))}

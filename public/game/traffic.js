@@ -82,7 +82,7 @@ for(const o of routes){
     if(q.segs){detector.lineWidth=q.width+8;return detector.isPointInStroke(q.path,x,z)}
     return (q.k==='h'||q.k==='w')&&x>q.a-4&&x<q.d+4&&z>q.b-4&&z<q.e+4
    }))continue
-   const bay={x,z,angle:Math.atan2(s.dx,s.dy),i:parkedBays.length%5,v:0,empty:parkedBays.length%6===4}
+   const bay={x,z,angle:Math.atan2(s.dx,s.dy),i:parkedBays.length%5,v:0,empty:parkedBays.length%6===4||(Math.abs(d-19.45)<7&&bays334.has([s.x,s.y,s.dx,s.dy].join()))}
    ;(o.bays??=[]).push(bay);parkedBays.push(bay)
   }
  }
@@ -96,7 +96,7 @@ function lanePaint(g,o){
  for(let s of o.segs){
  const start=crossings17.get([s.x,s.y].join()),end=crossings17.get([Math.round((s.x+s.dx*s.l)*10)/10,Math.round((s.y+s.dy*s.l)*10)/10].join())
  let a=start?.n>2?start.w*.52+1:0,b=s.l-(end?.n>2?end.w*.52+1:0)
- if(b<=a)continue
+ if(b-a<2.8)continue
  g.save();g.translate(s.x,s.y);g.rotate(Math.atan2(s.dy,s.dx))
  function mark(y,w,dash){
  g.setLineDash(dash);g.lineDashOffset=s.start+a;g.lineWidth=w
@@ -105,7 +105,7 @@ function lanePaint(g,o){
  let open=false
  for(let i=0;i<=steps;i++){
   const d=a+(b-a)*i/steps,w=width309(o,s.start+d),off=Math.abs(y)>o.width/2-.3?Math.sign(y)*(w/2-.24):lateral309(o,s.start+d,y)
-  const gap=inJunction(s.x+d*s.dx,s.y+d*s.dy)
+  const gap=inJunction(s.x+d*s.dx,s.y+d*s.dy,.65)
   if(gap){open=false;continue}
   if(open)g.lineTo(d,off);else g.moveTo(d,off)
   open=true

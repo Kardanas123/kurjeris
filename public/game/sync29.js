@@ -7,16 +7,17 @@ const citySync=(()=>{
    if(d<95)horn(false,.82*(1-d/95)**1.5)
   }
   if(m.state){state=m.state;stamp=performance.now()}
+  if(m.server)hud296.data.server=m.server
   if(!m.npcs)return
   citySync.patrols=m.patrols||[]
   citySync.tows=m.tows||[]
   const seen=new Set()
-  for(const [id,i,u,v,r,s,indicator,turn,wreck,push,trailer] of m.npcs){
+  for(const [id,i,u,v,r,s,indicator,turn,wreck,push,trailer,parking] of m.npcs){
    const x=u/100,z=v/100,angle=r/1000
    seen.add(id)
    let c=cars.get(id)
    if(!c){c={id,i,x,z,angle};cars.set(id,c)}
-   Object.assign(c,{tx:x,tz:z,ta:angle,trailerTarget:trailer==null?angle:trailer/1000,v:s/10,indicator,turn,wreck,push})
+   Object.assign(c,{parking,received:stamp,tx:x,tz:z,ta:angle,trailerTarget:trailer==null?angle:trailer/1000,v:s/10,indicator,turn,wreck,push})
   }
   for(const id of cars.keys())if(!seen.has(id))cars.delete(id)
  }
@@ -35,14 +36,15 @@ const citySync=(()=>{
   const result=[]
   for(const c of cars.values()){
    const f=Math.hypot(c.tx-c.x,c.tz-c.z)>8?1:k
-   c.x+=(c.tx-c.x)*f;c.z+=(c.tz-c.z)*f
+   const lead=c.wreck||c.parking?0:Math.min(.15,(now-c.received)/1000)*c.v
+   c.x+=(c.tx+Math.sin(c.ta)*lead-c.x)*f;c.z+=(c.tz+Math.cos(c.ta)*lead-c.z)*f
    if(c.i===6){c.trailerAngle??=c.angle;const diff=c.trailerTarget-c.trailerAngle;c.trailerAngle+=Math.atan2(Math.sin(diff),Math.cos(diff))*f}
    if(c.wreck){
     c.air=(c.air||0)+(c.wreck[0]/100-(c.air||0))*f
     c.roll=(c.roll||0)+(c.wreck[1]/1000-(c.roll||0))*f
    }
    c.angle+=Math.atan2(Math.sin(c.ta-c.angle),Math.cos(c.ta-c.angle))*f
-   if(Math.hypot(c.x-focus.x,c.z-focus.y)<155)result.push(c)
+   if(Math.hypot(c.x-focus.x,c.z-focus.y)<135)result.push(c)
   }
   return result
  }

@@ -9,7 +9,7 @@ radioBadge.innerHTML='<span><small>GROJA:</small>Flash FM</span>'
 radioBadge.prepend(radioLogo);$('ride').append(radioBadge)
 function placeRadio(){
  radioBadge.style.left=(radar.offsetLeft+radar.offsetWidth/2)+'px'
- radioBadge.style.top=Math.max(2,radar.offsetTop-52)+'px'
+ radioBadge.style.top=Math.max(2,radar.offsetTop-60)+'px'
 }
 addEventListener('resize',()=>requestAnimationFrame(placeRadio))
 let station=null,noteTimeout,previousFraction=-1
@@ -44,7 +44,7 @@ function radioToggle(){
   }
   a.onplaying=()=>{
    if(station!==a||!radioBadge.hidden)return
-   a.volume=.48*hud296.level;radioLogo.hidden=false
+   a.volume=hud296.radioGain;radioLogo.hidden=false
    $('ride').classList.add('radioOn');radioBadge.hidden=false;placeRadio()
   }
   a.src=path;a.play().catch(fail)
@@ -70,7 +70,7 @@ function flashTick(){
 }
 function dashboard(cars,dt){
  if(tour)return
- motorSound(cars)
+ motorSound(cars.filter(c=>c.parking!==2))
  if(car.indicator){
   const phase=Math.floor((env.elapsed-car.flashAt)/.35)
   if(phase!==car.clickPhase){car.clickPhase=phase;flashTick()}

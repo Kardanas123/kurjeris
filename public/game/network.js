@@ -81,12 +81,12 @@ const liveDrivers=(()=>{
   if(!ws)return
   if(performance.now()-last>6000){ws.close();return}
   if(connected&&ws.readyState===1&&ws.bufferedAmount<1024)
-   ws.send(JSON.stringify(driving&&car?[car.x,car.y,car.a,car.v||0,car.indicator||0,garage33.id]:null))
+   ws.send(JSON.stringify(driving&&car?[+car.x.toFixed(2),+car.y.toFixed(2),+car.a.toFixed(4),+(car.v||0).toFixed(2),car.indicator||0,garage33.id]:null))
  },66)
  function radar(ctx){
   ctx.save()
   for(const p of peers.values()){
-   const x=p.x-car.x,y=p.z-car.y,k=Math.min(1,132/(Math.hypot(x,y)||1))
+   const x=p.x-car.x,y=p.z-car.y,k=Math.min(1,149/(Math.hypot(x,y)||1))
    ctx.beginPath();ctx.arc(x*k,y*k,9,0,Math.PI*2)
    ctx.lineWidth=4;ctx.strokeStyle='#112531';ctx.stroke();ctx.fillStyle=p.color;ctx.fill()
   }

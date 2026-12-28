@@ -36,3 +36,9 @@
 #mixer296 span{font-size:12px}
 #ride #mixer296 input{accent-color:#00796d;width:min(154px,48vw)}
 #ride #mixer296 output{text-align:right}
+
+#balance333::before{content:'€';background:#116448;color:#effff5;border-radius:50%;display:grid;place-items:center;width:1.55em;height:1.55em;font-weight:800}
+body.arrival::after{content:'';position:fixed;inset:-25%;z-index:60;pointer-events:none;opacity:var(--cloud334,1);
+ background:radial-gradient(ellipse at 28% 42%,#fafcff 4%,transparent 42%),radial-gradient(ellipse at 65% 58%,#e9edf4 8%,transparent 43%),radial-gradient(ellipse at 51% 33%,#fff,transparent 36%),#d3dce6cc;
+ animation:drift334 3.4s ease-out both}
+@keyframes drift334{from{transform:translate(-5%,4%) scale(.94)}to{transform:translate(12%,-10%) scale(1.7)}}
