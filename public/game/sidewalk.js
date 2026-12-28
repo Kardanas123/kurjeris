@@ -78,7 +78,12 @@ function sidewalkLife(T,scene,height){
   }
   return true
  }
+ const fog36=batch(new T.ConeGeometry(3.4,7.6,12),streetVolume36(T),96)
+ const curb36=new T.InstancedMesh(cube,new T.MeshLambertMaterial(),2100)
+ curb36.frustumCulled=false;curb36.count=0;scene.add(curb36)
+ let detail36=-1
  function populate(x,z){
+  detail36=graphics34;curb36.count=0
   ox=x;oz=z;sites=[];walks=[]
   for(let o of routes){
    if(o.k==='s'||o.a>x+140||o.d<x-140||o.b>z+140||o.e<z-140||o.t.junction==='roundabout'||o.t.sidewalk==='no'||/_link$/.test(o.t.highway))continue
@@ -99,6 +104,15 @@ function sidewalkLife(T,scene,height){
      }
      return true
     }
+    // Follow the entire sidewalk at a fixed metre spacing, skipping crossings and driveways.
+    if(graphics34>0)for(let k=4;k<o.length-4;k+=1.55){
+     const [px,pz,s]=point(k)
+     if((px-x)**2+(pz-z)**2>94**2)continue
+     const edge=o.width*.5+.14
+     const u=s.x+s.dx*(k-s.start)-s.dy*edge*side,v=s.y+s.dy*(k-s.start)+s.dx*edge*side
+     if(!clear(px,pz)||surface(u,v,true)<0||inJunction(u,v,4)||o.bays?.some(b=>Math.hypot(b.x-u,b.z-v)<4))continue
+     put(curb36,u,height(u,v)+.048,v,.24,.135,1.53,Math.atan2(s.dx,s.dy),Math.floor(k)%3?0xb9b6aa:0xaba99f)
+    }
     for(let d=9;d<o.length-6;d+=o.k==='m'?26:36){
      let [u,v,s]=point(d)
      if(Math.hypot(u-x,v-z)>138)continue
@@ -115,7 +129,13 @@ function sidewalkLife(T,scene,height){
  }
  return (focus,cars)=>{
   const x=focus.x,z=focus.y,night=tour?0:Math.min(1,env.night+.3*env.wet)
-  yards(x,z);if(Math.hypot(x-ox,z-oz)>25)populate(x,z)
+  yards(x,z)
+  if(detail36!==graphics34||Math.hypot(x-ox,z-oz)>25){
+   populate(x,z);curb36.instanceMatrix.needsUpdate=true
+   if(curb36.instanceColor)curb36.instanceColor.needsUpdate=true
+  }
+  glass.material.color.setScalar(graphics34===2?1+night*1.65:1)
+  fog36.material.uniforms.density.value=night*(.45+env.mist+env.wet*.65)
   clock.value=env.elapsed
   for(let m of groups)m.count=0
   const stats=hud296.data;stats.props=stats.lamps=stats.signs=0
@@ -140,6 +160,7 @@ function sidewalkLife(T,scene,height){
    u+=dz*.57;v-=dx*.57
    if(lit&&clearance(u,v)){
    stats.lamps++
+   if(graphics34===2&&night>.08)put(fog36,u+dz*1.93,h+3.86,v-dx*1.93,1,1,1,0)
    put(poles,u,h+3.39,v,.16,6.8,.16,0,steel)
    for(let j=0;j<5;j++){
     const t=(j+.5)*Math.PI/10

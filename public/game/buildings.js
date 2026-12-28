@@ -37,7 +37,7 @@ function cityObjects(T,scene,height){
  for(let k=0;k<256;k+=32){pen.fillStyle='#23171439';pen.fillRect(k,0,2,256);pen.fillStyle='#ffffff';pen.fillRect(k+2,0,1,256)}
  const metal=new T.CanvasTexture(seams);metal.wrapS=metal.wrapT=T.RepeatWrapping;metal.colorSpace=T.SRGBColorSpace
  const roofMat=new T.MeshStandardMaterial({map:metal,vertexColors:true,side:T.DoubleSide,roughness:.82})
- const wallMat=new T.MeshLambertMaterial({map:tx,vertexColors:true,side:T.DoubleSide})
+ const wallMat=new T.MeshStandardMaterial({...finish36(T,"stucco"),map:tx,vertexColors:true,side:T.DoubleSide})
  const windowPower={value:0},elevation=elevationLibrary(T,windowPower)
  wallMat.onBeforeCompile=shader=>{
  shader.uniforms.windowPower=windowPower
