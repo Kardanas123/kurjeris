@@ -118,6 +118,7 @@ function makeWorld(){
   m.rotation.z=(m.position.z>0?1:-1)*b.dist/.324
  }
  van.position.set(b.x,height(b.x,b.y)+.017,b.y)
+ liveDrivers.roll(van,b)
  body.rotation.x=clip(b.side*.018+(b.kick296||0),-.4,.4);body.rotation.z=(keys.Space?-.035:keys.KeyW?.014:0)
  for(let {wheel,i} of tires){wheel.rotation.order='YXZ';wheel.rotation.y=i>0?-b.steer:0;wheel.rotation.z=-b.dist/.317-(i>0?b.burnAngle||0:0)}
  for(let lamp of lights)lamp.material.emissive.setHex(keys.Space||keys.KeyS||keys.ArrowDown?0xf82714:env.night>.45?0xb60d03:0x360000)

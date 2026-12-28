@@ -139,7 +139,7 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
         void adminCommand(ws,p.setWorld)
         return
       }
-      if(p?.delta34===true){ws.codec??=delta34();return}
+      if(p?.delta34===true){ws.codec??=delta34();ws.contacts=p.contacts===true;return}
       if(p&&typeof p==='object'&&p.order){void orders.command(ws,p.order);return}
       if(world.command(ws,p))return
       if(Array.isArray(p)&&p.length===6){
@@ -155,6 +155,7 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       ws.last=Date.now()
     })
   })
+  const collide=require("./contact.cjs")()
   const timer=setInterval(()=>{
     const players=[]
     for(const ws of hub.clients){
@@ -163,6 +164,7 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       if(age>12000)ws.terminate()
       else if(ws.readyState===1&&ws.pos&&age<2500)players.push([ws.id,...ws.pos,ws.player.nickname,ws.vehicle??0])
     }
+    collide(hub.clients,Date.now())
     const snapshot=world.tick(players)
     const roster=JSON.stringify(players)
     for(const ws of hub.clients)if(ws.readyState===1&&ws.bufferedAmount<8192){
