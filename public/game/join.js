@@ -23,6 +23,7 @@ const entry=(()=>{
 
  function enter(account){
   player=account
+  garage33.load(account.id);$('nick331').textContent=account.nickname
   setAdmin(account.isAdmin)
   lockMap(false)
   gate.hidden=true
@@ -55,6 +56,7 @@ const entry=(()=>{
  }
 
  function signedOut(message){
+  garage33.reset()
   player=null
   setAdmin(false)
   if(panels.mapOpen)panels.closeMap()

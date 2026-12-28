@@ -47,7 +47,7 @@ function metricsRecorder297(parent,reset,flush){
   if(!entry.admin)return
   if(session)return finish()
   start=performance.now()
-  session={version:'30.8',startedUTC:new Date().toISOString(),viewport:[innerWidth,innerHeight],devicePixelRatio,
+  session={version:'33.1',startedUTC:new Date().toISOString(),viewport:[innerWidth,innerHeight],devicePixelRatio,
    sampleIntervalMs:500,notes:'Window end times in ms. Mode and counters sampled at window end. MAP uses last loaded 3D counts. Network measures incoming WebSocket payloads. Hidden tabs excluded from frame statistics.',samples:[]}
   reset(start);label()
  }

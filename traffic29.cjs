@@ -10,6 +10,29 @@ function centreProfile(o,z){
  let i=roadSection18.findIndex(r=>r[0]>=z),b=roadSection18[Math.max(i,1)],a=roadSection18[Math.max(i,1)-1]
  return a.map((u,j)=>u+(b[j]-u)*(z-a[0])/(b[0]-a[0]))
 }
+
+
+function lateral309(o,d,off,dir=0){
+ if(!o.taper)return off
+ const t=o.taper,k=d<t[2]/2?0:1,target=t[4+k]
+ if(!target)return off
+ const f=Math.max(0,1-Math.min(d,t[2]-d)/t[3]),mix=f*f*(3-2*f)
+ const [n,m,N,M]=target
+ const lane=(off/o.width+.5)*n
+ let dest
+ if(dir){
+  const rank=Math.floor(Math.max(0,dir>0?n-lane:lane))
+  const center=Math.min(rank,Math.max(0,(dir>0?N-M:M)-1))+.5
+  dest=dir>0?N-center:center
+ }else dest=lane<m?Math.min(lane,M):Math.max(M,N-(n-lane))
+ return off+mix*((dest/N-.5)*t[k]-off)
+}
+function width309(o,d){
+ const t=o.taper
+ if(!t)return o.width
+ const k=Math.max(0,1-Math.min(d,t[2]-d)/t[3])
+ return o.width+((d<t[2]/2?t[0]:t[1])-o.width)*k*k*(3-2*k)
+}
 function lanePoint(e,s,track=0){
  let {o,dx,dz}=e,off=e.offsets[track],x=e.a[0]+s*dx,z=e.a[1]+s*dz,r=centreProfile(o,z)
  if(r){
@@ -18,11 +41,12 @@ function lanePoint(e,s,track=0){
   x=dz>0?r[1]+(r[2]-r[1])*(track+.5)/n:r[4]-(r[4]-r[3])*(track+.5)/2
   return [x,z]
  }
- return [x-dz*off,z+dx*off]
+ if(o.taper)off=e.dir*lateral309(o,e.station+(e.dir>0?s:e.len-s),e.dir*off,e.dir);return [x-dz*off,z+dx*off]
 }
 function approachKey(x,y,dx,dy){return x+','+y+':'+(Math.abs(dx)>.707?(dx>0?'E':'W'):(dy>0?'S':'N'))}
 
 function laneSet(o,d){const set=o.sets[d];return {...set,offset:i=>set.offsets[i]}}
+const passMoving331=require('./flow331.cjs')
 module.exports=function simulation(){const env={elapsed:0},from=new Map(),edges=[],cars=[];let serial=0,spawn=0,lastHorn=0
 function vehiclePhase(dx){const t=(env.elapsed+(Math.abs(dx)>.707?0:18))%36;return t<14?2:t<17?1:0}
 
@@ -42,13 +66,14 @@ function opposingRight(left,right){
 }
 
  for(const o of routes){
+  if(o.taper){let d=0;o.stations=o.p.map(([x,z],i)=>i?d+=Math.hypot(x-o.p[i-1][0],z-o.p[i-1][1]):0)}
 
   for(let i=1;i<o.p.length;i++)for(let dir of o.direction?[o.direction]:[1,-1]){
    const a=o.p[dir>0?i-1:i],b=o.p[dir>0?i:i-1],len=Math.hypot(b[0]-a[0],b[1]-a[1])
    if(len<.01)continue
    const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len
-   const offsets=o.sets[dir].tracks
-   const e={a,b,len,dx,dz,offsets,o,dir,stop:lights.get(approachKey(...b,dx,dz)),limit:o.limit}
+   const station=o.taper?o.stations[i-1]:0;const offsets=o.sets[dir].tracks
+   const e={a,b,len,dx,dz,station,offsets,o,dir,stop:lights.get(approachKey(...b,dx,dz)),limit:o.limit}
    if(!from.has(a.join()))from.set(a.join(),[])
    from.get(a.join()).push(e);edges.push(e)
   }
@@ -180,7 +205,7 @@ const grid=new Map()
   const incidents=services.length||cars.some(q=>q.wreck)
   for(const c of cars)c.turn=c.wreck?null:nextTurn(c)
   for(let i=cars.length-1;i>=0;i--){
-   let c=cars[i],e=c.e,target=e.limit*.96
+   let c=cars[i],e=c.e,target=e.limit*[.86,.94,1,.97,1.13,.91,1,.98,1.24,1][(c.id||0)%10]
    if(c.wreck){
     if(c.cleared||dist(c)>235)cars.splice(i,1)
     continue
@@ -217,6 +242,7 @@ const grid=new Map()
    }
    c.push=0;c.reverse=0
    let blocker=null
+   if(!red&&!yielding&&!incidents)passMoving331(c,cars,players,services,activeWalkers,time,target)
    if(incidents&&!yielding&&!red&&!c.merge&&!c.overtake&&!c.turn&&!e.o.ring){
     const road=e.planned?{...e,offsets:e.o.sets[e.dir].tracks}:e
     const lane=e.planned&&Math.abs(road.offsets[1]-e.offsets[0])<.1?1:e.planned?0:c.track
@@ -310,7 +336,7 @@ const grid=new Map()
    if(c.wait>2.5&&time>lastHorn){beep(c.x,c.z);lastHorn=time+6;c.wait=0}
    if(c.hit>env.elapsed)target=0
    if(c.reverse)c.indicator=c.indicator||c.signal
-   if(c.overtake||c.merge)target=Math.min(target,c.merge?4.5:6.5)
+   if(c.overtake||c.merge&&!c.merge.rolling)target=Math.min(target,c.merge?4.5:6.5)
    const desired=clip((target-c.v)*2,-6.8,2.4)
    c.acc=(c.acc||0)+clip(desired-(c.acc||0),-14*dt,8*dt)
    c.v=Math.max(0,c.v+c.acc*dt)

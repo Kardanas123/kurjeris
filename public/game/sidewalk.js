@@ -27,14 +27,16 @@ function sidewalkLife(T,scene,height){
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   mat.onBeforeCompile=s=>{
    s.uniforms.walkTime=clock
-   s.vertexShader='uniform float walkTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-    float swing=sin(walkTime*6.8+float(gl_InstanceID)*2.34)*sign(position.x)*smoothstep(.65,.98,abs(instanceMatrix[1].y));
+   s.vertexShader='attribute float stride33; uniform float walkTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    float swing=stride33*sin(walkTime*6.8+float(gl_InstanceID)*2.34)*sign(position.x)*smoothstep(.65,.98,abs(instanceMatrix[1].y));
     transformed.z+=swing*max(0.,.49-position.y)*.45;
-    transformed.y+=max(0.,swing)*max(0.,.44-position.y)*.13;
+    transformed.y+=.023*abs(swing)*smoothstep(.6,1.0,position.y);transformed.y+=max(0.,swing)*max(0.,.44-position.y)*.13;
     if(abs(position.x)>.23 && position.y<1.07)transformed.z-=swing*.13;`)
   }
-  return batch(geo,mat,64)
+  geo.setAttribute('stride33',new T.InstancedBufferAttribute(new Float32Array(64).fill(1),1));return batch(geo,mat,64)
  })
+ const stops=stops331(T,batch)
+ const yards=district32(T,scene,height,put)
  const cycle=cyclists303(T,batch,put,height)
  const stains=[],stain=batch(new T.CircleGeometry(1,21),new T.MeshBasicMaterial({transparent:true,opacity:.78,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}),96)
  const fade=new T.InstancedBufferAttribute(new Float32Array(96),1)
@@ -113,7 +115,7 @@ function sidewalkLife(T,scene,height){
  }
  return (focus,cars)=>{
   const x=focus.x,z=focus.y,night=tour?0:Math.min(1,env.night+.3*env.wet)
-  if(Math.hypot(x-ox,z-oz)>25)populate(x,z)
+  yards(x,z);if(Math.hypot(x-ox,z-oz)>25)populate(x,z)
   clock.value=env.elapsed
   for(let m of groups)m.count=0
   const stats=hud296.data;stats.props=stats.lamps=stats.signs=0
@@ -123,6 +125,18 @@ function sidewalkLife(T,scene,height){
   for(let {u,v,s,side,lit,seed} of sites){
    if(Math.hypot(x-u,z-v)>104)continue
    const dx=s.dx*side,dz=s.dy*side,a=Math.atan2(dx,dz),h=height(u,v),steel=0x465059
+   if(seed%7===1&&lit&&!inJunction(u,v,6)){
+    const U=u-dz*1.78,V=v+dx*1.78
+    if([-2,0,2].every(q=>surface(U+dx*q,V+dz*q)===0))put(stops,U,height(U,V),V,1,1,1,a-Math.PI/2)
+   }else if(seed%4===0){
+    for(let i=-3;i<=3;i++){
+     const U=u+dx*i-dz*1.86,V=v+dz*i+dx*1.86
+     if(surface(U,V)!==0||inJunction(U,V,4))continue
+     const H=height(U,V)
+     put(solid,U,H+.51,V,.07,1.02,.08,a,0x444b48)
+     for(const k of [.35,.85])put(solid,U,H+k,V,.07,.07,1.03,a,0x536359)
+    }
+   }
    u+=dz*.57;v-=dx*.57
    if(lit&&clearance(u,v)){
    stats.lamps++
@@ -147,7 +161,8 @@ function sidewalkLife(T,scene,height){
    }
   }
   for(let {point,a,b,key,seed} of walks){
-   let len=b-a,t=(env.elapsed*(1.04+seed%5*.1)+seed)%(2*len)
+   const age=env.elapsed+seed,wait=seed%4===0?2.4:0
+   let len=b-a,t=(Math.floor(age/19)*(19-wait)+Math.min(age%19,19-wait))*(.94+seed%7*.105)%(2*len)
    const [u,v,s]=point(a+(t<len?t:2*len-t))
    if(Math.hypot(u-x,v-z)>78)continue
    if(seed%6===0&&len>13){
@@ -157,6 +172,8 @@ function sidewalkLife(T,scene,height){
     continue
    }
    let scale=.93+.025*(seed%6)
+   const model=people[seed%3],stride=model.geometry.attributes.stride33
+   if(model.count<64){stride.setX(model.count,wait&&age%19>17?0:1);stride.needsUpdate=true}
    falls.walk(key,people[seed%3],u,v,scale,Math.atan2(s.dx,s.dy)+(t<len?0:Math.PI))
   }
   falls.finish()

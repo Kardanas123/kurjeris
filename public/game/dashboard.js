@@ -8,7 +8,7 @@ radioBadge.id='now29';radioBadge.hidden=true
 radioBadge.innerHTML='<span><small>GROJA:</small>Flash FM</span>'
 radioBadge.prepend(radioLogo);$('ride').append(radioBadge)
 function placeRadio(){
- radioBadge.style.left=radar.offsetLeft+'px'
+ radioBadge.style.left=(radar.offsetLeft+radar.offsetWidth/2)+'px'
  radioBadge.style.top=Math.max(2,radar.offsetTop-52)+'px'
 }
 addEventListener('resize',()=>requestAnimationFrame(placeRadio))

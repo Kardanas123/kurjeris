@@ -1,5 +1,5 @@
 function streamGround(T,scene,height,renderer,shared){
- const cached=new Map(),cellSize=60,texSize=640
+ const cached=new Map(),cellSize=60,texSize=compact32?448:640
  let lastCX=Infinity,lastCY=Infinity,oldAngle=0,oldVelocity=0,oldRange=0,oldAspect=0,waiting=[],done=0,buildMs=0
  function remove(k,t){scene.remove(t);t.geometry.dispose();t.material.map.dispose();t.material.map.image.width=1;t.material.dispose();cached.delete(k)}
  function clear(){for(let [k,t] of cached)remove(k,t);lastCX=Infinity;waiting=[]}

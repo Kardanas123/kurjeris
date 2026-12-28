@@ -70,7 +70,7 @@ const hud296=(()=>{
    })
   }
   if(!box.hidden)box.textContent=[
-   'DEV  /  30.8     '+(panels.mapOpen?'MAP':tour?'3D':panels.paused?'AFK':'LIVE'),
+   'DEV  /  33.1     '+(panels.mapOpen?'MAP':tour?'3D':panels.paused?'AFK':'LIVE'),
    Math.round(data.frames/seconds)+' FPS   max '+data.peak.toFixed(1)+' ms',
    'X '+car.x.toFixed(1)+'  Z '+car.y.toFixed(1)+'  '+Math.round(car.v*3.6)+' km/h',
    'Žaidėjai '+n('players')+'   šalia '+n('remote'),

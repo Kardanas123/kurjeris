@@ -16,6 +16,30 @@ for(const o of routes){
   exitsByNode.get(key).push([s.dx*d,s.dy*d,o])
  }
 }
+// Only join unbranched roads. Preserve hand surveyed areas and roundabouts.
+const ends309=new Map()
+for(const o of routes)if(o.k!=='s'&&o.length&&o.t.junction!=='roundabout'&&!(o.a>435&&o.d<485&&o.b<204&&o.e> -32)){
+ for(const i of [0,1]){
+  const key=o.p.at(-i).join()
+  if(crossings17.get(key)?.n!==2)continue
+  if(!ends309.has(key))ends309.set(key,[])
+  ends309.get(key).push([o,i])
+ }
+}
+for(const pair of ends309.values()){
+ if(pair.length!==2)continue
+ const [[a,i],[b,j]]=pair
+ if(a===b||!!a.direction!==!!b.direction||Math.abs(a.width-b.width)<.08)continue
+ const u=a.segs.at(-i),v=b.segs.at(-j)
+ if((u.dx*v.dx+u.dy*v.dy)*(i===j?-1:1)<.78)continue
+ const o=a.width>b.width?a:b
+ const other=o===a?b:a,side=o===a?i:j
+ const n=o.lanes||(o.direction?1:2),N=other.lanes||(other.direction?1:2)
+ const m=o.direction?0:laneSet(o,-1).count,M=o.direction?0:laneSet(other,i===j?1:-1).count
+ if(n<N||n===1||N===1)continue
+ ;(o.taper??=[o.width,o.width,o.length,Math.min(32,o.length/2)])[side]=Math.min(a.width,b.width);o.taper[4+side]=[n,m,N,M]
+}
+ends309.clear()
 for(const o of rings){
  if(o.ring)continue
  const group=[o];o.ring=true
@@ -29,12 +53,12 @@ for(const o of rings){
 for(const o of routes)if(o.k!=='s')for(const p of o.p){
  const j=crossings17.get(p.join())
  if(j.n<=2)continue
- const radius=j.w*.5+1.9
+ const radius=j.w*.64+2.2
  for(let x=Math.floor((p[0]-radius)/12);x<=Math.floor((p[0]+radius)/12);x++)
  for(let z=Math.floor((p[1]-radius)/12);z<=Math.floor((p[1]+radius)/12);z++){
   const key=x*10000+z
   if(!junctionCells.has(key))junctionCells.set(key,[])
-  junctionCells.get(key).push([p[0],p[1],radius])
+  if(!junctionCells.get(key).some(q=>q[0]===p[0]&&q[1]===p[1]))junctionCells.get(key).push([p[0],p[1],radius])
  }
 }
 function inJunction(x,z,pad=0){
@@ -76,13 +100,23 @@ function lanePaint(g,o){
  g.save();g.translate(s.x,s.y);g.rotate(Math.atan2(s.dy,s.dx))
  function mark(y,w,dash){
  g.setLineDash(dash);g.lineDashOffset=s.start+a;g.lineWidth=w
- g.beginPath();g.moveTo(a,y);g.lineTo(b,y);g.stroke()
+ g.beginPath()
+ const steps=Math.ceil((b-a)/2)
+ let open=false
+ for(let i=0;i<=steps;i++){
+  const d=a+(b-a)*i/steps,w=width309(o,s.start+d),off=Math.abs(y)>o.width/2-.3?Math.sign(y)*(w/2-.24):lateral309(o,s.start+d,y)
+  const gap=inJunction(s.x+d*s.dx,s.y+d*s.dy)
+  if(gap){open=false;continue}
+  if(open)g.lineTo(d,off);else g.moveTo(d,off)
+  open=true
+ }
+ g.stroke()
  }
  const begin=a
  for(let j=1;j<n;j++){
  a=begin
  let shift=o.width*(j/n-.5)
- if(n>=4&&j===middle){mark(shift-.16,.135,[]);mark(shift+.16,.135,[])}
+ if(n>=4&&j===middle&&o.width/n>=3){mark(shift-.16,.135,[]);mark(shift+.16,.135,[])}
  else {
  const turns=t['turn:lanes']||t['turn:lanes:forward']||n===3&&!o.direction&&middle===1
  if(!o.direction&&j<middle&&(t['turn:lanes:backward']||n===3)&&s.start+a<21){
@@ -90,7 +124,7 @@ function lanePaint(g,o){
  }
  const tail=turns?clip(o.length-s.start-21,a,b):b
  let endMark=b;b=tail
- mark(shift,.14,n===3&&j===middle?[]:[2.8,4.2])
+ mark(shift,.14,n>=3&&j===middle?[]:[2.8,4.2])
  if(tail<endMark){let prev=a;a=tail;b=endMark;mark(shift,.14,[]);a=prev}
  b=endMark
  }

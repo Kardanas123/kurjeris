@@ -12,10 +12,10 @@ function cityTraffic(T,scene,height){
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geo.setIndex(indices);geo.computeVertexNormals()
   const mesh=new T.InstancedMesh(geo,mat,256)
-  mesh.count=0;mesh.frustumCulled=false;mesh.receiveShadow=true
+  mesh.count=0;mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true
   scene.add(mesh);return mesh
  })
- const trailer=fleet303(T,scene,mat,meshes)
+ const trailer=fleet303(T,scene,mat,meshes);for(const mesh of meshes)mesh.castShadow=true
  const response=response297(T,scene,height,meshes)
  const shade=new T.InstancedMesh(new T.CircleGeometry(1,12),new T.MeshBasicMaterial({color:0x101419,transparent:true,opacity:.38,depthWrite:false,side:T.DoubleSide}),256)
  shade.frustumCulled=false;scene.add(shade)

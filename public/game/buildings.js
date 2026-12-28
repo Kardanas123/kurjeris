@@ -39,7 +39,7 @@ function cityObjects(T,scene,height){
  const windowPower={value:0},elevation=elevationLibrary(T,windowPower)
  wallMat.onBeforeCompile=shader=>{
  shader.uniforms.windowPower=windowPower
- shader.fragmentShader='uniform float windowPower;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat litPane=step(.49,fract(sin(dot(floor(vMapUv),vec2(23.8,11.67)))*1823.23)); totalEmissiveRadiance+=vec3(.85,.51,.19)*litPane*windowPower*(1.0-smoothstep(.15,.43,diffuseColor.r));')
+ shader.fragmentShader='uniform float windowPower;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat litPane=step(.49,fract(sin(dot(floor(vMapUv)+floor(vColor.rg*37.),vec2(23.8,11.67)))*1823.23)); totalEmissiveRadiance+=vec3(.85,.51,.19)*litPane*windowPower*(1.0-smoothstep(.15,.43,diffuseColor.r));')
  }
  const see=[wallMat.clone(),roofMat.clone()]
  see.forEach(m=>{m.transparent=true;m.opacity=.14;m.depthWrite=false})
@@ -81,7 +81,23 @@ function cityObjects(T,scene,height){
  }else for(let i of [0,1,2,2,1,3])vertex(i%2?u:x,i>1?top:bottom,i%2?v:y,i%2?rep:0,i>1?level:(bottom-Math.min(...base))/3,facade)
  }
  const count=positions.length/3,poly=p.map(([x,y])=>new T.Vector2(x,y)),tr=T.ShapeUtils.triangulateShape(poly,[])
- if(ref){dx=Math.cos(ref[4]);dy=Math.sin(ref[4])}
+ if(ap&&!ref&&longest>=17&&level>=3){
+ // Projecting balconies on the long sides, sharing roof material and buffers.
+ for(let j=0;j<p.length;j++){
+  const [x,z]=p[j],[u,v]=p[(j+1)%p.length],len=Math.hypot(u-x,v-z)
+  if(len<longest*.8)continue
+  const dx=(u-x)/len,dz=(v-z)/len,sign=reverse?1:-1
+  const floors=Math.min(level,16),col=new T.Color(seed%2?0xa38c73:0x9ca7a9)
+  for(let d=5;d<len-2;d+=9)for(let k=1;k<floors;k++){
+   const h=bottom+.5+(top-bottom-.5)*k/level
+   const pt=(a,b,c)=>[x+dx*(d+a)+dz*b*sign,h+c,z+dz*(d+a)-dx*b*sign]
+   for(const quad of [[pt(-1.48,0,0),pt(1.48,0,0),pt(1.48,1,0),pt(-1.48,1,0)],[pt(-1.48,1,0),pt(1.48,1,0),pt(1.48,1,1),pt(-1.48,1,1)]]){
+    for(const i of [0,1,2,0,2,3])vertex(...quad[i],.1,.1,col)
+   }
+  }
+ }
+}
+if(ref){dx=Math.cos(ref[4]);dy=Math.sin(ref[4])}
  let perp=p.map(([x,y])=>dx*y-dy*x),lo=Math.min(...perp),hi=Math.max(...perp),mid=(lo+hi)/2
  for(let tri of tr){
  let points=tri.map(i=>[...p[i],perp[i]-mid])
