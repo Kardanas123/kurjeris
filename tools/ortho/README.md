@@ -4,7 +4,9 @@ Bandymo plotas apima 240 × 240 m prie J. Tilvyčio, J. Zikaro ir Vaižganto gat
 
 ## Bandymas žaidime
 
-Paleisk įprastą žaidimo serverį ir atverk `/?ortofoto=katedros`. Žemėlapyje ieškok J. Tilvyčio, J. Zikaro ir Vaižganto gatvių aplinkos. Bandymo kontūrai jau įtraukti į `public/data/katedros-ortofoto.json`. Kontūrai piešiami ant 60 m reljefo segmentų po gatvėmis ir OSM aikštelėmis. Važiavimo logika, navigacija ir kolizijos remiasi esamais duomenimis.
+Atverk žaidimą įprastu adresu ir nuvažiuok į J. Tilvyčio, J. Zikaro ir Vaižganto gatvių aplinką. Katedros dangų sluoksnis įkeliamas automatiškai. Bandymo kontūrai jau įtraukti į `public/data/katedros-ortofoto.json`. Kontūrai piešiami ant 60 m reljefo segmentų po gatvėmis ir OSM aikštelėmis. Važiavimo logika, navigacija ir kolizijos remiasi esamais duomenimis.
+
+Galimos kietos dangos kontūrai keičia pagrindo atspalvį. Tikrindamas J. Tilvyčio ir Krekenavos g. sankryžą atkreipk dėmesį į takus ir plotus prie pastatų, kur vaizdo filtras gali supainioti taką, žvyrą ir sausą žolę.
 
 ## Pakartotinis generavimas
 
