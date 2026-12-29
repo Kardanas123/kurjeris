@@ -1,28 +1,45 @@
 // Engine samples by domasx2, RichieMcMullen and Pól (CC0), see motors.js.
-let voices=null
+let voices=null,nextMotorUpdate=0
 function motorSound(cars){
  if(!soundBus||!volume||tour||env.muted)return
  const ac=soundBus,t=ac.currentTime
+ if(ac.state!=='running'||t<nextMotorUpdate)return
+ nextMotorUpdate=t+1/30
  if(!hybridVoice)hybridVoice=hybridDrive(ac,volume)
  hybridVoice()
  if(!voices){
   voices=[]
-  Promise.all(engineSamples.map(data=>ac.decodeAudioData(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer))).then(buffers=>{
+  Promise.all(engineSamples.map(async data=>{
+   const raw=atob(data),bytes=new Uint8Array(raw.length)
+   for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
+   const buffer=await ac.decodeAudioData(bytes.buffer),samples=buffer.getChannelData(0)
+   let peak=.001
+   for(let i=0;i<samples.length;i++)peak=Math.max(peak,Math.abs(samples[i]))
+   return {buffer,trim:Math.min(3,.61/peak)}
+  })).then(buffers=>{
    for(let i=0;i<4;i++){
     const pan=ac.createStereoPanner(),filter=ac.createBiquadFilter()
     filter.type='lowpass';filter.connect(pan).connect(volume)
-    let loops=buffers.map(buffer=>{
-     let peak=.001
-     for(const sample of buffer.getChannelData(0))peak=Math.max(peak,Math.abs(sample))
+    let loops=buffers.map(({buffer,trim})=>{
      let src=ac.createBufferSource(),gain=ac.createGain()
      src.buffer=buffer;src.loop=true;gain.gain.value=0;src.connect(gain).connect(filter);src.start(0,buffer.duration*Math.random())
-     return {src,gain,trim:Math.min(3,.61/peak)}
+     return {src,gain,trim}
     })
     voices.push({loops,pan,filter})
    }
   }).catch(()=>{voices=[]})
  }
- let near=cars.filter(c=>!c.name).map(c=>({c,d:Math.hypot(c.x-car.x,c.z-car.y)})).filter(a=>a.d<46).sort((a,b)=>a.d-b.d)
+ if(!voices.length)return
+ const near=[]
+ for(const c of cars){
+  if(c.name||c.parking===2)continue
+  const d2=(c.x-car.x)**2+(c.z-car.y)**2
+  if(d2>=46**2||near.length===4&&d2>=near[3].d2)continue
+  let i=near.length
+  while(i&&near[i-1].d2>d2)i--
+  near.splice(i,0,{c,d2,d:Math.sqrt(d2)})
+  if(near.length>4)near.pop()
+ }
  voices.forEach(({loops,pan,filter},i)=>{
   const entry=near[i]
   if(!entry){

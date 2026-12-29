@@ -1,6 +1,13 @@
 let world=null,tilt=41,azimuth=.58,range=24,boost=3,zoomBefore=34
 const env={auto:1,cover:.08,change:50,water:0,mist:0,cloud:0,humidity:.18,minutes:408,elapsed:0,wet:0,storm:0,override:0,next:0,flash:0,delay:0,muted:false,night:0,day:1}
 let windUpdate=null,soundBus=null,rainGain,volume,rumble,follow=0,camSpeed=0
+// Browser autoplay policies require a real gesture, including on auto-login.
+function unlockGameAudio(event){
+ if(event.repeat||soundBus?.state==='running')return
+ allowSound()
+}
+for(const type of ['pointerdown','touchend','keydown','click'])
+ window.addEventListener(type,unlockGameAudio,{capture:true,passive:true})
 function allowSound(){
  try{
  if(!soundBus){
@@ -20,7 +27,8 @@ function allowSound(){
   }
  }
  }
- if(soundBus.state==='suspended')soundBus.resume().catch(()=>{})
+ if(soundBus.state==='suspended'||soundBus.state==='interrupted')soundBus.resume().then(audioLevel).catch(()=>{})
+ audioLevel()
  }catch{}
 }
 function audioLevel(){
@@ -45,7 +53,7 @@ function updateWeather(dt){
 function soundToggle(){allowSound();env.muted=!env.muted;audioLevel()}
 $('weather15').disabled=$('clock15').disabled=true
 
-document.addEventListener('visibilitychange',()=>{last=performance.now();keys={};audioLevel()})
+document.addEventListener('visibilitychange',()=>{last=performance.now();keys={};if(!document.hidden&&soundBus)allowSound();else audioLevel()})
 function atmosphere(T,scene,van,key,sky,renderer,body,lens){
  const beams=[]
 
