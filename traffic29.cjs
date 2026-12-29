@@ -1,3 +1,4 @@
+const vetra=require('./vetra.cjs')
 const parking=require('./parking334.cjs')
 const crossing=require('./yield304.cjs')
 const detour=require('./detour304.cjs')
@@ -105,7 +106,7 @@ function opposingRight(left,right){
    else if(exit)c.passed=(c.passed||0)+1
    return
   }
-  if(Math.random()>.43)return
+  if(c.vetra&&(c.merge||c.vetra.fast||c.track)||Math.random()>.43)return
   let chain=[],distance=-c.s,route=e.o
   for(let n=e;n&&n.o===route&&distance<65;n=n.next){
    chain.push(n);distance+=n.len
@@ -152,6 +153,8 @@ const grid=new Map()
   const k=Math.floor(e.a[0]/200)*10000+Math.floor(e.a[1]/200)
   if(!grid.has(k))grid.set(k,[]);grid.get(k).push(e)
  }
+ const visit=vetra.visitor()
+ const approaches=edges.filter(e=>e.next&&e.len>10&&e.o.k==='m'&&!e.stop&&!e.o.ring&&!e.o.taper&&e.limit>=8)
  const signalPoints=edges.filter(e=>e.stop).map(e=>e.b)
  function lightsNear(x,z){return signalPoints.some(([u,v])=>(x-u)**2+(z-v)**2<32**2)}
  const rescue=require('./rescue297.cjs')(edges,lanePoint)
@@ -170,6 +173,8 @@ const grid=new Map()
   env.elapsed=time
   if(!players.length){cars.length=0;rescue(cars,players,time,dt,()=>Infinity);return cars}
   const dist=c=>{let best=Infinity;for(const p of players)best=Math.min(best,(p.x-c.x)**2+(p.y-c.z)**2);return Math.sqrt(best)}
+  const guest=visit(dt,cars,players,approaches,locate)
+  if(guest){guest.id=++serial;cars.push(guest)}
   spawn-=dt
   if(spawn<=0){
    spawn=.8
@@ -179,7 +184,7 @@ const grid=new Map()
     let added=0
     let count=cars.filter(c=>Math.hypot(c.x-p.x,c.z-p.y)<195).length
     if(count>goal){
-     const idx=cars.findIndex(c=>!c.park&&!c.wreck&&dist(c)>162&&Math.hypot(c.x-p.x,c.z-p.y)<195)
+     const idx=cars.findIndex(c=>!c.vetra&&!c.park&&!c.wreck&&dist(c)>162&&Math.hypot(c.x-p.x,c.z-p.y)<195)
      if(idx>=0)cars.splice(idx,1)
     }
     if(count>=goal||cars.length>=180)continue
@@ -216,8 +221,9 @@ const grid=new Map()
     continue
    }
    if(c.park&&dist(c)>235){cars.splice(i,1);continue}
-   if((c.park||e.bay)&&parking.move(c,time,dt,cars,players,services,activeWalkers))continue
+   if(!c.vetra&&(c.park||e.bay)&&parking.move(c,time,dt,cars,players,services,activeWalkers))continue
    if(c.ut){if(detour.turn(c,dt))plan(c);continue}
+   if(c.vetra)target=vetra.pace(c,dt,incidents)
    let giveWay=0
    if(!c.merge&&!c.turn&&!c.overtake&&!e.o.ring)for(const [,x,z,a,responding] of cars.patrols||[]){
     if(!responding||Math.sin(a)*e.dx+Math.cos(a)*e.dz<.8)continue
@@ -235,7 +241,7 @@ const grid=new Map()
    let blocked=false,room=Infinity,red=false,queued=false
    c.indicator=0
    let gap=e.len-c.s
-   for(let n=e;n&&gap<55;n=n.next){
+   for(let n=e;n&&gap<(c.vetra?105:55);n=n.next){
     if(n.next&&n.dx*n.next.dx+n.dz*n.next.dz<.8)target=Math.min(target,Math.sqrt(9+6*Math.max(0,gap-9)))
     if(n.stop&&vehiclePhase(n.dx,n,c.track)!==2&&gap>n.stop+3.8){
      red=true;room=Math.min(room,gap-n.stop-(c.i===7?7.4:4.25))
@@ -260,6 +266,7 @@ const grid=new Map()
    }
    c.push=0;c.reverse=0
    let blocker=null
+   if(c.vetra&&c.merge)vetra.guard(c,cars,players,services,activeWalkers,time)
    if(!red&&!yielding&&!incidents)passMoving331(c,cars,players,services,activeWalkers,time,target)
    if(incidents&&!yielding&&!red&&!c.merge&&!c.overtake&&!c.turn&&!e.o.ring){
     const road=e.planned?{...e,offsets:e.o.sets[e.dir].tracks}:e
@@ -286,13 +293,17 @@ const grid=new Map()
      }
     }
    }
-   function brake(x,z,player=false,extra=0){
+   function brake(x,z,player=false,extra=0,lead=0){
     let u=x-c.x,v=z-c.z,d=u*e.dx+v*e.dz
-    if(c.merge&&d>2.3&&Math.abs(u*e.dz-v*e.dx-c.merge.shift*(1-(c.merge.k||0)))>2.2)return
-    if(d>0&&d<40&&Math.abs(u*e.dz-v*e.dx)<2.13){
+    if(c.vetra&&c.merge&&d>0&&Math.abs(u*e.dz-v*e.dx-c.merge.shift*(1-(c.merge.k||0)))<2.35){
+     room=Math.min(room,d-extra-5.8)
+     target=Math.min(target,Math.sqrt(8*Math.max(0,room)))
+    }
+    if(!c.vetra&&c.merge&&d>2.3&&Math.abs(u*e.dz-v*e.dx-c.merge.shift*(1-(c.merge.k||0)))>2.2)return
+    if(d>0&&d<(c.vetra?80:40)&&Math.abs(u*e.dz-v*e.dx)<(c.vetra?2.35:2.13)){
      if(player&&d<10){
       blocked=true
-      if(!red&&!e.stop&&!e.o.ring&&!c.turn&&Math.abs(player.v)<2.3&&d<9.5&&
+      if(!c.vetra&&!red&&!e.stop&&!e.o.ring&&!c.turn&&Math.abs(player.v)<2.3&&d<9.5&&
          !lightsNear(player.x,player.y)){
        blocker=player
        if(c.blockId===player.id&&c.impatient>3.1&&pass(c,player,cars,players,activeWalkers,time,dt)){
@@ -307,20 +318,26 @@ const grid=new Map()
      }
      d-=extra+(c.i===7?3:c.i===6?.6:0)
      room=Math.min(room,d-5.3)
-     target=Math.min(target,Math.max(0,(d-6)*1.15),Math.sqrt(6.6*Math.max(0,room)))
+     // A moving lead vehicle has its own stopping distance. Keep room to
+     // brake in the current lane until the coupe is fully alongside.
+     if(c.vetra){
+      if(player)lead=player.v*(Math.cos(player.a)*e.dx+Math.sin(player.a)*e.dz)
+      const closing=Math.max(0,lead||0)
+      target=Math.min(target,Math.max(0,(d-6)*1.15),Math.sqrt(closing**2+7*Math.max(0,room)))
+     }else target=Math.min(target,Math.max(0,(d-6)*1.15),Math.sqrt(6.6*Math.max(0,room)))
     }
    }
    for(const [,x,z] of cars.tows||[])brake(x,z)
    for(const [,x,z] of cars.patrols||[])brake(x,z)
    for(const car of players)brake(car.x,car.y,car)
    for(let b of cars)if(b!==c){
-    if(b.wreck&&b.v<.6&&!red&&!e.stop&&!c.turn&&!e.o.ring&&!c.overtake&&!c.merge&&e.o.sets[e.dir].count===1){
+    if(!c.vetra&&b.wreck&&b.v<.6&&!red&&!e.stop&&!c.turn&&!e.o.ring&&!c.overtake&&!c.merge&&e.o.sets[e.dir].count===1){
      const x=b.x-c.x,z=b.z-c.z,d=x*e.dx+z*e.dz
      if(d>0&&d<10&&Math.abs(x*e.dz-z*e.dx)<1.94&&c.v<.6)
       pass(c,{x:b.x,y:b.z},cars,players,activeWalkers,time,dt)
     }
     const was=room
-    brake(b.x,b.z,false,b.i===7?3:b.i===6?.6:0)
+    brake(b.x,b.z,false,b.i===7?3:b.i===6?.6:0,c.vetra&&!b.wreck?b.v*(e.dx*b.e.dx+e.dz*b.e.dz):0)
     if(b.trailer)for(const l of [2,6,10]){
      const tr=b.trailer
      brake(tr.x-l*Math.sin(tr.a),tr.z-l*Math.cos(tr.a))
@@ -355,7 +372,7 @@ const grid=new Map()
    if(c.hit>env.elapsed)target=0
    if(c.reverse)c.indicator=c.indicator||c.signal
    if(c.overtake||c.merge&&!c.merge.rolling)target=Math.min(target,c.merge?4.5:6.5)
-   const desired=clip((target-c.v)*2,-6.8,2.4)
+   const desired=clip((target-c.v)*2,c.vetra?-8:-6.8,c.vetra?.fast?4.6:2.4)
    c.acc=(c.acc||0)+clip(desired-(c.acc||0),-14*dt,8*dt)
    c.v=Math.max(0,c.v+c.acc*dt)
    if(!target&&c.v<.4)c.v=0

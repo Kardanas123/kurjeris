@@ -12,12 +12,12 @@ const citySync=(()=>{
   if(m.tows)citySync.tows=m.tows
   if(!m.npcs)return
   const seen=new Set()
-  for(const [id,i,u,v,r,s,indicator,turn,wreck,push,trailer,parking] of m.npcs){
+  for(const [id,i,u,v,r,s,indicator,turn,wreck,push,trailer,parking,vetra] of m.npcs){
    const x=u/100,z=v/100,angle=r/1000
    seen.add(id)
    let c=cars.get(id)
    if(!c){c={id,i,x,z,angle};cars.set(id,c)}
-   Object.assign(c,{parking,received:performance.now(),tx:x,tz:z,ta:angle,trailerTarget:trailer==null?angle:trailer/1000,v:s/10,indicator,turn,wreck,push})
+   Object.assign(c,{vetra,parking,received:performance.now(),tx:x,tz:z,ta:angle,trailerTarget:trailer==null?angle:trailer/1000,v:s/10,indicator,turn,wreck,push})
   }
   for(const id of cars.keys())if(!seen.has(id))cars.delete(id)
  }

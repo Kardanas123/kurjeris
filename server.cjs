@@ -48,9 +48,11 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       })
     }
     const file = path==='/' ? '/index.html' : path
-    if(file!=='/data/panevezys_city.json' && file!=='/data/katedros-ortofoto.json' && file!=='/game/kurjeris.webmanifest' && file!=='/index.html' && !/^\/game\/(textures\/)?[\w.-]+\.(js|css|avif|wav)$/.test(file))
+    const vetraAsset=file==='/game/Vetra.glb'?'/assets/vehicles/vetra/Vetra.glb':
+      file==='/game/Vetra-loop.wav'?'/assets/vehicles/vetra/audio/Vetra-loop.wav':null
+    if(!vetraAsset&&file!=='/data/panevezys_city.json' && file!=='/data/katedros-ortofoto.json' && file!=='/game/kurjeris.webmanifest' && file!=='/index.html' && !/^\/game\/(textures\/)?[\w.-]+\.(js|css|avif|wav)$/.test(file))
       return res.writeHead(404).end()
-    const types={json:'application/json',webmanifest:'application/manifest+json',js:'text/javascript',html:'text/html',css:'text/css',avif:'image/avif',wav:'audio/wav'}
+    const types={glb:'model/gltf-binary',json:'application/json',webmanifest:'application/manifest+json',js:'text/javascript',html:'text/html',css:'text/css',avif:'image/avif',wav:'audio/wav'}
     if(file==='/index.html'){
       // Version local assets independently so deploying a HUD change keeps the map cached.
       return fs.readFile(__dirname+'/public/index.html','utf8',(err,html)=>{
@@ -62,8 +64,9 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
         res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache'}).end(page)
       })
     }
+    const source=__dirname+(vetraAsset||'/public'+file)
     {
-      const stat=fs.statSync(__dirname+'/public'+file,{throwIfNoEntry:false})
+      const stat=fs.statSync(source,{throwIfNoEntry:false})
       if(!stat?.isFile())return res.writeHead(404).end()
       const etag='"'+stat.size+'-'+stat.mtimeMs+'"'
       res.setHeader('ETag',etag)
@@ -72,7 +75,7 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       if(req.headers['if-none-match']===etag)return res.writeHead(304).end()
     }
     res.setHeader('Content-Type',types[file.split('.').pop()])
-    fs.createReadStream(__dirname+'/public'+file).on('error',()=>res.writeHead(404).end()).pipe(res)
+    fs.createReadStream(source).on('error',()=>res.writeHead(404).end()).pipe(res)
   })
   server.requestTimeout=15000
   server.headersTimeout=10000

@@ -1,10 +1,12 @@
 // Engine samples by domasx2, RichieMcMullen and Pól (CC0), see motors.js.
+const sportMotor=vetraAudio()
 let voices=null,nextMotorUpdate=0
 function motorSound(cars){
  if(!soundBus||!volume||tour||env.muted)return
  const ac=soundBus,t=ac.currentTime
  if(ac.state!=='running'||t<nextMotorUpdate)return
  nextMotorUpdate=t+1/30
+ sportMotor(ac,volume,t,cars.find(c=>c.vetra),car)
  if(!hybridVoice)hybridVoice=hybridDrive(ac,volume)
  hybridVoice()
  if(!voices){
@@ -32,7 +34,7 @@ function motorSound(cars){
  if(!voices.length)return
  const near=[]
  for(const c of cars){
-  if(c.name||c.parking===2)continue
+  if(c.vetra||c.name||c.parking===2)continue
   const d2=(c.x-car.x)**2+(c.z-car.y)**2
   if(d2>=46**2||near.length===4&&d2>=near[3].d2)continue
   let i=near.length

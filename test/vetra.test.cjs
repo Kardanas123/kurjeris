@@ -1,0 +1,90 @@
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const {visitor,pace}=require('../vetra.cjs')
+const pass=require('../flow331.cjs')
+const simulation=require('../traffic29.cjs')
+
+function road(){
+ return {a:[10000,10000],b:[10500,10000],dx:1,dz:0,len:500,dir:1,offsets:[4.875,1.625],
+  o:{k:'m',sets:{1:{count:2,list:['through','through']}}},limit:14}
+}
+function coupe(){
+ return {x:10008,z:10004.875,angle:Math.PI/2,e:road(),id:10,track:0,s:8,v:18,i:0,indicator:0,vetra:{left:24,fast:true}}
+}
+const driver={x:10030,y:10004.875,v:11,a:0,id:'p'}
+
+test('one visitor outside view, cooldown starts on departure',()=>{
+ const visit=visitor(()=>0),player={...driver,x:10200}
+ const spawn=(dt,cars=[],players=[player])=>visit(dt,cars,players,[road()],c=>{
+  c.x=c.e.a[0]+c.s;c.z=c.e.a[1]+c.e.offsets[c.track]
+ })
+ assert.equal(spawn(44),undefined)
+ const c=spawn(1)
+ assert.ok(c.vetra&&player.x-c.x>145)
+ assert.equal(spawn(500,[c]),undefined)
+ assert.equal(spawn(179),undefined)
+ assert.equal(spawn(1,[],[player,{...driver,x:c.x}]),undefined)
+ assert.ok(spawn(5))
+})
+test('speed bursts end and road hazards limit speed',()=>{
+ const c=coupe()
+ assert.ok(pace(c,.06,false)>20)
+ assert.ok(pace(c,.06,true)<14)
+ c.e.o.ring=true
+ assert.ok(pace(c,.06,false)<14)
+ c.e.o.ring=false
+ assert.ok(pace(c,25,false)<14)
+ assert.equal(c.vetra.fast,false)
+})
+test('sport coupe overtakes moving player and only returns after clearing them',()=>{
+ const tick=simulation(),c=coupe(),p={...driver}
+ const cars=tick([],0,.06,()=>{})
+ cars.push(c)
+ let passed=false,signalled=false
+ for(let i=0;i<155;i++){
+  p.x+=p.v*.06
+  tick([p],i*.06,.06,()=>{})
+  if(c.indicator===-1&&!c.merge)signalled=true
+  if(Math.abs(c.x-p.x)<5){
+   assert.ok(p.y-c.z>2.6)
+   passed=true
+  }
+  if(c.merge&&c.track===0)assert.ok(c.x-p.x>13)
+ }
+ assert.ok(signalled&&passed)
+ assert.equal(c.track,0)
+ assert.equal(c.z,p.y)
+})
+test('no merge into occupied lane, fast rear traffic, crossing, turn or opposite lane',()=>{
+ function attempt(change){
+  const c=coupe(),cars=[c],players=[{...driver}],walkers=[]
+  change(c,cars,players,walkers)
+  for(let i=0;i<18&&!c.merge;i++){
+   c.indicator=0
+   pass(c,cars,players,[],walkers,i*.06,22)
+  }
+  return c.track
+ }
+ assert.equal(attempt(()=>{}),1)
+ assert.equal(attempt((c,cars)=>cars.push({...c,x:c.x-26,z:c.z-3.25,v:30})),0)
+ assert.equal(attempt((c,_,players)=>players.push({...driver,y:c.z-3.25})),0)
+ assert.equal(attempt((c,_,players)=>players[0].indicator=-1),0)
+ assert.equal(attempt((c,_,p,w)=>w.push([c.x+33,c.z-3.25])),0)
+ assert.equal(attempt(c=>c.turn={bend:1}),0)
+ assert.equal(attempt(c=>c.e.stop=8),0)
+ assert.equal(attempt(c=>c.e.offsets=[1.6,1.6]),0)
+ assert.equal(attempt(c=>c.e.len=27),0)
+ assert.equal(attempt(c=>{c.e.len=27;c.e.next=road()}),1)
+})
+test('a late obstruction cancels a merge without a jump or a second reversal',()=>{
+ const c=coupe(),{guard}=require('../vetra.cjs')
+ c.track=1;c.merge={shift:3.25,k:.15625,run:5,len:20,rolling:true}
+ const pos=()=>c.e.offsets[c.track]+c.merge.shift*(1-c.merge.k)
+ const before=pos()
+ guard(c,[c],[{...driver,x:c.x+6,y:c.z-3.25}],[],[],1)
+ assert.equal(c.track,0)
+ assert.equal(pos(),before)
+ assert.equal(c.signal,1)
+ guard(c,[c],[{...driver,x:c.x+6,y:c.z}],[],[],1.06)
+ assert.equal(c.track,0)
+})

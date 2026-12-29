@@ -1,0 +1,106 @@
+// Fixed layout from assets/vehicles/vetra/export_game.py: shared wheel mesh,
+// one material, tightly packed positions, normals, UVs and embedded PNG swatches.
+async function loadVetra(T){
+ const res=await fetch('/game/Vetra.glb')
+ if(!res.ok)throw Error('Vetra.glb '+res.status)
+ const data=await res.arrayBuffer(),size=new DataView(data).getUint32(12,true)
+ const doc=JSON.parse(new TextDecoder().decode(new Uint8Array(data,20,size)))
+ const offset=28+size
+ function attribute(id,n){
+  const a=doc.accessors[id],view=doc.bufferViews[a.bufferView]
+  const ArrayType={5126:Float32Array,5123:Uint16Array,5125:Uint32Array}[a.componentType]
+  return new T.BufferAttribute(new ArrayType(data,offset+(view.byteOffset||0)+(a.byteOffset||0),n*a.count),n)
+ }
+ async function texture(slot,color){
+  const img=doc.images[doc.textures[slot.index].source],view=doc.bufferViews[img.bufferView]
+  const bytes=new Uint8Array(data,offset+view.byteOffset,view.byteLength)
+  const url=URL.createObjectURL(new Blob([bytes],{type:img.mimeType}))
+  try{
+   const tex=await new T.TextureLoader().loadAsync(url)
+   tex.flipY=false;tex.magFilter=tex.minFilter=T.NearestFilter;tex.generateMipmaps=false
+   if(color)tex.colorSpace=T.SRGBColorSpace
+   return tex
+  }finally{URL.revokeObjectURL(url)}
+ }
+ const mat=doc.materials[0],pbr=mat.pbrMetallicRoughness
+ const [map,surface,emissiveMap]=await Promise.all([texture(pbr.baseColorTexture,true),texture(pbr.metallicRoughnessTexture),texture(mat.emissiveTexture,true)])
+ const finish=new T.MeshStandardMaterial({map,metalnessMap:surface,roughnessMap:surface,
+  metalness:1,roughness:1,emissiveMap,emissive:0xffffff,side:T.DoubleSide})
+ const geometries=doc.meshes.map(m=>{
+  const p=m.primitives[0],a=p.attributes,g=new T.BufferGeometry()
+  g.setAttribute('position',attribute(a.POSITION,3))
+  g.setAttribute('normal',attribute(a.NORMAL,3))
+  g.setAttribute('uv',attribute(a.TEXCOORD_0,2))
+  g.setIndex(attribute(p.indices,1))
+  return g
+ })
+ const model=new T.Group(),wheels=[]
+ model.rotation.y=-Math.PI/2
+ for(const node of doc.nodes)if(node.mesh!=null){
+  const mesh=new T.Mesh(geometries[node.mesh],finish)
+  mesh.name=node.name;mesh.castShadow=mesh.receiveShadow=true
+  if(node.translation)mesh.position.fromArray(node.translation)
+  if(node.rotation)mesh.quaternion.fromArray(node.rotation)
+  if(node.name.startsWith('Wheel_'))wheels.push(mesh)
+  model.add(mesh)
+ }
+ return {model,wheels}
+}
+
+function vetraView(T,scene){
+ const root=new T.Group()
+ root.matrixAutoUpdate=false;root.visible=false;scene.add(root)
+ let loaded,loading=false,retry=0
+ function begin(){
+  root.visible=false
+  if(!loaded&&!loading&&performance.now()>retry){
+   loading=true
+   loadVetra(T).then(asset=>{
+    loaded=asset;root.add(asset.model)
+   }).catch(()=>{retry=performance.now()+30000}).finally(()=>{loading=false})
+  }
+ }
+ function show(matrix,speed,dt){
+  if(!loaded)return false
+  root.visible=true;root.matrix.copy(matrix);root.matrixWorldNeedsUpdate=true
+  for(const wheel of loaded.wheels)wheel.rotateZ(-Math.sign(wheel.position.z)*speed*dt/.33)
+  return true
+ }
+ return {begin,show}
+}
+
+// Use a continuous source so the exhaust follows the simulated car, even
+// if it slows down, stops or changes direction during a pass.
+function vetraAudio(){
+ let voice,buffer,loading=false,retry=0
+ return function update(ac,output,t,c,listener){
+  const x=c?c.x-listener.x:0,z=c?c.z-listener.y:0,d=Math.hypot(x,z)
+  if(!c||c.wreck||d>126){
+   if(voice){voice.gain.gain.setTargetAtTime(0,t,.045);voice.src.stop(t+.24);voice=null}
+   return
+  }
+  if(!buffer){
+   if(!loading&&t>=retry){
+    loading=true
+    fetch('/game/Vetra-loop.wav').then(r=>r.arrayBuffer()).then(raw=>ac.decodeAudioData(raw))
+      .then(b=>{buffer=b}).catch(()=>{retry=t+20}).finally(()=>{loading=false})
+   }
+   return
+  }
+  if(!voice){
+   const src=ac.createBufferSource(),gain=ac.createGain(),pan=ac.createStereoPanner(),filter=ac.createBiquadFilter()
+   src.buffer=buffer;src.loop=true;gain.gain.value=0;filter.type='lowpass'
+   src.connect(filter).connect(gain).connect(pan).connect(output);src.start()
+   voice={src,gain,pan,filter}
+  }
+  const {src,gain,pan,filter}=voice,v=Math.abs(c.v)
+  const dx=Math.cos(listener.a),dz=Math.sin(listener.a)
+  const radial=((Math.sin(c.angle)*c.v-dx*listener.v)*x+(Math.cos(c.angle)*c.v-dz*listener.v)*z)/Math.max(d,1)
+  const gear=v<8?1:v<16?1.54:2.05
+  const rpm=.48+v*.104/gear
+  src.playbackRate.setTargetAtTime(rpm*343/(343+clip(radial,-75,75)),t,.105)
+  gain.gain.setTargetAtTime((.17+.59*Math.min(1,v/18))*(1-d/127)/(1+(d/19)**1.5),t,.055)
+  filter.frequency.setTargetAtTime(390+(740+v*116)/(1+d/18),t,.08)
+  pan.pan.setTargetAtTime(clip((z*dx-x*dz)/Math.max(6,d),-.96,.96),t,.05)
+ }
+}
