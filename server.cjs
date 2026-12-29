@@ -48,11 +48,6 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       })
     }
     const file = path==='/' ? '/index.html' : path
-    if(/^\/src\/city\/(TextureAtlasBuilder|ParodyBrands|PanevezysBuilder|PropsSpawner)\.js$/.test(file)){
-      res.setHeader('Content-Type','text/javascript; charset=utf-8')
-      res.setHeader('Cache-Control','no-cache')
-      return fs.createReadStream(__dirname+file).on('error',()=>res.writeHead(404).end()).pipe(res)
-    }
     if(file!=='/data/panevezys_city.json' && file!=='/game/kurjeris.webmanifest' && file!=='/index.html' && !/^\/game\/(textures\/)?[\w.-]+\.(js|css|avif|wav)$/.test(file))
       return res.writeHead(404).end()
     const types={json:'application/json',webmanifest:'application/manifest+json',js:'text/javascript',html:'text/html',css:'text/css',avif:'image/avif',wav:'audio/wav'}

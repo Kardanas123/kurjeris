@@ -75,8 +75,12 @@ function makeWorld(){
  const beacon=new T.Mesh(new T.RingGeometry(.72,1,40),new T.MeshBasicMaterial({color:0xff9a0b,side:T.DoubleSide,depthTest:false}));beacon.rotation.x=-Math.PI/2;beacon.renderOrder=10;scene.add(beacon)
  let cx=Infinity,cy=Infinity,size=0,mult=1,oldReady=false
  function height(x,y){return (elev(x,y)-52)*mult}
- cityCarBatches(T,body,tires)
- const osmCity=PanevezysBuilder(T,scene,height)
+ const fallbackCity={update:()=>false,stats:()=>({loaded:false,visible:false})}
+ let osmCity=fallbackCity
+ if(typeof PanevezysBuilder==='function'&&typeof cityCarBatches==='function'){
+  osmCity=PanevezysBuilder(T,scene,height)
+  cityCarBatches(T,body,tires)
+ }
  const skin33=garage33.mount(T,van)
 
 
