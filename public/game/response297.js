@@ -346,8 +346,7 @@ function incident45(T,scene,height,mist){
  }
  const solid=batch(new T.BoxGeometry(),new T.MeshLambertMaterial(),560)
  const puff=batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:mist,transparent:true,opacity:.58,depthWrite:false}),360)
- const flame=batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:mist,transparent:true,blending:T.AdditiveBlending,depthWrite:false}),96)
- for(const m of [puff,flame])m.material.onBeforeCompile=s=>{
+ puff.material.onBeforeCompile=s=>{
   s.vertexShader=s.vertexShader.replace('#include <project_vertex>',`
    vec4 mvPosition=modelViewMatrix*instanceMatrix[3];
    mvPosition.xy+=position.xy*vec2(instanceMatrix[0].x,instanceMatrix[1].y);
@@ -375,13 +374,9 @@ function incident45(T,scene,height,mist){
    }
    if(!state)continue
    const x=c.x+1.23*Math.sin(c.angle),z=c.z+1.23*Math.cos(c.angle),y=height(c.x,c.z)+.78+(c.air||0)
-   if(state===2)for(let i=0;i<14;i++){
-    const k=(time*1.54+i*.618)%1,s=1.5*(1-k)
-    put(flame,x+.46*Math.sin(i*4+time)+k*.3,y+k*1.7,z+.5*Math.cos(i*3+time),s,s*2.15,1,k<.32?0xffbe38:0xff4708)
-   }
    for(let i=0;i<7;i++){
     const k=(time*.24+i*.618+c.id*.1)%1,s=(.55+k*2.9)*(1-k**5)
-    put(puff,x+k*(1.9+.43*Math.sin(i+time)),y+k*3,z+.35*Math.sin(i*3+k*4),s,s*1.25,1,state===2?0x393638:0x878686)
+    put(puff,x+k*(1.9+.43*Math.sin(i+time)),y+k*3,z+.35*Math.sin(i*3+k*4),s,s*1.25,1,0x878686)
    }
   }
   for(let j=debris.length-1;j>=0;j--){
