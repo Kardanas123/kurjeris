@@ -155,7 +155,7 @@ def analyze(metadata, image):
             ]
             surfaces.append({"kind": kind, "rings": game_rings})
         preview[accepted > 0] = color
-    return surfaces, cv2.addWeighted(image, .58, preview, .42, 0)
+    return surfaces, cv2.addWeighted(image, .58, preview, .42, 0), osm["attribution"]
 
 
 def main():
@@ -167,8 +167,15 @@ def main():
         download()
     metadata = json.loads((CACHE / "source.json").read_text(encoding="utf-8"))
     image = validate_export(metadata, (CACHE / "source.png").read_bytes())
-    surfaces, preview = analyze(metadata, image)
-    output = {"version": 1, "bounds": BOUNDS, "source": ATTRIBUTION, "surfaces": surfaces}
+    surfaces, preview, osm_attribution = analyze(metadata, image)
+    output = {
+        "version": 1,
+        "bounds": BOUNDS,
+        "source": ATTRIBUTION,
+        "sourceUrl": SERVICE,
+        "osmAttribution": osm_attribution,
+        "surfaces": surfaces,
+    }
     (CACHE / "surfaces.json").write_text(json.dumps(output, separators=(",", ":")) + "\n",
                                          encoding="utf-8")
     if not cv2.imwrite(str(CACHE / "preview.png"), preview):

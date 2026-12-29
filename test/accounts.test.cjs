@@ -36,6 +36,13 @@ test('accounts, sessions, WebSocket identity and admin authorization', {timeout:
   await once(server, 'listening')
   const base = `http://127.0.0.1:${server.address().port}`
 
+  const pilotResponse = await fetch(base + '/data/katedros-ortofoto.json')
+  assert.equal(pilotResponse.status, 200)
+  assert.equal(pilotResponse.headers.get('content-type'), 'application/json')
+  const pilot = await pilotResponse.json()
+  assert.equal(pilot.version, 1)
+  assert.deepEqual(new Set(pilot.surfaces.map(surface => surface.kind)), new Set(['green', 'paved']))
+
   function api(path, body, cookie, callerOrigin = origin) {
     const headers = {origin: callerOrigin}
     if (cookie) headers.cookie = cookie

@@ -2,6 +2,12 @@
 
 Bandymo plotas apima 240 × 240 m prie J. Tilvyčio, J. Zikaro ir Vaižganto gatvių. Vietinis „OpenCV“ skriptas iš ORT10LT iškarpos išskiria žalių plotų ir galimos kietos dangos kontūrus. Atsisiuntimui naudojama [Geoportalo ORT10LT 2024–2026 peržiūros paslauga](https://www.geoportal.lt/mapproxy/nzt_ort10lt_2024_2026/MapServer). Šaltinis © NŽT, SSVA.
 
+## Bandymas žaidime
+
+Paleisk įprastą žaidimo serverį ir atverk `/?ortofoto=katedros`. Žemėlapyje ieškok J. Tilvyčio, J. Zikaro ir Vaižganto gatvių aplinkos. Bandymo kontūrai jau įtraukti į `public/data/katedros-ortofoto.json`. Kontūrai piešiami ant 60 m reljefo segmentų po gatvėmis ir OSM aikštelėmis. Važiavimo logika, navigacija ir kolizijos remiasi esamais duomenimis.
+
+## Pakartotinis generavimas
+
 ```bash
 python3 -m venv .ortofoto/venv
 .ortofoto/venv/bin/python -m pip install opencv-python-headless
@@ -10,10 +16,10 @@ python3 -m venv .ortofoto/venv
 
 Pakartotinei analizei naudok tą pačią komandą be `--download`. Atverk `.ortofoto/katedros/preview.png` ir peržiūrėk kontūrus. Žalia reiškia augmenijos plotą, oranžinė – galimą kietą dangą. Šešėliai, perdžiūvusi žolė ir panašios dangos gali suklaidinti šiuos spalvų filtrus.
 
-Vietiniam bandymui nukopijuok tik kontūrus ir paleidęs įprastą žaidimo serverį atverk `/?ortofoto=katedros`. Kontūrai piešiami ant esamų 60 m reljefo segmentų po gatvėmis ir OSM aikštelėmis. Važiavimo logika, navigacija ir kolizijos šiame bandyme remiasi esamais duomenimis.
+Atnaujintus kontūrus į žaidimo duomenis perkelk peržiūrėjęs rezultatą.
 
 ```bash
 cp .ortofoto/katedros/surfaces.json public/data/katedros-ortofoto.json
 ```
 
-Nuotrauka, peržiūra ir bandymo JSON laikomi vietoje. Prieš viešinant išvestį reikia patikrinti ORT10LT išvestinių duomenų platinimo sąlygas.
+Pirminė nuotrauka ir analizės peržiūra saugomos vietiniame `.ortofoto/` aplanke. Įtrauktame JSON yra automatiškai klasifikuoti ir supaprastinti kontūrai. Pastatų, vandens ir žinomų aikštelių kaukėms naudojami „OpenStreetMap“ duomenys © „OpenStreetMap“ dalyviai, [ODbL 1.0](https://www.openstreetmap.org/copyright). ORT10LT rinkinio įrašas su [CC BY 4.0 licencija](https://data.gov.lt/datasets/2564/).
