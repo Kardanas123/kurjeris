@@ -292,7 +292,7 @@ function streets(g,X,Y,W,H,z,r,visible,layer,game){
  for(let l of (visible.items?.(lots)??lots))if(visible(l)&&['wood','industry','court'].includes(l.k)){g.fillStyle={wood:'#20493682',industry:'#c9bfaaa6',court:'#40876c'}[l.k];g.fill(l.path)}
  }
  const ink=[null,asphalt,slab,'#b19e80',grass]
- if($('survey').checked&&show('s')){
+ if(show('s')){
  const bounds=new Path2D()
  for(let lot of (visible.items?.(lots)??lots))if(lot.k==='parking'&&visible(lot)){
    bounds.rect(lot.a-5,lot.b-5,lot.d-lot.a+10,lot.e-lot.b+10)
@@ -354,7 +354,7 @@ function surface(x,y,collision=false){
  else if(o.k=='w'){if(!road&&detector.isPointInPath(o.path,x,y,'evenodd'))water=true}
  else if(o.k=='parking'||o.k=='plaza'){if(detector.isPointInPath(o.path,x,y))road=true}else if(!road){detector.lineWidth=o.width;if(detector.isPointInStroke(o.path,x,y)&&(!o.taper||o.segs.some(s=>{const d=clip((x-s.x)*s.dx+(y-s.y)*s.dy,0,s.l);return Math.hypot(x-s.x-d*s.dx,y-s.y-d*s.dy)<=width309(o,s.start+d)/2})))road=true}
  }
- if(water&&!road)return -1;if(collision||road)return 1;let ground=$('survey').checked&&(cells.get(cell(x,y))||[]).some(l=>l.k==='parking'&&x>=l.a-5&&x<=l.d+5&&y>=l.b-5&&y<=l.e+5)?survey(x,y):0;return road||ground==1||ground==2?1:0
+ if(water&&!road)return -1;if(collision||road)return 1;let ground=(cells.get(cell(x,y))||[]).some(l=>l.k==='parking'&&x>=l.a-5&&x<=l.d+5&&y>=l.b-5&&y<=l.e+5)?survey(x,y):0;return road||ground==1||ground==2?1:0
 }
 let driving=false,car,keys={},last=0,frame,oldView,focusX=0,focusY=0
 function spawn(sel=oldView?.[3]){

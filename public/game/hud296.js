@@ -86,7 +86,9 @@ const hud296=(()=>{
  resolution.onchange=()=>change(resolution.selectedIndex,{})
  mixer.addEventListener('keydown',e=>{if(e.key!=='Escape')e.stopPropagation()})
  syncOptions()
- mixer.append($('logoutBtn'),$('logoutNote'))
+ const credits=$('mapCredits43')
+ mixer.append(credits,$('logoutBtn'),$('logoutNote'))
+ credits.hidden=false
  tools.append($('nick331'),mixer)
  const stack=document.createElement('div'),row=document.createElement('div')
  stack.id='status35';row.id='user35'
