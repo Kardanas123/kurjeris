@@ -138,7 +138,7 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
     ws.id=++next
     ws.budget=40
     ws.last=Date.now()
-    ws.send(JSON.stringify({id:ws.id,player:ws.player}))
+    ws.send(JSON.stringify({id:ws.id,player:ws.player,fast55:true}))
     orders.join(ws)
     ws.on('error',()=>ws.terminate())
     ws.on('close',()=>orders.leave(ws))
@@ -149,6 +149,11 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       try{p=JSON.parse(data.toString())}catch{return ws.terminate()}
       if(p&&typeof p==='object'&&Object.hasOwn(p,'setWorld')){
         void adminCommand(ws,p.setWorld)
+        return
+      }
+      if(Number.isSafeInteger(p?.ping55)){
+        const now=Date.now()
+        if(now-(ws.pongAt||0)>=750){ws.pongAt=now;ws.send(JSON.stringify({pong55:p.ping55}))}
         return
       }
       if(p?.delta34===true){ws.codec??=delta34();ws.contacts=p.contacts===true;return}
@@ -168,19 +173,24 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
     })
   })
   const collide=require("./contact.cjs")()
+  let simulate=true
   const timer=setInterval(()=>{
     const players=[]
     for(const ws of hub.clients){
-      ws.budget=Math.min(40,ws.budget+2)
+      ws.budget=Math.min(40,ws.budget+1.25)
       const age=Date.now()-ws.last
       if(age>12000)ws.terminate()
       else if(ws.readyState===1&&ws.pos&&age<2500)players.push([ws.id,...ws.pos,ws.player.nickname,ws.vehicle??0])
     }
-    collide(hub.clients,Date.now())
-    const snapshot=world.tick(players)
+    // Deliver changed player positions between the 60 ms physics ticks.
+    if(simulate)collide(hub.clients,Date.now())
+    const snapshot=simulate?world.tick(players):null
+    simulate=!simulate
+    if(!snapshot&&players.length<2)return
     const roster=JSON.stringify(players)
     for(const ws of hub.clients)if(ws.readyState===1&&ws.bufferedAmount<8192){
-      const packet=snapshot(ws)
+      if(!snapshot&&ws.lastRoster===roster)continue
+      const packet=snapshot?snapshot(ws):{}
       if(!ws.radioAt||Date.now()-ws.radioAt>=10000)packet.radioMs=ws.radioAt=Date.now()
       if(ws.lastRoster!==roster||Date.now()-ws.rosterTime>=1000){
         packet.players=players;ws.lastRoster=roster;ws.rosterTime=Date.now()
@@ -200,7 +210,7 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       }
       if(Object.values(packet).some(Boolean))ws.send(JSON.stringify(packet))
     }
-  }, 66)
+  }, 30)
   let checking=false
   const recheck=setInterval(async()=>{
     if(checking)return
