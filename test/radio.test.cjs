@@ -31,14 +31,3 @@ test('radio does not chase the live position during buffering',()=>{
  a.radioClock(12130000)
  assert.equal(a.audio.currentTime,130)
 })
-
-test('station list reuses gta6.gg streams and logos',()=>{
- const ctx=vm.createContext({})
- vm.runInContext(source.slice(source.indexOf('const STATIONS='),source.indexOf('const radioLogo='))+';this.STATIONS=STATIONS',ctx)
- assert.deepEqual([...ctx.STATIONS.map(s=>s.id)],['flash-fm','the-vault-radio','v-rock','emotion-98-3'])
- for(const s of ctx.STATIONS){
-  assert.ok(s.name, 'station needs a name')
-  assert.match(s.src,/^https:\/\/audio\.gta6\.gg\/stations\/[\w-]+\.m4a\?v=[0-9a-f]+$/)
-  assert.match(s.logo,/^https:\/\/gta6\.gg\/radio\/logos\/[\w-]+\.webp$/)
- }
-})

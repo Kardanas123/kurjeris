@@ -48,11 +48,6 @@
 #phoneTiltStatus:empty {display:none}
 #phoneRadioVolume {display:grid;gap:8px}
 #phoneRadioVolume input {width:100%}
-#ride #phone #phoneStations{display:grid;gap:6px}
-#ride #phone #phoneStations .phoneStation{display:flex;align-items:center;gap:10px;text-align:left}
-#ride #phone #phoneStations .phoneStation img{width:38px;height:38px;object-fit:contain;border-radius:8px;background:#ffffff14;flex:none}
-#ride #phone #phoneStations .phoneStation span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#ride #phone #phoneStations .phoneStation[aria-current=true]{outline:2px solid #70e8c1}
 #phoneReturnConfirm:not([hidden]) {display:grid;gap:8px}
 #ride #phone #mixer296 {
  position:static;inset:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;
