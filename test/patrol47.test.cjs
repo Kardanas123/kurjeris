@@ -55,8 +55,9 @@ test('a queue close to the scene permits a signalled detour',()=>{
 test('siren pulses with half-second gaps and stops after parking',async()=>{
  const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'../public/game/response297.js'),'utf8')
  let gain,stops=0,loads=0
+ const starts=[]
  const soundBus={currentTime:0,decodeAudioData:async()=>({}),
-  createBufferSource:()=>({connect:g=>g,start(){},stop(){stops++}}),
+  createBufferSource:()=>({connect:g=>g,start(time,offset){starts.push([time,offset,this.loop])},stop(){stops++}}),
   createGain:()=>({connect(){},gain:{setTargetAtTime(v){gain=v}}})}
  const siren=require('node:vm').runInNewContext(src.slice(src.indexOf('function siren298'),src.indexOf('function patrol302'))+';siren298()',{
   soundBus,volume:{},tour:false,driving:true,car:{x:0,y:0},fetch:async()=>{loads++;return {ok:true,arrayBuffer(){}}}
@@ -66,6 +67,10 @@ test('siren pulses with half-second gaps and stops after parking',async()=>{
  for(const t of [0,.49,.5,.99,1,1.51]){
   soundBus.currentTime=t;siren(list);assert.equal(gain>0,t%1<.5)
  }
+ assert.deepEqual(starts,[[0,0,false],[1,0,false]])
  list[0][7]=false;siren(list);assert.ok(gain>0)
- list[0][4]=false;siren(list);assert.equal(stops,1);assert.equal(gain,0);assert.equal(loads,1)
+ assert.deepEqual(starts.at(-1),[1.51,0,true])
+ soundBus.currentTime=2;siren(list);assert.equal(starts.length,3)
+ list[0][7]=true;siren(list);assert.deepEqual(starts.at(-1),[2,0,false])
+ list[0][4]=false;siren(list);assert.equal(stops,4);assert.equal(gain,0);assert.equal(loads,1)
 })

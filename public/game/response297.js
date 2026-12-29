@@ -157,7 +157,7 @@ function siren298(){
   const t=soundBus.currentTime
   for(const [id,p] of voices){
    if(tour||!driving||!list.some(q=>q[0]===id&&q[4]&&Math.hypot(car.x-q[1],car.y-q[2])<155)){
-    p.gain.gain.setTargetAtTime(0,t,.045);p.source.stop(t+.22);voices.delete(id)
+    p.gain.gain.setTargetAtTime(0,t,.045);if(p.press<0)p.source.stop(t+.22);voices.delete(id)
    }
   }
   if(tour||!driving)return
@@ -172,16 +172,21 @@ function siren298(){
     continue
    }
    let p=voices.get(id)
-   if(!p){
+   // A button press starts the WAV at zero, even mid-wail.
+   const since=blocked?(p?.since??t):null
+   const press=blocked?Math.floor(t-since):-1
+   if(!p||press!==p.press){
+    if(p){
+     p.gain.gain.setTargetAtTime(0,t,.004)
+     if(p.press<0||t<p.end)p.source.stop(t+.02)
+    }
     const source=soundBus.createBufferSource(),gain=soundBus.createGain()
-    gain.gain.value=0;source.buffer=buffer;source.loop=true
-    source.connect(gain).connect(volume);source.start()
-    p={source,gain};voices.set(id,p)
+    gain.gain.value=0;source.buffer=buffer;source.loop=!blocked
+    source.connect(gain).connect(volume);source.start(t,0)
+    p={source,gain,since,press,end:t+.5};voices.set(id,p)
+    if(blocked)source.stop(p.end)
    }
-   if(blocked)p.since??=t
-   else p.since=null
-   const pulse=blocked&&(t-p.since)%1>=.5
-   const level=pulse?0:.19*(1-d/155)**2/(1+d/42)
+   const level=blocked&&t>=p.end?0:.19*(1-d/155)**2/(1+d/42)
    if(Math.abs(level-(p.level??-1))>.0005||level===0&&p.level!==0){
     p.gain.gain.setTargetAtTime(level,t,blocked ? .019:.075);p.level=level
    }
