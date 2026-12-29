@@ -9,15 +9,10 @@ const finish36=(()=>{
    const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
    const image=g.createImageData(n,n)
    for(let i=0;i<image.data.length;i+=4){
-    const v=kind==='paint'?85+random()*5:kind==='stucco'?150+random()*100:120+random()*128
+    const v=120+random()*128
     image.data.set([v,v,v,255],i)
    }
    g.putImageData(image,0,0)
-   if(kind==='paint')for(let i=0;i<26;i++){
-    const x=random()*220,y=30+random()*160
-    g.strokeStyle='rgba(245,245,245,.75)';g.lineWidth=.65
-    g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+7,y+1,x+random()*30,y+random()*6-3);g.stroke()
-   }
    const map=new T.CanvasTexture(canvas)
    map.wrapS=map.wrapT=T.RepeatWrapping
    map.repeat.setScalar(kind==='road'?22:1)
@@ -48,22 +43,15 @@ const finish36=(()=>{
    normalMaps.set(kind,tex)
   }
   const normalMap=fx36.normals?normalMaps.get(kind)||null:null
-  return {roughnessMap:fx36.rough?map:null,roughness:kind==='paint'&&!fx36.rough?.34:1,normalMap,bumpMap:normalMap||kind==='road'&&!fx36.road?null:map,bumpScale:kind==='paint'?.006:kind==='road'?.024:.036}
+  return {roughnessMap:fx36.rough?map:null,roughness:1,normalMap}
  }
 })()
 
-const finishes36=new Map()
-function track36(T,material,kind){
- const apply=()=>{
-  Object.assign(material,fx36[kind]?finish36(T,kind):{roughnessMap:null,bumpMap:null,roughness:kind==='paint'?.34:1})
-  material.needsUpdate=true
- }
- finishes36.set(material,apply)
- material.addEventListener('dispose',()=>finishes36.delete(material))
- apply()
- return material
+// Only cull visual objects, keeping physics and network simulation active.
+function behind39(x,z,margin){
+ if(tour||entry.flying||!driving||panels.free)return false
+ return (x-X)*Math.sin(azimuth)+(z-Y)*Math.cos(azimuth)>margin+Math.max(0,-car.v)*1.5
 }
-function refresh36(){for(const apply of finishes36.values())apply()}
 
 function streetVolume36(T){
  return new T.ShaderMaterial({
@@ -102,7 +90,7 @@ function visual36(T,renderer,scene,camera,shared){
  const waterPlane=new T.Plane(new T.Vector3(0,1,0),0),clipPlanes=[waterPlane]
  const projection=shared.mirrorMatrix={value:new T.Matrix4()}
  const reflection=shared.mirrorMap={value:null},amount=shared.mirrorAmount={value:0}
- let target,frame,glow,last=-Infinity
+ let target,frame,glow,lastTime=0
  const hdr=renderer.capabilities.isWebGL2&&renderer.extensions.has('EXT_color_buffer_float')
  const stage=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,2)
  const prev=new T.Matrix4(),vp=new T.Matrix4()
@@ -127,12 +115,18 @@ function visual36(T,renderer,scene,camera,shared){
   float distance37=linear37(depth);
   if(blur37>0. && depth<1.){
    vec4 old=motion37*vec4(vec3(coord,depth)*2.-1.,1.);
-   vec2 shift=clamp(old.xy/max(.01,old.w)*.5+.5-coord,-pixel*14.,pixel*14.)*blur37;
+   vec2 velocity=old.xy/max(.01,old.w)*.5+.5-coord;
+   float edge=smoothstep(.15,.55,length(coord-vec2(.5,.46)));
+   vec2 shift=clamp(velocity*blur37,-pixel*5.,pixel*5.)*edge;
+   vec3 base=c;
    float count=1.;
-   for(int i=1;i<=5;i++){
-    vec2 uv=coord+shift*float(i)*.2;
-    float weight=1.-smoothstep(.2,1.4,abs(linear37(texture2D(depth37,uv).r)-distance37));
-    c+=texture2D(source,uv).rgb*weight;count+=weight;
+   for(int i=-2;i<=2;i++){
+    if(i==0)continue;
+    vec2 uv=coord+shift*float(i)*.45;
+    vec3 tap=texture2D(source,uv).rgb;
+    float weight=(1.-smoothstep(.15,.85,abs(linear37(texture2D(depth37,uv).r)-distance37)));
+    weight*=1.-smoothstep(.18,.65,length(tap-base));
+    c+=tap*weight;count+=weight;
    }
    c/=count;
   }
@@ -179,13 +173,12 @@ function visual36(T,renderer,scene,camera,shared){
   if(!reflectRoad&&target){target.dispose();target=null;reflection.value=null}
   renderer.getDrawingBufferSize(size)
   const w=size.x,hgt=size.y
-  const now=performance.now()
+  const now=performance.now(),delta=now-lastTime;lastTime=now
   if(reflectRoad){
-   if(!target||now-last>(Math.abs(car.v)>12?33:66)){
-    last=now
+   {
     target??=new T.WebGLRenderTarget(1,1)
-    target.setSize(Math.max(1,Math.min(768,Math.round(320*w/hgt))),320)
-    mirror.copy(camera);mirror.layers.set(0)
+    target.setSize(Math.max(1,Math.min(512,Math.round(208*w/hgt))),208)
+    mirror.copy(camera);mirror.layers.set(0);mirror.far=Math.min(108,camera.far);mirror.updateProjectionMatrix()
     mirror.position.y=2*h-camera.position.y
     camera.getWorldDirection(look);look.y*=-1
     mirror.up.set(0,1,0).applyQuaternion(camera.quaternion);mirror.up.y*=-1
@@ -207,7 +200,7 @@ function visual36(T,renderer,scene,camera,shared){
   camera.updateMatrixWorld()
   vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
   uniforms.motion37.value.copy(vp).invert().premultiply(prev)
-  uniforms.blur37.value=history&&fx36.blur?Math.min(.78,Math.abs(car.v)*.026):0
+  uniforms.blur37.value=history&&fx36.blur&&delta<85?Math.min(.7,Math.max(0,Math.abs(car.v)-12)*.018)*Math.min(2,12/Math.max(5,delta)):0
   uniforms.ao37.value=fx36.ao
   uniforms.nearFar.value.set(camera.near,camera.far)
   prev.copy(vp);history=true
@@ -230,33 +223,8 @@ function visual36(T,renderer,scene,camera,shared){
  }
 }
 
-// Linear HDR panorama for image-based lighting, generated once per lighting regime.
-function sky37(T,day,wet){
- const w=256,h=128,data=new Float32Array(w*h*4)
- for(let j=0;j<h;j++)for(let i=0;i<w;i++){
-  const lat=((j+.5)/h-.5)*Math.PI,lon=((i+.5)/w-.5)*2*Math.PI
-  const y=Math.sin(lat),haze=Math.exp(-Math.abs(y)*5)
-  const sun=Math.pow(Math.max(0,Math.cos(lon-.6)*Math.cos(lat)*.8+y*.6),460)*24*day*(1-wet)
-  const cloud=Math.max(0,Math.sin(lon*6+lat*3)+.46*Math.cos(lon*13-lat*9))*haze
-  const light=(.055+.72*day)*(1-wet*.4)
-  const sky=y>0?[.21+.53*haze+.23*cloud,.43+.39*haze+.19*cloud,.84+.11*cloud]:[.16,.155,.13]
-  for(let k=0;k<3;k++)data[(i+j*w)*4+k]=sky[k]*light+sun*(1-.12*k)
-  data[(i+j*w)*4+3]=1
- }
- const tex=new T.DataTexture(data,w,h,T.RGBAFormat,T.FloatType)
- tex.mapping=T.EquirectangularReflectionMapping;tex.needsUpdate=true
- return tex
-}
-
 function lighting37(T,renderer,scene,key,height){
- const background=scene.background
- let sky,phase=-1,last=-1,previous=0,emit=0,cursor=0
- const shadows=key.shadow
- Object.assign(shadows.camera,{left:-38,right:38,top:38,bottom:-38,near:1,far:370})
- shadows.camera.updateProjectionMatrix()
- shadows.mapSize.set(1024,1024);shadows.normalBias=.045;shadows.bias=-.0002
- renderer.shadowMap.type=T.PCFSoftShadowMap
- renderer.shadowMap.autoUpdate=false
+ let previous=0,emit=0,cursor=0
  const geo=new T.BufferGeometry(),positions=new Float32Array(96*3),velocity=new Float32Array(96*3),life=new Float32Array(96)
  geo.setAttribute('position',new T.BufferAttribute(positions,3))
  geo.setAttribute('life',new T.BufferAttribute(life,1))
@@ -271,17 +239,6 @@ function lighting37(T,renderer,scene,key,height){
  }`})
  const spray=new T.Points(geo,mat);spray.frustumCulled=false;spray.layers.set(1);scene.add(spray)
  return (b,day,wet,time)=>{
-  const mode=fx36.sky&&renderer.capabilities.isWebGL2?Math.round(day*3)+(wet>.5?4:0):-1
-  if(mode!==phase){
-   phase=mode;sky?.dispose()
-   sky=mode<0?null:sky37(T,(mode%4)/3,mode>=4?.8:0)
-   scene.environment=sky;scene.background=sky||background
-  }
-  const enabled=fx36.shadows&&day>.12&&!tour
-  key.castShadow=renderer.shadowMap.enabled=enabled
-  if(enabled&&(time-last>.05||time<last)){
-   last=time;renderer.shadowMap.needsUpdate=true
-  }
   const dt=Math.max(0,Math.min(.08,time-previous));previous=time
   spray.visible=fx36.spray&&!tour
   if(!spray.visible){life.fill(0);return}

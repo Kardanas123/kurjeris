@@ -18,7 +18,9 @@ function streamGround(T,scene,height,renderer,shared){
  const pos=geometry.attributes.position
  for(let n=0;n<pos.count;n++){
   const u=x+30+pos.getX(n),v=y+30+pos.getZ(n)
-  pos.setY(n,height(u,v)-(depth?depth(u,v):0))
+  const turf=fx36.grass&&!depth&&Math.abs(pos.getX(n))<30&&Math.abs(pos.getZ(n))<30&&survey(u,v)===4&&surface(u,v)===0
+  const ripple=turf ? .09*Math.sin(u*.39+v*.17)+.055*Math.cos(v*.52-u*.13):0
+  pos.setY(n,height(u,v)+ripple-(depth?depth(u,v):0))
  }
  geometry.computeVertexNormals()
  let obj=new T.Mesh(geometry,wetAsphalt(T,texture,shared));obj.position.set(x+30,0,y+30);obj.receiveShadow=true
@@ -30,7 +32,7 @@ function streamGround(T,scene,height,renderer,shared){
   let nearest,score=51
   for(const t of cached.values()){
    const d=Math.hypot(Math.max(0,Math.abs(X-t.position.x)-30),Math.max(0,Math.abs(Y-t.position.z)-30))
-   if(t.userData.blades)t.userData.blades.visible=d<51
+   if(t.userData.blades)t.userData.blades.visible=d<51&&!behind39(t.position.x,t.position.z,65)
    else if(t.userData.grassTile&&d<score){score=d;nearest=t}
   }
   if(nearest){
@@ -47,11 +49,11 @@ function streamGround(T,scene,height,renderer,shared){
  for(let i=cx-radius;i<=cx+radius;i++)for(let j=cy-radius;j<=cy+radius;j++){
  let dx=(i+.5)*60-X,dy=(j+.5)*60-Y
  let f=fx*dx+fy*dy,side=Math.abs(fy*dx-fx*dy),pad=30*(Math.abs(fx)+Math.abs(fy))
- if(side>Math.min(reach,Math.max(32,(range+f+pad)*.4*aspect+15))+pad||f< -pad-33+Math.min(0,car.v)*1.6||f>pad+far+ahead+14)continue
+ if(side>Math.min(reach,Math.max(32,(range+f+pad)*.4*aspect+15))+pad||f< -pad-23+Math.min(0,car.v)*1.6||f>pad+far+ahead+14)continue
  let k=i*10000+j;wanted.add(k)
  if(!cached.has(k))waiting.push({k,i,j,urgent:side<pad+width+4&&f<pad+far+4&&f> -pad-range*.52,score:Math.hypot(dx,dy)-f*.2})
  }
- for(let [k,t] of cached)if(!wanted.has(k)&&Math.hypot(t.position.x-X,t.position.z-Y)>reach+28)remove(k,t)
+ for(let [k,t] of cached)if(!wanted.has(k)&&(behind39(t.position.x,t.position.z,72)||Math.hypot(t.position.x-X,t.position.z-Y)>reach+18))remove(k,t)
  waiting.sort((a,b)=>Number(b.urgent)-Number(a.urgent)||a.score-b.score)
  }
  if(waiting.length){const cold=!cached.size||waiting.length>cached.size,start=performance.now();do{make(waiting.shift())}while(waiting[0]?.urgent&&(cold&&performance.now()-start<6||performance.now()-start<1))}
@@ -65,8 +67,8 @@ function grass38(T){
  const shape=new T.BufferGeometry(),pts=[],shade=[]
  for(let i=0;i<7;i++){
   const a=i*2.4,x=.27*Math.sin(a),z=.27*Math.cos(a)
-  const dx=.042*Math.cos(a),dz=-.042*Math.sin(a)
-  pts.push(x-dx,-.035,z-dz,x+dx,-.035,z+dz,x*1.35,.17+.11*(i%3)/2,z*1.35)
+  const dx=.063*Math.cos(a),dz=-.063*Math.sin(a)
+  pts.push(x-dx,-.035,z-dz,x+dx,-.035,z+dz,x*1.35,.32+.21*(i%3)/2,z*1.35)
   shade.push(.52,.52,1.52)
  }
  shape.setAttribute('position',new T.Float32BufferAttribute(pts,3))
@@ -83,12 +85,14 @@ function grass38(T){
     vec2 p=(modelMatrix*vec4(base,1.)).xz;
     vec3 turf=texture2D(grassMap,vec2(.5)+vec2(base.x,-base.z)*trim38/60.).rgb;
     float dist=length(cameraPosition.xz-p);
-    float fade=(1.-smoothstep(22.,39.,dist))*step(max(turf.r*1.04,turf.b*1.25),turf.g);
+    float fade=(1.-smoothstep(30.,54.,dist))*step(max(turf.r*1.012,turf.b*1.14),turf.g);
+    float patch39=.5+.24*sin(p.x*1.4+p.y*.47)+.26*sin(p.y*1.87-p.x*.24);
+    transformed.y*=.61+patch39*.96;
     transformed*=fade;
     float phase=dot(p,vec2(.55,.38));
     float gust=sin(phase-wind.x*2.3)+.45*sin(phase*1.8-wind.x*3.5);
-    transformed.xz+=max(0.,transformed.y)*vec2(.25,.08)*gust*wind.y;
-    blade=turf*light38;`)
+    transformed.xz+=max(0.,transformed.y)*vec2(.4,.13)*gust*wind.y;
+    blade=turf*light38*(.78+.42*patch39);`)
    s.fragmentShader='varying vec3 blade;\n'+s.fragmentShader.replace('#include <color_fragment>','diffuseColor.rgb*=blade;')
   }
   const count=graphics34===2?6600:3200

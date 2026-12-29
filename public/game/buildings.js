@@ -37,7 +37,7 @@ function cityObjects(T,scene,height){
  for(let k=0;k<256;k+=32){pen.fillStyle='#23171439';pen.fillRect(k,0,2,256);pen.fillStyle='#ffffff';pen.fillRect(k+2,0,1,256)}
  const metal=new T.CanvasTexture(seams);metal.wrapS=metal.wrapT=T.RepeatWrapping;metal.colorSpace=T.SRGBColorSpace
  const roofMat=new T.MeshStandardMaterial({map:metal,vertexColors:true,side:T.DoubleSide,roughness:.82})
- const wallMat=track36(T,new T.MeshStandardMaterial({map:tx,vertexColors:true,side:T.DoubleSide}),"stucco")
+ const wallMat=new T.MeshLambertMaterial({map:tx,vertexColors:true,side:T.DoubleSide})
  const windowPower={value:0},elevation=elevationLibrary(T,windowPower)
  wallMat.onBeforeCompile=shader=>{
  shader.uniforms.windowPower=windowPower
@@ -48,12 +48,12 @@ function cityObjects(T,scene,height){
  function rebuild(cx,cy,mult){
  prevX=cx;prevY=cy;oldAmp=mult;mode=buildingsOn
  let needed=new Set(),radius=tour?228:Math.max(87,range*W/H*1.14+26),lead=tour?0:clip(20+car.v*.88,-10,52)
- const fx=cx+Math.cos(follow)*lead,fy=cy+Math.sin(follow)*lead
+ const angle=-Math.PI/2-azimuth,fx=cx+Math.cos(angle)*lead,fy=cy+Math.sin(angle)*lead
  if(car)for(let i=Math.floor((fx-radius)/60);i<=Math.floor((fx+radius)/60);i++)for(let j=Math.floor((fy-radius)/60);j<=Math.floor((fy+radius)/60);j++){
- for(let o of byZone.get(i*10000+j)||[])if(o.a<fx+radius&&o.d>fx-radius&&o.b<fy+radius&&o.e>fy-radius)needed.add(o)
+ for(let o of byZone.get(i*10000+j)||[])if(o.a<fx+radius&&o.d>fx-radius&&o.b<fy+radius&&o.e>fy-radius&&!behind39((o.a+o.d)/2,(o.b+o.e)/2,48+Math.hypot(o.d-o.a,o.e-o.b)/2))needed.add(o)
  }
  for(let [o,child] of residents)if(!needed.has(o)){block.remove(child);child.geometry.dispose();residents.delete(o)}
- prevAngle=follow;wasTour=tour
+ prevAngle=azimuth;wasTour=tour
  for(let o of needed){
  if(residents.has(o))continue
  let t=o.t||{},level=parseInt(t['building:levels']),high=parseFloat(t.height)
@@ -213,7 +213,7 @@ if(ref){dx=Math.cos(ref[4]);dy=Math.sin(ref[4])}
  windowPower.value=tour?0:env.night
  block.visible=!!buildingsOn&&(tour||dist<260)
  if(!block.visible)return
- if(!Number.isFinite(prevX)||wasTour!==tour||Math.abs(follow-prevAngle)>.24||Math.hypot(prevX-car.x,prevY-car.y)>12||mult!=oldAmp||mode!=buildingsOn)rebuild(car.x,car.y,mult)
+ if(!Number.isFinite(prevX)||wasTour!==tour||Math.abs(azimuth-prevAngle)>.24||Math.hypot(prevX-car.x,prevY-car.y)>12||mult!=oldAmp||mode!=buildingsOn)rebuild(car.x,car.y,mult)
  let dx=camera.position.x-car.x,dy=camera.position.z-car.y
  for(let child of block.children){
  let {o,solid}=child.userData,hide=false

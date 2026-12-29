@@ -41,3 +41,5 @@ body #adminMenu29{top:12px;left:auto;right:max(12px,env(safe-area-inset-right));
 #ride #features36 input:checked{background:#00796d}
 #features36 input::before{content:'';display:block;width:14px;height:14px;border-radius:50%;background:white}
 #features36 input:checked::before{transform:translateX(16px)}
+
+#graphicHint39{position:fixed;z-index:100000;pointer-events:none;max-width:min(245px,78vw);padding:10px 13px;color:#f5fcff;background:#152934f5;border:1px solid #ffffff36;border-radius:10px;box-shadow:0 6px 24px #10212e40;font:500 13px/1.45 system-ui}
