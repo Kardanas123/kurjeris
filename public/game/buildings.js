@@ -8,6 +8,7 @@ function cityObjects(T,scene,height,osmCity){
  const path=new Path2D();for(let point of p)path.lineTo(...point);path.closePath()
  structures.push({p,t,path,a:66,b:70,d:115,e:140})
  }
+ structures.push(...autoservisasScenery())
  const block=new T.Group();scene.add(block)
  const byZone=new Map(),residents=new Map()
  for(let o of structures){
@@ -49,14 +50,18 @@ function cityObjects(T,scene,height,osmCity){
  const ramygalosSolid=new T.MeshStandardMaterial({vertexColors:true,roughness:.8})
  const ramygalosFaded=ramygalosSolid.clone()
  ramygalosFaded.transparent=true;ramygalosFaded.opacity=.14;ramygalosFaded.depthWrite=false
+ const autoservisasSolid=new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.82})
+ const autoservisasFaded=autoservisasSolid.clone()
+ autoservisasFaded.transparent=true;autoservisasFaded.opacity=.14;autoservisasFaded.depthWrite=false
  function rebuild(cx,cy,mult){
+ const heightChanged=oldAmp!==mult
  prevX=cx;prevY=cy;oldAmp=mult;mode=buildingsOn
  let needed=new Set(),radius=tour?228:Math.max(87,range*W/H*1.14+26),lead=tour?0:clip(20+car.v*.88,-10,52)
  const angle=-Math.PI/2-azimuth,fx=cx+Math.cos(angle)*lead,fy=cy+Math.sin(angle)*lead
  if(car)for(let i=Math.floor((fx-radius)/60);i<=Math.floor((fx+radius)/60);i++)for(let j=Math.floor((fy-radius)/60);j<=Math.floor((fy+radius)/60);j++){
  for(let o of byZone.get(i*10000+j)||[])if(o.a<fx+radius&&o.d>fx-radius&&o.b<fy+radius&&o.e>fy-radius&&!behind39((o.a+o.d)/2,(o.b+o.e)/2,48+Math.hypot(o.d-o.a,o.e-o.b)/2))if(!osmActive||!osmCity.contains((o.a+o.d)/2,(o.b+o.e)/2))needed.add(o)
  }
- for(let [o,child] of residents)if(!needed.has(o)){block.remove(child);child.geometry.dispose();residents.delete(o)}
+ for(let [o,child] of residents)if(!needed.has(o)||heightChanged&&child.userData.terrainModel){block.remove(child);child.geometry.dispose();residents.delete(o)}
  prevAngle=azimuth;wasTour=tour
  for(let o of needed){
  if(residents.has(o))continue
@@ -64,6 +69,13 @@ function cityObjects(T,scene,height,osmCity){
  if(o.site92){
   const obj=model92(o)
   obj.userData={o,solid:obj.material}
+  residents.set(o,obj);block.add(obj)
+  continue
+ }
+ const site=autoservisasData[o.autoservisas||o.p[0].join(',')]
+ if(site){
+  const obj=autoservisasModel(T,site,height,autoservisasSolid)
+  obj.userData={o,solid:autoservisasSolid,faded:autoservisasFaded,terrainModel:true}
   residents.set(o,obj);block.add(obj)
   continue
  }
@@ -182,7 +194,7 @@ if(ref){dx=Math.cos(ref[4]);dy=Math.sin(ref[4])}
   }
  }
  const signs=[]
- if(kind==='fuel'||kind==='shop'||kind==='tower'||kind==='market'){
+ if(kind==='fuel'||kind==='tower'||kind==='market'){
   const box=(x,z,y,w,d,h,c)=>{
    const col=new T.Color(c)
    for(const f of [[0,1,5,4],[1,3,7,5],[3,2,6,7],[2,0,4,6],[4,5,7,6]])
@@ -200,10 +212,6 @@ if(ref){dx=Math.cos(ref[4]);dy=Math.sin(ref[4])}
     box(x,z+1,bottom,1,1,2.4,0xba3432)
     box(x,z+1,bottom+1.6,1.04,1.04,.5,0x354046)
    }
-  }else if(kind==='shop'){
-   for(let i=-2;i<=2;i++)box(cx+i*4,cz+i*5,top,2.7,1.5,.49,0xa9bbc0)
-   for(const i of [-6,6])box(1802+i*.806,854-i*.59,bottom,.45,.45,top-bottom,0xe4aa37)
-   signs.push(['PANEVĖŽIO AUTOSERVISAS',d=>[1802+d*.806,854-d*.59],top-.7,12,1.1])
   }else if(kind==='tower')box(cx,cz,top,7,6,2.6,0xb3ab97)
   else for(let i=-3;i<=3;i++)box(cx+i*3,cz,top,2.6,14,.15,0x374658)
  }
@@ -232,7 +240,7 @@ if(ref){dx=Math.cos(ref[4]);dy=Math.sin(ref[4])}
  let dx=camera.position.x-car.x,dy=camera.position.z-car.y
  for(let child of block.children){
  let {o,solid,faded}=child.userData,hide=false
- if(!tour&&dist<95&&o.a<Math.max(car.x,camera.position.x)+2&&o.d>Math.min(car.x,camera.position.x)-2&&o.b<Math.max(car.y,camera.position.z)+2&&o.e>Math.min(car.y,camera.position.z)-2)
+ if(o.path&&!tour&&dist<95&&o.a<Math.max(car.x,camera.position.x)+2&&o.d>Math.min(car.x,camera.position.x)-2&&o.b<Math.max(car.y,camera.position.z)+2&&o.e>Math.min(car.y,camera.position.z)-2)
  for(let s=.04;s<1&&!hide;s+=.055)hide=detector.isPointInPath(o.path,car.x+dx*s,car.y+dy*s)
  child.material=hide?(faded||(o.site92?model92.faded:see)):solid
  }

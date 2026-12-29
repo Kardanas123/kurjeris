@@ -122,6 +122,7 @@ function field(path,k,paint){fixed.unshift({path,k,paint})}
 function region(flat,k=1,paint=''){
  let path=new Path2D();for(let i=0;i<flat.length;i+=2)path.lineTo(flat[i],flat[i+1]);path.closePath();field(path,k,paint)
 }
+for(const grass of autoservisasGrass)region(grass.flat(),4)
 function yard(list){region(list.map((v,i)=>i%2?-1467+(v-360)/2.4:-494+(v-360)/2.4))}
 yard([232,206,244,204,245,273,263,275,262,304,277,309,277,355,252,354,246,320,228,317,230,286,237,276])
 yard([264,347,274,347,275,363,291,364,290,407,278,409,272,424,252,478,242,476,261,405,261,370])
@@ -237,9 +238,10 @@ sq([267,132,309,146,306,159,368,172,412,177,457,173,515,168,545,153,548,139,560,
  }
 }
 
-for(let [k,p,t] of extras.concat(ramygalos65YardSurfaces)){
+for(let [k,p,t] of extras.concat(ramygalos65YardSurfaces,autoservisasSurfaces)){
  if(k=='road'||k=='building'){lines.set(lineKey(p),t);continue}
  if(k=='crossing'||k=='traffic_signals'){signs.push({p,k});continue}
+ if(k==='parking'&&autoservisasUnmarkedLots.has(p[0].join(',')))t={...t,markings:'no'}
  let path=new Path2D(),a=Infinity,b=a,d=-a,e=d,angle=0,len=0
  p.forEach(([x,y],i)=>{path.lineTo(x,y);a=Math.min(a,x);b=Math.min(b,y);d=Math.max(d,x);e=Math.max(e,y)
  if(i){let dx=x-p[i-1][0],dy=y-p[i-1][1];if(Math.hypot(dx,dy)>len){len=Math.hypot(dx,dy);angle=Math.atan2(dy,dx)}}})
