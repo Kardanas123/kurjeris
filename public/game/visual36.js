@@ -84,7 +84,35 @@ function streetVolume36(T){
  })
 }
 
-function visual36(T,renderer,scene,camera,shared){
+function visual36(T,renderer,scene,camera,shared,key){
+ // A single, texel-stabilized local sun map. Never refresh it for the mirror.
+ const sun=key.shadow,sm=renderer.shadowMap
+ sm.type=T.PCFSoftShadowMap;sm.autoUpdate=false
+ sun.bias=-.00022;sun.normalBias=.055
+ const basis=new T.Matrix4(),offset=new T.Vector3(),up=new T.Vector3(0,1,0)
+ let lastSize=0
+ function localShadow(day){
+  const active=fx36.shadows&&day>.06&&!tour&&!entry.flying
+  key.castShadow=sm.enabled=active
+  sm.needsUpdate=active
+  if(!active)return
+  const size=graphics34===2?1024:768,extent=graphics34===2?39:31
+  if(lastSize!==size){
+   lastSize=size
+   sun.map?.dispose();sun.map=null
+   sun.mapSize.set(size,size)
+   Object.assign(sun.camera,{left:-extent,right:extent,bottom:-extent,top:extent,near:1,far:320})
+   sun.camera.updateProjectionMatrix()
+  }
+  const pos=key.target.position,step=2*extent/size
+  basis.lookAt(key.position,pos,up)
+  offset.copy(pos).applyMatrix4(basis.transpose())
+  offset.set(Math.round(offset.x/step)*step-offset.x,Math.round(offset.y/step)*step-offset.y,0)
+  offset.applyMatrix4(basis.transpose())
+  if(offset.lengthSq()>1e-10){
+   pos.add(offset);key.position.add(offset)
+  }
+ }
  const mirror=new T.PerspectiveCamera(),look=new T.Vector3(),size=new T.Vector2()
  camera.layers.enable(1)
  const waterPlane=new T.Plane(new T.Vector3(0,1,0),0),clipPlanes=[waterPlane]
@@ -114,7 +142,7 @@ function visual36(T,renderer,scene,camera,shared){
   gl_FragColor=vec4(sum/9.,1.);`)
  const grade=pass(`
   vec3 c=texture2D(source,coord).rgb;
-  float depth=texture2D(depth37,coord).x;
+  float depth=(blur37>0.||ao37||mist40>0.)?texture2D(depth37,coord).x:1.;
   float distance37=linear37(depth);
   if(blur37>0. && depth<1.){
    vec4 old=motion37*vec4(vec3(coord,depth)*2.-1.,1.);
@@ -207,6 +235,7 @@ function visual36(T,renderer,scene,camera,shared){
    }
    amount.value=Math.min(1,wet*2)
   }
+  localShadow(day)
   if(!post){renderer.setRenderTarget(null);renderer.render(scene,camera);return}
   frame??=new T.WebGLRenderTarget(w,hgt,{type:hdr?T.HalfFloatType:T.UnsignedByteType})
   frame.depthTexture??=new T.DepthTexture(w,hgt)
@@ -261,7 +290,7 @@ function lighting37(T,renderer,scene,key,height){
  return (b,day,wet,time)=>{
   const dt=Math.max(0,Math.min(.08,time-previous));previous=time
   spray.visible=fx36.spray&&!tour
-  if(!spray.visible){life.fill(0);return}
+  if(!spray.visible){if(emit||cursor){life.fill(0);emit=cursor=0}return}
   mat.uniforms.wet.value=wet
   const speed=Math.abs(b.v),dx=Math.cos(b.a),dz=Math.sin(b.a)
   if(speed>4&&!b.flip&&(wet>.18||!b.road))emit+=Math.min(105,speed*3)*dt

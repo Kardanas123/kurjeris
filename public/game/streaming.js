@@ -29,10 +29,10 @@ function streamGround(T,scene,height,renderer,shared){
  function ensure(aspect){
  meadow.update()
  if(fx36.grass){
-  let nearest,score=51
+  let nearest,score=42
   for(const t of cached.values()){
    const d=Math.hypot(Math.max(0,Math.abs(X-t.position.x)-30),Math.max(0,Math.abs(Y-t.position.z)-30))
-   if(t.userData.blades)t.userData.blades.visible=d<51&&!behind39(t.position.x,t.position.z,65)
+   if(t.userData.blades)t.userData.blades.visible=d<42&&!behind39(t.position.x,t.position.z,65)
    else if(t.userData.grassTile&&d<score){score=d;nearest=t}
   }
   if(nearest){
@@ -65,9 +65,9 @@ function streamGround(T,scene,height,renderer,shared){
 function grass38(T){
  const wind={value:new T.Vector2()},dummy=new T.Object3D()
  const shape=new T.BufferGeometry(),pts=[],shade=[]
- for(let i=0;i<7;i++){
+ for(let i=0;i<4;i++){
   const a=i*2.4,x=.27*Math.sin(a),z=.27*Math.cos(a)
-  const dx=.063*Math.cos(a),dz=-.063*Math.sin(a)
+  const dx=.094*Math.cos(a),dz=-.094*Math.sin(a)
   pts.push(x-dx,-.035,z-dz,x+dx,-.035,z+dz,x*1.35,.32+.21*(i%3)/2,z*1.35)
   shade.push(.52,.52,1.52)
  }
@@ -85,7 +85,7 @@ function grass38(T){
     vec2 p=(modelMatrix*vec4(base,1.)).xz;
     vec3 turf=texture2D(grassMap,vec2(.5)+vec2(base.x,-base.z)*trim38/60.).rgb;
     float dist=length(cameraPosition.xz-p);
-    float fade=(1.-smoothstep(30.,54.,dist))*step(max(turf.r*1.012,turf.b*1.14),turf.g);
+    float fade=(1.-smoothstep(24.,41.,dist))*step(max(turf.r*1.012,turf.b*1.14),turf.g);
     float patch39=.5+.24*sin(p.x*1.4+p.y*.47)+.26*sin(p.y*1.87-p.x*.24);
     transformed.y*=.61+patch39*.96;
     transformed*=fade;
@@ -95,7 +95,7 @@ function grass38(T){
     blade=turf*light38*(.78+.42*patch39);`)
    s.fragmentShader='varying vec3 blade;\n'+s.fragmentShader.replace('#include <color_fragment>','diffuseColor.rgb*=blade;')
   }
-  const count=graphics34===2?6600:3200
+  const count=graphics34===2?4200:2600
   const mesh=new T.InstancedMesh(shape,mat,count)
   let seed=(x*1723+z*479+7823)|0
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)

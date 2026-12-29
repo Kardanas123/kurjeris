@@ -81,7 +81,7 @@ function makeWorld(){
  const onlineCars=liveDrivers.world(T,scene,height,van,paint,skin33)
  const shared={...skyField(T),optics40:{value:new T.Vector2()}},signals=traffic17(T,scene,height),moving=cityTraffic(T,scene,height);let shadeAt=-100,ratio=0,shadowTour=null
  const environment37=lighting37(T,renderer,scene,key,height)
- const draw36=visual36(T,renderer,scene,camera,shared)
+ const draw36=visual36(T,renderer,scene,camera,shared,key)
  let mainStats
  const climate=atmosphere(T,scene,van,key,sky,renderer,body,front299),stream=streamGround(T,scene,height,renderer,shared);let switching=false;const squareSet=squareFabric(T,scene,height);const updateTrees=treesFor(scene,T,height);const houses=cityObjects(T,scene,height);function bake(side,amp){
  if(ground.width===1)ground.width=ground.height=Math.min([1536,2048,2560][graphics34],renderer.capabilities.maxTextureSize);size=side;mult=amp
@@ -152,7 +152,7 @@ function makeWorld(){
  environment37(b,day,env.water,now)
  mainStats=draw36(h,env.water,env.night,day);liveDrivers.tags(camera,T,height)
  }
- return {show,renderStats:()=>({...mainStats||renderer.info.render}),stats:stream.stats,release(){stream.clear();houses(null,null,0,0)},invalidate(){size=0;stream.clear()}}
+ return {show,renderStats:()=>({...mainStats||renderer.info.render,shadowSize:key.castShadow?key.shadow.map?.width||0:0}),stats:stream.stats,release(){stream.clear();houses(null,null,0,0)},invalidate(){size=0;stream.clear()}}
 }
 function prepare3D(){
  if(!world)try{world=makeWorld()}catch(err){console.warn(err);$('factor').textContent='WebGL nepasiekiamas · 2D';return}
