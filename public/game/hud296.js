@@ -1,14 +1,24 @@
 let graphics34=matchMedia('(any-pointer:coarse)').matches?0:1
 try{const q=localStorage.getItem('graphics34');if(['0','1','2'].includes(q))graphics34=+q}catch{}
 const options36={
- curbs:'Gatvių borteliai',stucco:'Fasadų tinko reljefas',paint:'Dažų įbrėžimai',road:'Asfalto reljefas ir drėgmė',
- reflections:'Atspindžiai ant kelio',bloom:'Šviesų švytėjimas',volume:'Tūrinė žibintų šviesa',grade:'Spalvų korekcija',
- detail:'Detalūs gatvės modeliai',noise:'Paviršių netolygumai',normals:'Grunto normalės',rough:'Paviršių šiurkštumas',
- ao:'Kontaktų šešėliai (AO)',sky:'HDR dangus',shadows:'Minkšti šešėliai',spray:'Vandens ir dulkių dalelės',
- leaves:'Šviesos sklaida lapuose',blur:'Judesio suliejimas',grass:'Erdvinė žolė',wind:'Augalijos judėjimas'
+ curbs:['Street Curbs','Prideda atskirus bordiūrus palei šaligatvius.'],
+ road:['Wet Asphalt','Lyjant sumažina asfalto šiurkštumą ir suteikia blizgesio.'],
+ reflections:['Planar Reflections','Šlapiame kelyje rodo aplinkos atspindžius. Didina vaizdo plokštės apkrovą.'],
+ bloom:['Bloom','Aplink ryškius žibintus sukuria švelnų švytėjimą.'],
+ volume:['Volumetric Lighting','Naktį po gatvės žibintais matomi šviesos pluoštai.'],
+ grade:['Color Grading','Derina vaizdo spalvas pagal paros laiką ir orą.'],
+ noise:['Surface Noise','Suteikia žemei smulkių spalvos netolygumų.'],
+ normals:['Asphalt Normals','Šviesa išryškina smulkius asfalto nelygumus.'],
+ rough:['Roughness','Keičia šviesos sklaidą pagal kelio paviršiaus šiurkštumą.'],
+ ao:['Ambient Occlusion','Patamsina vietas, kuriose paviršiai susiliečia.'],
+ shadows:['Soft Shadows','Po medžiais piešia minkštus šešėlius ir leidžia šviesai sklisti pro lapus.'],
+ spray:['Wheel Particles','Nuo padangų kyla vandens purslai arba dulkės.'],
+ blur:['Motion Blur','Važiuojant greitai švelniai sulieja judančius vaizdo kraštus.'],
+ grass:['3D Grass','Ant žalių plotų auga skirtingo aukščio žolės kuokšteliai.'],
+ wind:['Vegetation Wind','Vėjas judina žolę ir medžių lajas. Per audrą judesiai stipresni.']
 }
 function preset36(level){
- return Object.fromEntries(Object.keys(options36).map(k=>[k,level===2||level===1&&['curbs','stucco','paint','grass','wind'].includes(k)]))
+ return Object.fromEntries(Object.keys(options36).map(k=>[k,level===2||level===1&&['curbs','grass','wind'].includes(k)]))
 }
 const fx36=preset36(graphics34)
 try{
@@ -22,10 +32,10 @@ const hud296=(()=>{
  mixer.innerHTML='<strong>Nustatymai</strong><span>Garsumas</span><input aria-label="Garsumas" type="range" min="0" max="100"><output></output><span>Radijas</span><input aria-label="Radijo garsumas" type="range" min="0" max="100"><output></output>'
  const radioValue=mixer.lastChild
  mixer.insertAdjacentHTML('beforeend',`
-  <label for="preset36">Grafikos rinkinys</label>
-  <select id="preset36"><option>Žema</option><option>Balansuotas</option><option>Aukštas</option><option disabled>Individualus</option></select>
-  <label for="resolution36">Raiška ir matomumas</label>
-  <select id="resolution36"><option>Žema</option><option>Vidutinė</option><option>Aukšta</option></select>
+  <label for="preset36">Graphics Preset</label>
+  <select id="preset36"><option>Low</option><option>Balanced</option><option>High</option><option disabled>Custom</option></select>
+  <label for="resolution36">Resolution & View Distance</label>
+  <select id="resolution36"><option>Low</option><option>Medium</option><option>High</option></select>
   <div id="features36"></div>`)
  const quality=mixer.querySelector('#preset36'),resolution=mixer.querySelector('#resolution36'),checks={}
  function syncOptions(){
@@ -43,12 +53,27 @@ const hud296=(()=>{
    localStorage.setItem('graphics34',graphics34)
    localStorage.setItem('features36',JSON.stringify(fx36))
   }catch{}
-  refresh36()
   if(rebuild)world?.invalidate()
  }
- for(const [k,title] of Object.entries(options36)){
+ const hint=document.createElement('div')
+ hint.id='graphicHint39';hint.hidden=true;document.body.append(hint)
+ function explain(el,text){
+  function show(){
+   hint.textContent=text;hint.hidden=false
+   const rect=el.getBoundingClientRect()
+   hint.style.left=Math.max(6,Math.min(innerWidth-hint.offsetWidth-6,rect.right+9))+'px'
+   hint.style.top=Math.max(6,Math.min(innerHeight-hint.offsetHeight-6,rect.bottom+3))+'px'
+  }
+  el.onmouseenter=el.onfocusin=show
+  el.onmouseleave=el.onfocusout=()=>{hint.hidden=true}
+ }
+ mixer.onscroll=()=>{hint.hidden=true}
+ explain(quality,'Pritaiko paruoštą grafikos rinkinį. Pakeitus parinktis rankiniu būdu rodoma „Custom“.')
+ explain(resolution,'Keičia vaizdo raišką, žemės tekstūrų kokybę ir matomą atstumą.')
+ for(const [k,[title,description]] of Object.entries(options36)){
   const label=document.createElement('label'),input=checks[k]=document.createElement('input')
   input.type='checkbox';input.onchange=()=>change(graphics34,{[k]:input.checked})
+  explain(label,description);input.setAttribute("aria-description",description)
   label.append(title,input);mixer.querySelector('#features36').append(label)
  }
  quality.onchange=()=>change(quality.selectedIndex,preset36(quality.selectedIndex))
@@ -88,8 +113,8 @@ const hud296=(()=>{
   if(station)station.volume=radio.value/100*level
  }
  slider.oninput=()=>{apply();try{localStorage.setItem('gain296',slider.value)}catch{}}
- function hide(){mixer.hidden=true;icon.setAttribute('aria-expanded','false')}
- icon.onclick=()=>{allowSound();mixer.hidden=!mixer.hidden;icon.setAttribute('aria-expanded',String(!mixer.hidden))}
+ function hide(){hint.hidden=true;mixer.hidden=true;icon.setAttribute('aria-expanded','false')}
+ icon.onclick=()=>{hint.hidden=true;allowSound();mixer.hidden=!mixer.hidden;icon.setAttribute('aria-expanded',String(!mixer.hidden))}
  document.addEventListener('pointerdown',e=>{if(!icon.contains(e.target)&&!mixer.contains(e.target))hide()},true)
  slider.onkeydown=e=>e.stopPropagation()
  document.addEventListener('keydown',e=>{

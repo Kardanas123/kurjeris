@@ -166,14 +166,14 @@ const liveDrivers=(()=>{
     p.angle=Math.PI/2-p.a
     let m=models.get(p.id)
     if(!m){
-     const obj=model.clone(true),body=track36(T,paint.clone(),'paint'),pin=new T.MeshBasicMaterial({color:p.color})
+     const obj=model.clone(true),body=paint.clone(),pin=new T.MeshBasicMaterial({color:p.color})
      body.color.set(p.color)
      obj.traverse(n=>{if(n.material===paint)n.material=body})
      const arrow=new T.Mesh(marker,pin)
      arrow.rotation.z=Math.PI;arrow.position.y=2.65;obj.add(arrow)
      scene.add(obj);m={obj,body,pin};models.set(p.id,m)
     }
-    skin33(m.obj,p.vehicle);m.obj.visible=!tour&&Math.hypot(p.x-car.x,p.z-car.y)<300
+    skin33(m.obj,p.vehicle);m.obj.visible=!tour&&Math.hypot(p.x-car.x,p.z-car.y)<150&&!behind39(p.x,p.z,32)
     if(!m.obj.visible)continue
     m.obj.position.set(p.x,height(p.x,p.z)+.017,p.z)
     m.obj.rotation.set(0,-p.a,0);roll(m.obj,p)

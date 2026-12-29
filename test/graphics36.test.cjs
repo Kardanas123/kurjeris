@@ -9,7 +9,7 @@ function load(settings={},mobile=false){
 }
 test('graphics presets and previous user settings',()=>{
  assert.ok(Object.values(load({},true).fx36).every(v=>!v))
- assert.equal(Object.values(load().fx36).filter(Boolean).length,5)
+ assert.equal(Object.values(load().fx36).filter(Boolean).length,3)
  assert.ok(Object.values(load({graphics34:'2'}).fx36).every(Boolean))
 })
 test('custom effects load independently of resolution, invalid data falls back',()=>{
@@ -23,7 +23,7 @@ test('custom effects load independently of resolution, invalid data falls back',
 })
 
 test('additional effects are optional and preserved on low resolution',()=>{
- const keys=['wind','grass','noise','normals','rough','detail','ao','shadows','leaves','sky','spray','blur']
+ const keys=['wind','grass','noise','normals','rough','ao','shadows','spray','blur']
  const high=load({graphics34:'2'}).fx36
  for(const key of keys){
   assert.equal(high[key],true)
@@ -31,11 +31,7 @@ test('additional effects are optional and preserved on low resolution',()=>{
   assert.deepEqual(Object.keys(custom.fx36).filter(k=>custom.fx36[k]),[key])
  }
 })
-test('sky retains HDR values and fades at night',()=>{
- const code=require('node:fs').readFileSync(require('node:path').join(__dirname,'../public/game/visual36.js'),'utf8')
- const sky=vm.runInNewContext('('+code.slice(code.indexOf('function sky37'),code.indexOf('function lighting37'))+')')
- const T={DataTexture:class {constructor(data){this.data=data}}}
- const peak=day=>sky(T,day,0).data.reduce((max,x,i)=>i%4===3?max:Math.max(max,x),0)
- assert.ok(peak(1)>1)
- assert.ok(peak(0)<1)
+test('retired options are ignored in saved settings',()=>{
+ const settings=load({features36:'{"sky":true,"leaves":true,"paint":true,"detail":true,"stucco":true}'})
+ for(const key of ['sky','leaves','paint','detail','stucco'])assert.equal(settings.fx36[key],undefined)
 })

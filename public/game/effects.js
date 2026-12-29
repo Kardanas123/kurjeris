@@ -74,18 +74,16 @@ function wetAsphalt(T,map,shared){
  s.fragmentShader='varying vec3 world17; uniform vec3 soil37; uniform sampler2D mirrorMap; uniform mat4 mirrorMatrix; uniform float mirrorAmount; uniform sampler2D skyNoise; uniform vec4 climate17; uniform vec3 skyTint,sunVec;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
  #include <roughnessmap_fragment>
  float road36=(1.-smoothstep(.15,.32,diffuseColor.g))*(1.-smoothstep(.028,.09,abs(diffuseColor.g-diffuseColor.b)));
- float mud37=smoothstep(.008,.075,diffuseColor.r-diffuseColor.b)*(1.-smoothstep(.26,.55,diffuseColor.g));
  float grit37=texture2D(skyNoise,world17.xz*.19).r;
- diffuseColor.rgb*=1.+soil37.x*(grit37-.5)*(.13+.32*mud37);
+ diffuseColor.rgb*=1.+soil37.x*(grit37-.5)*(.08+.07*road36);
  roughnessFactor=mix(roughnessFactor,.18+.12*roughnessFactor,road36*climate17.z*soil37.z);
- roughnessFactor=mix(roughnessFactor,.29+.57*grit37,mud37*climate17.z*soil37.y);
  `).replace('#include <normal_fragment_maps>',`
  #ifdef USE_NORMALMAP
   vec3 flat37=normal;
  #endif
  #include <normal_fragment_maps>
  #ifdef USE_NORMALMAP
-  normal=normalize(mix(flat37,normal,.28+.72*mud37));
+  normal=normalize(mix(flat37,normal,.19*road36));
  #endif
  `).replace('#include <opaque_fragment>',`
  vec2 p17=world17.xz;
@@ -106,7 +104,7 @@ function wetAsphalt(T,map,shared){
   vec2 uv36=q.xy/max(.001,q.w)*.5+.5+(n17-.5)*.021;
   vec2 border=min(uv36,1.-uv36);
   float mask=smoothstep(.0,.08,min(border.x,border.y))*step(.001,q.w);
-  vec2 spread37=vec2(.0015+.005*abs(n17.x-.5),.004+.009*(1.-n17.y));
+  vec2 spread37=vec2(.0015+.005*abs(n17.x-.5),.002+.004*(1.-n17.y));
   vec3 reflected37=texture2D(mirrorMap,uv36).rgb*.5+
    .25*(texture2D(mirrorMap,uv36+spread37).rgb+texture2D(mirrorMap,uv36-spread37).rgb);
   refl=mix(refl,reflected37,mask*mirrorAmount*.87);

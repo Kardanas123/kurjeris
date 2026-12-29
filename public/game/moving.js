@@ -69,6 +69,7 @@ function cityTraffic(T,scene,height){
     }
    }
    if(!panels.paused&&!(c.air>1.3)&&dist(c)<9)vehicleImpact(c,dt)
+   if(behind39(c.x,c.z,35))continue
    const dx=Math.sin(c.angle),dz=Math.cos(c.angle),h=height(c.x,c.z),pitch=Math.atan2(height(c.x+dx,c.z+dz)-height(c.x-dx,c.z-dz),2)
    if(c.i===6){
     const a=c.trailerAngle??c.angle,u=c.x-1.6*dx-4.55*Math.sin(a),w=c.z-1.6*dz-4.55*Math.cos(a)
