@@ -7,6 +7,39 @@ const ramygalos65Neighbours = new Set([
  '377.1,1260.4', '424.5,1246.1', '473.9,1231.8', // Blocks beyond the south courtyard
 ])
 
+const ramygalos65Sections = 5
+// Existing driveways and through paths are already in city.js. These local
+// surfaces follow ORT10LT; the doorway connections use the modeled positions.
+const ramygalos65Paths = (() => {
+ const [x,z]=[330.4,1194.5],dx=89.4,dz=-24.2
+ const length=Math.hypot(dx,dz)
+ const point=(fraction,offset)=>[x+dx*fraction+dz*offset/length,z+dz*fraction-dx*offset/length]
+ const paths=[
+  ['p','',[[320,1199.4],point(0,2.4),point(1,2.4),[425.9,1179.6]]],
+ ]
+ for(let i=0;i<ramygalos65Sections;i++){
+  const fraction=(i+.5)/ramygalos65Sections
+  paths.push(['p','',[point(fraction,2.4),point(fraction,.2)]])
+ }
+ return paths
+})()
+
+const ramygalos65YardSurfaces = [
+ ['parking',[[331.8,1183.2],[337.3,1178.4],[343.8,1176.3],[347.1,1175.7],
+  [348.4,1178.7],[336,1183.5]],{markings:'no'}],
+ ['parking',[[357.3,1174.6],[360.2,1169.9],[370.3,1165.8],[383.4,1162.7],
+  [387,1164.8],[384.7,1166.3],[373,1170.3],[362,1174]],{markings:'no'}],
+ ['parking',[[387.6,1247],[386.3,1240.9],[398.6,1236.6],[410.9,1232.2],
+  [415.6,1234],[417,1240.1],[402.2,1245.5],[392,1248.5]],{markings:'no'}],
+ ['yard_paving',[[371,1211.7],[385.8,1207.5],[389.1,1219.9],[373.7,1224.1]],{}],
+]
+
+// Representative cars within the pockets visible from above.
+const ramygalos65ParkedBays = [
+ [340.3,1179.4,.51], [363.8,1170.2,.36], [373,1167.3,.36],
+ [391.5,1244,.3], [399,1241.6,.3], [410.3,1237.2,.3],
+].map(([x,z,angle],i)=>({x,z,angle,i:i%5,v:0,empty:i===1||i===4}))
+
 function ramygalos65Model(T, outline, height, material){
  const corners=outline.slice(0,-1).map(([x,z])=>new T.Vector2(x,z))
  if(corners.length!==4)return null
@@ -52,7 +85,7 @@ function ramygalos65Model(T, outline, height, material){
  for(const v of [0,depth-.2])box(0,roof,v,length,roof+.42,v+.2,'metal')
  for(const u of [0,length-.2])box(u,roof,0,u+.2,roof+.42,depth,'metal')
  // Long elevations have separate window and enclosed balcony volumes.
- const sections=5, section=length/sections
+ const sections=ramygalos65Sections,section=length/sections
  for(const courtyard of [true,false]){
   const face=courtyard?0:depth, out=courtyard?-1:1
   function panel(x0,y0,x1,y1,offset,color,thickness=.025){

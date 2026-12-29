@@ -88,6 +88,7 @@ for(const o of routes){
  }
 }
 parkedBays.push(...klaipedos92.bays)
+parkedBays.push(...ramygalos65ParkedBays)
 function lanePaint(g,o){
  const n=o.lanes,t=o.t
  if(o.k=='s'||n<2||t.lane_markings=='no'||t.junction=='roundabout'||(o.a>435&&o.d<485&&o.b<204&&o.e> -32))return

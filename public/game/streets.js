@@ -237,7 +237,7 @@ sq([267,132,309,146,306,159,368,172,412,177,457,173,515,168,545,153,548,139,560,
  }
 }
 
-for(let [k,p,t] of extras){
+for(let [k,p,t] of extras.concat(ramygalos65YardSurfaces)){
  if(k=='road'||k=='building'){lines.set(lineKey(p),t);continue}
  if(k=='crossing'||k=='traffic_signals'){signs.push({p,k});continue}
  let path=new Path2D(),a=Infinity,b=a,d=-a,e=d,angle=0,len=0
@@ -325,6 +325,9 @@ function streets(g,X,Y,W,H,z,r,visible,layer,game,paintKatedros){
  for(let l of (visible.items?.(lots)??lots))if(visible(l)&&['wood','industry','court'].includes(l.k)){g.fillStyle={wood:'#20493682',industry:'#c9bfaaa6',court:'#40876c'}[l.k];g.fill(l.path)}
  }
  paintKatedros?.(g,visible)
+ if(show('p'))for(const lot of visible.items?.(lots)??lots)if(lot.k==='yard_paving'&&visible(lot)){
+  g.fillStyle=slab;g.fill(lot.path)
+ }
  const ink=[null,asphalt,slab,'#b19e80',grass]
  if(show('s')){
  const bounds=new Path2D()
@@ -345,7 +348,7 @@ function streets(g,X,Y,W,H,z,r,visible,layer,game,paintKatedros){
  if(show('s'))for(let l of (visible.items?.(lots)??lots))if(visible(l)&&(l.k=='parking'||l.k=='plaza')){
  g.fillStyle=l.k=='plaza'?square:l.t.surface=='paving_stones'?brick:asphalt;g.fill(l.path)
  if(l.k=='plaza')continue
- g.fillStyle='#8993a223';g.fill(l.path);if(game&&!klaipedos92.isLot(l))bays32(g,l)
+ g.fillStyle='#8993a223';g.fill(l.path);if(game&&l.t.markings!=='no'&&!klaipedos92.isLot(l))bays32(g,l)
 
  }
  if(game&&typeof gardenPaint32==='function')gardenPaint32(g,X,Y,W/z/2,H/z/2)
