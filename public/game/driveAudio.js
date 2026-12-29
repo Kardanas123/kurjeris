@@ -12,7 +12,7 @@ function motorSound(cars){
  },null)
  sportMotor(ac,volume,t,nearbyVetra?.c,car)
  const drivingVetra=garage33.id===4
- const throttle=keys.KeyW||keys.ArrowUp?1:0
+ const throttle=clip(car.throttle||0,0,1)
  playerSportMotor(ac,volume,t,drivingVetra?{id:'local',x:car.x,z:car.y,v:car.v,angle:Math.PI/2-car.a}:null,car,throttle)
  if(!hybridVoice)hybridVoice=hybridDrive(ac,volume)
  hybridVoice(drivingVetra)

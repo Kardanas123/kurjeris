@@ -96,18 +96,24 @@ function vetraView(T,scene){
  return {begin,show}
 }
 
-// These are acoustic gears. Use separate thresholds in each direction so
-// small changes in speed do not keep retriggering a shift.
-const vetraGears=[
- {ratio:1,up:11.5,down:0},
- {ratio:1.36,up:19,down:8.5},
- {ratio:1.76,up:24,down:15.5},
- {ratio:2.16,up:Infinity,down:20.5}
-]
-function vetraGear(gear,speed){
- if(!gear)gear=1
- while(speed>=vetraGears[gear-1].up)gear++
- while(gear>1&&speed<vetraGears[gear-1].down)gear--
+// Eclipse GSX-inspired ratios for the sound. The driving physics keep their
+// existing power curve, while engine speed follows the wheels and gear.
+const vetraRatios=[3.083,1.684,1.115,.833,.666]
+const vetraRpmPerSpeed=60*4.87/(2*Math.PI*.323)
+function vetraRpm(gear,speed){
+ return vetraRpmPerSpeed*speed*vetraRatios[gear-1]
+}
+function vetraGear(gear,speed,load,acceleration){
+ const upRpm=3300+3400*load
+ if(!gear){
+  gear=1
+  while(gear<vetraRatios.length&&vetraRpm(gear,speed)>=upRpm)gear++
+  return gear
+ }
+ const rpm=vetraRpm(gear,speed)
+ const downRpm=load>.76?2700:acceleration< -1.15?2150:1500
+ if(gear>1&&rpm<downRpm&&vetraRpm(gear-1,speed)<5900)return gear-1
+ if(gear<vetraRatios.length&&acceleration>=-.82&&rpm>=upRpm&&vetraRpm(gear+1,speed)>downRpm+260)return gear+1
  return gear
 }
 
@@ -143,8 +149,9 @@ function playVetraPop(ac,filter,t,level,doppler){
 // if it slows down, stops or changes direction during a pass.
 function vetraAudio(){
  let voice,buffer,loading=false,retry=0
- let id,gear=0,lastSpeed,lastTime,shiftAt=-Infinity,shift=0,lastPop=-Infinity
- return function update(ac,output,t,c,listener,throttle=0){
+ let id,gear=0,lastSpeed,lastTime,shiftAt=-Infinity,shift=0,lastPop=-Infinity,load=0
+ let gasHeld=0,holdGearUntil=0
+ return function update(ac,output,t,c,listener,throttle){
   const x=c?c.x-listener.x:0,z=c?c.z-listener.y:0,d=Math.hypot(x,z)
   if(!c||c.wreck||d>126){
    if(voice){voice.gain.gain.setTargetAtTime(0,t,.045);voice.src.stop(t+.24);voice=null}
@@ -169,11 +176,20 @@ function vetraAudio(){
   }
   const {src,gain,pan,filter}=voice,v=Math.abs(c.v)
   if(id!==c.id||lastTime===undefined||t-lastTime>.5){
-   id=c.id;gear=0;lastSpeed=v;lastTime=t;shiftAt=-Infinity;shift=0;lastPop=-Infinity
+   id=c.id;gear=0;lastSpeed=v;lastTime=t;shiftAt=-Infinity;shift=0;lastPop=-Infinity;load=throttle??0
+   gasHeld=0;holdGearUntil=0
   }
-  const acceleration=(v-lastSpeed)/Math.max(t-lastTime,.025)
-  const load=Math.max(throttle,clip(acceleration/4,0,1))
-  const nextGear=vetraGear(gear,v)
+  const elapsed=t-lastTime
+  const acceleration=(v-lastSpeed)/Math.max(elapsed,.025)
+  const requestedLoad=throttle??clip(.16+acceleration/3.15,0,1)
+  load+=(requestedLoad-load)*(1-Math.exp(-elapsed/(requestedLoad>load?.17:.44)))
+  const lifted=gasHeld>=.24&&throttle<=.1&&!listener.brake56
+  const overrunPop=lifted&&gear>0&&vetraRpm(gear,v)>=5200&&t-shiftAt>.3
+  if(lifted)holdGearUntil=t+.64
+  if(throttle>=.72)gasHeld+=elapsed
+  else if(throttle<=.1||throttle===undefined)gasHeld=0
+  let nextGear=t-shiftAt<.64?gear:vetraGear(gear,v,load,acceleration)
+  if(gear&&nextGear>gear&&t<holdGearUntil&&throttle<=.1)nextGear=gear
   const change=gear?Math.sign(nextGear-gear):0
   if(change){shift=change;shiftAt=t}
   gear=nextGear
@@ -182,15 +198,20 @@ function vetraAudio(){
   const radial=((Math.sin(c.angle)*c.v-dx*listener.v)*x+(Math.cos(c.angle)*c.v-dz*listener.v)*z)/Math.max(d,1)
   const doppler=343/(343+clip(radial,-75,75))
   const sinceShift=t-shiftAt
-  const blip=shift<0?.29*Math.exp(-sinceShift/.19):0
-  const rpm=.49+.09*v/vetraGears[gear-1].ratio+.16*load+blip
-  src.playbackRate.setTargetAtTime(rpm*doppler,t,sinceShift<.19?.065:.135)
+  const blip=shift<0?.15*Math.exp(-sinceShift/.19):0
+  const launch=gear===1?850*load*Math.max(0,1-v/7):0
+  const rpm=Math.min(7100,Math.max(880+launch,vetraRpm(gear,v)))
+  const pitch=.27+.73*rpm/3600+blip
+  src.playbackRate.setTargetAtTime(pitch*doppler,t,sinceShift<.19?.065:.135)
   const distanceGain=(1-d/127)/(1+(d/20)**1.5)
   const lift=shift>0&&sinceShift<.18?.8:1
   const exhaust=(.21+.69*Math.min(1,v/18)+.05*load+.22*blip)*lift
   gain.gain.setTargetAtTime(exhaust*distanceGain,t,.065)
-  const popChance=change>0&&load>=.66?.35:change<0&&acceleration< -1.15&&throttle<.4?.28:0
-  if(popChance&&d<70&&t-lastPop>1.1&&Math.random()<popChance){
+  const popChance=change>0&&load>=.66?.35:change<0&&acceleration< -1.15&&(throttle??0)<.4?.28:0
+  if(overrunPop&&d<70&&t-lastPop>.55){
+   playVetraPop(ac,filter,t+.11,.57*distanceGain,doppler*.90)
+   lastPop=t
+  }else if(popChance&&d<70&&t-lastPop>1.1&&Math.random()<popChance){
    playVetraPop(ac,filter,t+.045,.29*distanceGain,doppler)
    lastPop=t
   }

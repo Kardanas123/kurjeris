@@ -234,3 +234,24 @@ test('opposing-lane pass waits for oncoming cars and rejects a short straight',(
  assert.equal(attempt(c,[]),undefined)
  assert.ok(attempt(setup(),[]))
 })
+
+test('the five sound gears hold higher RPM under throttle and downshift when slowing',()=>{
+ const fs=require('node:fs'),vm=require('node:vm')
+ const source=fs.readFileSync(require.resolve('../public/game/vetra.js'),'utf8')
+ const selectGear=vm.runInNewContext(source+'\nvetraGear')
+ function shifts(load){
+  let gear=1
+  const changes=[]
+  for(let kmh=1;kmh<=238;kmh++){
+   const next=selectGear(gear,kmh/3.6,load,2)
+   if(next!==gear)changes.push(kmh)
+   gear=next
+  }
+  return changes
+ }
+ assert.deepEqual(shifts(1),[55,100,151,202])
+ assert.deepEqual(shifts(0),[27,49,75,100])
+ assert.equal(selectGear(2,86/3.6,1,1),2)
+ assert.equal(selectGear(3,46/3.6,0,-3),2)
+ assert.equal(selectGear(4,78/3.6,1,1),3)
+})
