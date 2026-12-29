@@ -106,7 +106,7 @@ function opposingRight(left,right){
    else if(exit)c.passed=(c.passed||0)+1
    return
   }
-  if(c.vetra&&(c.merge||c.vetra.fast||c.track)||Math.random()>.43)return
+  if(c.vetra&&(c.merge||c.vetra.fast||c.track||c.vetra.hold>0)||Math.random()>.43)return
   let chain=[],distance=-c.s,route=e.o
   for(let n=e;n&&n.o===route&&distance<65;n=n.next){
    chain.push(n);distance+=n.len
@@ -267,7 +267,7 @@ const grid=new Map()
    c.push=0;c.reverse=0
    let blocker=null
    if(c.vetra&&c.merge)vetra.guard(c,cars,players,services,activeWalkers,time)
-   if(!red&&!yielding&&!incidents)passMoving331(c,cars,players,services,activeWalkers,time,target)
+   if(!red&&!yielding&&!incidents&&!(c.vetra?.hold>0))passMoving331(c,cars,players,services,activeWalkers,time,target)
    if(incidents&&!yielding&&!red&&!c.merge&&!c.overtake&&!c.turn&&!e.o.ring){
     const road=e.planned?{...e,offsets:e.o.sets[e.dir].tracks}:e
     const lane=e.planned&&Math.abs(road.offsets[1]-e.offsets[0])<.1?1:e.planned?0:c.track
@@ -428,12 +428,14 @@ const grid=new Map()
   return cars
  }
  tick.summonVetra=(player,players)=>{
-  if(cars.some(c=>c.vetra))return 'active'
-  if(cars.length>=180)return 'busy'
-  const guest=vetra.summon(player,players,cars,edges,locate,lanePoint)
+  const current=cars.findIndex(c=>c.vetra)
+  if(current>=0&&players.some(p=>Math.hypot(cars[current].x-p.x,cars[current].z-p.y)<145))return 'active'
+  if(current<0&&cars.length>=180)return 'busy'
+  const guest=vetra.summon(player,players,cars,edges,locate,vehiclePhase)
   if(!guest)return 'noRoad'
   guest.id=++serial
-  cars.push(guest)
+  if(current>=0)cars[current]=guest
+  else cars.push(guest)
   return 'spawned'
  }
  return tick

@@ -103,7 +103,7 @@ const panels=(()=>{
   clearTimeout(summonTimer)
   summon.disabled=false
   const messages={
-   spawned:'„Vėtra“ iškviesta!',active:'„Vėtra“ jau mieste.',noRoad:'Nėra laisvos vietos. Pabandyk platesnėje gatvėje.',
+   spawned:'„Vėtra“ iškviesta!',active:'„Vėtra“ jau mieste.',noRoad:'Šalia nėra laisvos juostos pravažiuoti. Pabandyk platesnėje gatvėje.',
    busy:'Pabandyk dar kartą po kelių sekundžių.',denied:'Reikia administratoriaus teisių.',
    offline:'Prisijunk prie žaidimo ir sėsk į automobilį.',timeout:'Serveris neatsakė.'
   }

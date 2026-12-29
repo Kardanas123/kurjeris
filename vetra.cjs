@@ -71,40 +71,55 @@ function guard(c,cars,players,services,walkers,time){
  c.track=1-c.track;c.back331=!!c.track
  c.signal=-Math.sign(m.shift);c.changing=time+1;c.cool331=time+4
 }
-// Prefer a through lane that actually reaches the caller, including across
-// short street segments. A nearby parallel road may lead away from them.
-function summon(p,players,cars,edges,locate,lanePoint){
+// Use a lane that stays clear of the caller and continues past them.
+function summon(p,players,cars,edges,locate,phase){
  let best,score=Infinity
- for(const e of edges){
-  if(!e.next||e.len<9||e.o.ring||e.o.taper||e.limit<8)continue
-  const u=p.x-e.a[0],w=p.y-e.a[1],ahead=u*e.dx+w*e.dz
-  if(ahead<35||ahead>e.len+110||Math.abs(u*e.dz-w*e.dx)>45)continue
-  const s=Math.max(3,Math.min(e.len-4,ahead-75))
-  if(e.stop&&e.len-s<e.stop+22)continue
-  const dual=e.offsets[0]-e.offsets[1]>=2.6
-  const c={e,s,track:dual?1:0,i:0,indicator:0,v:Math.min(14,e.limit),vetra:{left:22,fast:true}}
-  locate(c)
-  const distance=Math.hypot(c.x-p.x,c.z-p.y)
-  if(distance<40||distance>110)continue
-  for(let n=e,d=-s;n&&d<140;d+=n.len,n=n.next){
-   const t=Math.max(0,Math.min(n.len,(p.x-n.a[0])*n.dx+(p.y-n.a[1])*n.dz))
-   if(d+t<30)continue
-   const gap=Math.hypot(n.a[0]+t*n.dx-p.x,n.a[1]+t*n.dz-p.y)
-   if(gap>Math.max(14,n.o.width/2+6))continue
-   const alignment=Math.cos(p.a)*n.dx+Math.sin(p.a)*n.dz
-   const rank=gap+Math.abs(distance-75)*.18+(1-alignment)*15+(dual?0:4)+(e.stop?8:0)
-   if(rank>=score)continue
-   const gapToLane=i=>{
-    const [x,z]=lanePoint(n,t,i)
-    return Math.hypot(x-p.x,z-p.y)
+ const services=[...(cars.tows||[]),...(cars.patrols||[])]
+ const parked=cars.filter(c=>c.wreck||c.park?.phase===2)
+ for(const edge of edges){
+  if(!edge.next||edge.len<8||edge.o.ring||edge.o.taper||edge.limit<8)continue
+  const dx=p.x-edge.a[0],dz=p.y-edge.a[1],ahead=dx*edge.dx+dz*edge.dz
+  if(ahead<20||ahead>edge.len+100||Math.abs(dx*edge.dz-dz*edge.dx)>42)continue
+  const s=Math.max(2,Math.min(edge.len-4,ahead-64))
+  if(edge.stop&&edge.len-s<edge.stop+12)continue
+  const tracks=edge.offsets[0]-edge.offsets[1]>=2.6?[0,1]:[0]
+  for(const track of tracks){
+   const start={e:edge,s,track,i:0,indicator:0,v:Math.min(14,edge.limit),vetra:{left:22,fast:true}}
+   locate(start)
+   const distance=Math.hypot(start.x-p.x,start.z-p.y)
+   if(distance<24||distance>100)continue
+   if(players.some(q=>Math.hypot(q.x-start.x,q.y-start.z)<22)||
+      cars.some(q=>Math.hypot(q.x-start.x,q.z-start.z)<18)||
+      services.some(q=>Math.hypot(q[1]-start.x,q[2]-start.z)<20))continue
+
+   let nearest=Infinity,at=-1,alignment=0,after=-1,signals=0,blocked=false
+   for(let e=edge,run=-s;e&&run<130;run+=e.len,e=e.next){
+    const from=Math.max(0,-run),end=Math.min(e.len,130-run)
+    const steps=Math.max(1,Math.ceil((end-from)/2))
+    for(let i=0;i<=steps;i++){
+     const along=from+(end-from)*i/steps
+     const sample={e,s:along,track}
+     locate(sample)
+     const gap=Math.hypot(sample.x-p.x,sample.z-p.y),travel=run+along
+     // Leave room for the traffic brake envelope around stationary vehicles.
+     if(gap<2.8||parked.some(q=>Math.hypot(q.x-sample.x,q.z-sample.z)<2.8)){
+      blocked=true
+      break
+     }
+     if(gap<nearest){
+      nearest=gap;at=travel;after=travel
+      alignment=Math.cos(p.a)*Math.sin(sample.angle)+Math.sin(p.a)*Math.cos(sample.angle)
+     }else after=travel
+     if(nearest<=8&&after-at>=13)break
+    }
+    if(blocked||nearest<=8&&after-at>=13)break
+    if(e.stop)signals+=phase(e.dx,e,track)===2?3:16
    }
-   const candidate={...c,track:dual&&gapToLane(1)>=gapToLane(0)?1:0}
-   locate(candidate)
-   const {x,z}=candidate
-   if(players.some(q=>Math.hypot(q.x-x,q.y-z)<24)||cars.some(q=>Math.hypot(q.x-x,q.z-z)<18))continue
-   if([...(cars.tows||[]),...(cars.patrols||[])].some(q=>Math.hypot(q[1]-x,q[2]-z)<20))continue
-   candidate.vetra.hold=d+t+12
-   best=candidate;score=rank
+   if(blocked||at<16||nearest>8||after-at<13)continue
+   const rank=nearest+(1-alignment)*5+Math.abs(distance-60)*.15+signals
+   if(rank>=score)continue
+   start.vetra.hold=at+13
+   best=start;score=rank
   }
  }
  return best

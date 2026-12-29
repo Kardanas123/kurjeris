@@ -103,3 +103,24 @@ test('admin summon bypasses the timer and passes a stationary caller on Vakarin�
  }
  assert.ok(passed)
 })
+
+test('summon follows a lane past the caller on J. Basanavičiaus g.',()=>{
+ const tick=simulation()
+ const p={id:100,x:470,y:50,a:Math.PI/2,v:0}
+ assert.equal(tick.summonVetra(p,[p]),'spawned')
+ let closest=Infinity
+ for(let i=0;i<220;i++){
+  const guest=tick([p],i*.06,.06,()=>{}).find(c=>c.vetra)
+  if(guest)closest=Math.min(closest,Math.hypot(guest.x-p.x,guest.z-p.y))
+ }
+ assert.ok(closest<8,`Closest approach was ${closest} m`)
+})
+
+test('summon can bring the coupe back when it is outside everyone’s view',()=>{
+ const tick=simulation(),p={id:100,x:-2791.7,y:250,a:-Math.PI/2,v:0}
+ const cars=tick([],0,.06,()=>{})
+ cars.push({...coupe(),x:10008,z:10004.875})
+ assert.equal(tick.summonVetra(p,[p,{x:10000,y:10000}]),'active')
+ assert.equal(tick.summonVetra(p,[p]),'spawned')
+ assert.equal(cars.filter(c=>c.vetra).length,1)
+})
