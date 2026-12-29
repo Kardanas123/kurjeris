@@ -5,6 +5,8 @@ const panels=(()=>{
  <form><label>Laikas<input type="time" required id="time29"></label>
  <label>Oras<select id="sky29"><option>Automatinis</option><option>Giedra</option><option>Lietus</option><option>Perkūnija</option><option>Rūkas</option></select></label>
  <button class="apply29">Taikyti visiems</button></form><output id="saved29"></output>
+ <button id="summonVetra" type="button">Iškviesti „Vėtrą“</button>
+ <output id="vetraStatus" aria-live="polite"></output>
  <div id="options29"><strong>Mano žemėlapis</strong></div>
  <button id="open29">Atverti žemėlapį</button>
  <button id="freeCam34" type="button">Free-cam · Laisva kamera</button>
@@ -33,6 +35,7 @@ const panels=(()=>{
   $('time29').value=[Math.floor(env.minutes/60),Math.floor(env.minutes%60)].map(n=>String(n).padStart(2,'0')).join(':')
   $('sky29').selectedIndex=env.override
   $('saved29').textContent=''
+  if(!summon.disabled)vetraStatus.textContent=''
   panel.showModal()
   return true
  }
@@ -94,6 +97,26 @@ const panels=(()=>{
   range=flight.height/Math.cos(a)
   X=flight.x+dx*range*Math.sin(a);Y=flight.y+dy*range*Math.sin(a)
  }
+ const summon=$('summonVetra'),vetraStatus=$('vetraStatus')
+ let summonTimer
+ function vetraResult(status){
+  clearTimeout(summonTimer)
+  summon.disabled=false
+  const messages={
+   spawned:'„Vėtra“ iškviesta!',active:'„Vėtra“ jau mieste.',noRoad:'Nėra laisvos vietos. Pabandyk platesnėje gatvėje.',
+   busy:'Pabandyk dar kartą po kelių sekundžių.',denied:'Reikia administratoriaus teisių.',
+   offline:'Prisijunk prie žaidimo ir sėsk į automobilį.',timeout:'Serveris neatsakė.'
+  }
+  vetraStatus.textContent=messages[status]||'Iškviesti nepavyko.'
+  if(status==='spawned'&&panel.open)panel.close()
+ }
+ summon.onclick=()=>{
+  if(!entry.admin||!driving||summon.disabled)return
+  if(!liveDrivers.send({summonVetra:true}))return vetraResult('offline')
+  summon.disabled=true
+  vetraStatus.textContent='Ieškoma laisvos vietos…'
+  summonTimer=setTimeout(()=>vetraResult('timeout'),6000)
+ }
  admin.onclick=showAdmin
  panel.querySelector('button').onclick=()=>panel.close()
  panel.querySelector('form').onsubmit=e=>{
@@ -152,7 +175,7 @@ const panels=(()=>{
    if(!e.repeat&&['KeyM','Escape'].includes(e.code))toggle()
   }
  },true)
- return {fly,get free(){return !!flight},blips,showAdmin,closeMap(){if(!map.hidden)toggle()},get mapOpen(){return !map.hidden},get paused(){return !!flight||!entry.active||panel.open||!map.hidden||tour},
+ return {fly,vetraResult,get free(){return !!flight},blips,showAdmin,closeMap(){if(!map.hidden)toggle()},get mapOpen(){return !map.hidden},get paused(){return !!flight||!entry.active||panel.open||!map.hidden||tour},
   unlock(){hud296.clear();admin.hidden=false},lock(){leave();admin.hidden=true;panel.close();if(tour)stopTour()},
   saved(ok){$('saved29').textContent=ok?'Pritaikyta visiems':'Nepavyko. Patikrink teises.'}}
 })()

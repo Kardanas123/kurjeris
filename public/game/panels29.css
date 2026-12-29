@@ -29,3 +29,7 @@ body #ride #exit,body.view29 #ride,body.view29 #scene,body.view29 #adminMenu29,.
 #now29 #radioLogo{position:static;transform:none;width:36px;height:36px;object-fit:contain}
 @media(any-pointer:coarse){#adminMenu29{left:50%;transform:translateX(-50%);top:98px;padding:7px 10px}}
 @media(max-width:540px){#adminMenu29{left:auto;right:8px;transform:none;top:100px}}
+
+#admin29 #summonVetra{color:#c6fa78;background:#203525;border-color:#96dd564d}
+#admin29 #summonVetra:hover{background:#30492b}
+#admin29 #summonVetra:disabled{opacity:.6;cursor:wait}

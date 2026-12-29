@@ -208,16 +208,18 @@ function createAccounts({env = process.env, db = createPool(env)} = {}) {
     }
   }
 
-  async function logWorldChange(key, details) {
+  async function logAdminAction(key, action, details) {
     const {rowCount} = await db.query(`
       INSERT INTO kurjeris.admin_logs (player_id, action, details)
-      SELECT id, 'set_world', $2::jsonb FROM (${sessionQuery}
-        AND s.token_hash = $1 AND p.is_admin) AS admin`, [key, JSON.stringify(details)])
+      SELECT id, $3, $2::jsonb FROM (${sessionQuery}
+        AND s.token_hash = $1 AND p.is_admin) AS admin`, [key, JSON.stringify(details), action])
     return rowCount === 1
   }
 
   return {
-    origin, route, authenticate, activeSessions, logWorldChange, db,
+    origin, route, authenticate, activeSessions, db,
+    logWorldChange: (key, details) => logAdminAction(key, 'set_world', details),
+    logVetraRequest: (key, details) => logAdminAction(key, 'request_vetra', details),
     cleanSessions: () => db.query('DELETE FROM kurjeris.sessions WHERE expires_at <= now()'),
     close: () => db.end()
   }

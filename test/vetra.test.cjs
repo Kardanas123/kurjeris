@@ -88,3 +88,18 @@ test('a late obstruction cancels a merge without a jump or a second reversal',()
  guard(c,[c],[{...driver,x:c.x+6,y:c.z}],[],[],1.06)
  assert.equal(c.track,0)
 })
+test('admin summon bypasses the timer and passes a stationary caller on Vakarinė g.',()=>{
+ const tick=simulation(),p={id:100,x:-2791.7,y:250,a:-Math.PI/2,v:0}
+ assert.equal(tick.summonVetra({...p,x:50000},[p]),'noRoad')
+ assert.equal(tick.summonVetra(p,[p]),'spawned')
+ assert.equal(tick.summonVetra(p,[p]),'active')
+ let passed=false
+ for(let i=0;i<130;i++){
+  const guests=tick([p],i*.06,.06,()=>{}).filter(c=>c.vetra)
+  assert.equal(guests.length,1)
+  const c=guests[0]
+  if(Math.abs(c.z-p.y)<5)assert.ok(Math.abs(c.x-p.x)>2.6)
+  if(c.z<p.y-10){passed=true;break}
+ }
+ assert.ok(passed)
+})

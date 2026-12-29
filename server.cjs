@@ -134,6 +134,24 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
     }
     if(ws.readyState===1)ws.send(JSON.stringify({saved:ok}))
   }
+  async function summonVetra(ws){
+    const reply=status=>{
+      if(ws.readyState===1)ws.send(JSON.stringify({vetraResult:status}))
+    }
+    if(ws.adminPending)return reply('busy')
+    if(!ws.pos)return reply('offline')
+    ws.adminPending=true
+    try{
+      const [x,y]=ws.pos
+      if(!await accounts.logVetraRequest(ws.sessionKey,{x,y}))return reply('denied')
+      if(ws.readyState!==1||!ws.pos)return reply('offline')
+      reply(world.summonVetra(ws))
+    }catch{
+      reply('error')
+    }finally{
+      ws.adminPending=false
+    }
+  }
   let next=0
   hub.on('connection',(ws,session)=>{
     ws.sessionKey=session.key
@@ -152,6 +170,10 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       try{p=JSON.parse(data.toString())}catch{return ws.terminate()}
       if(p&&typeof p==='object'&&Object.hasOwn(p,'setWorld')){
         void adminCommand(ws,p.setWorld)
+        return
+      }
+      if(p?.summonVetra===true){
+        void summonVetra(ws)
         return
       }
       if(Number.isSafeInteger(p?.ping55)){

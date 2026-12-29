@@ -71,4 +71,42 @@ function guard(c,cars,players,services,walkers,time){
  c.track=1-c.track;c.back331=!!c.track
  c.signal=-Math.sign(m.shift);c.changing=time+1;c.cool331=time+4
 }
-module.exports={visitor,pace,guard}
+// Prefer a through lane that actually reaches the caller, including across
+// short street segments. A nearby parallel road may lead away from them.
+function summon(p,players,cars,edges,locate,lanePoint){
+ let best,score=Infinity
+ for(const e of edges){
+  if(!e.next||e.len<9||e.o.ring||e.o.taper||e.limit<8)continue
+  const u=p.x-e.a[0],w=p.y-e.a[1],ahead=u*e.dx+w*e.dz
+  if(ahead<35||ahead>e.len+110||Math.abs(u*e.dz-w*e.dx)>45)continue
+  const s=Math.max(3,Math.min(e.len-4,ahead-75))
+  if(e.stop&&e.len-s<e.stop+22)continue
+  const dual=e.offsets[0]-e.offsets[1]>=2.6
+  const c={e,s,track:dual?1:0,i:0,indicator:0,v:Math.min(14,e.limit),vetra:{left:22,fast:true}}
+  locate(c)
+  const distance=Math.hypot(c.x-p.x,c.z-p.y)
+  if(distance<40||distance>110)continue
+  for(let n=e,d=-s;n&&d<140;d+=n.len,n=n.next){
+   const t=Math.max(0,Math.min(n.len,(p.x-n.a[0])*n.dx+(p.y-n.a[1])*n.dz))
+   if(d+t<30)continue
+   const gap=Math.hypot(n.a[0]+t*n.dx-p.x,n.a[1]+t*n.dz-p.y)
+   if(gap>Math.max(14,n.o.width/2+6))continue
+   const alignment=Math.cos(p.a)*n.dx+Math.sin(p.a)*n.dz
+   const rank=gap+Math.abs(distance-75)*.18+(1-alignment)*15+(dual?0:4)+(e.stop?8:0)
+   if(rank>=score)continue
+   const gapToLane=i=>{
+    const [x,z]=lanePoint(n,t,i)
+    return Math.hypot(x-p.x,z-p.y)
+   }
+   const candidate={...c,track:dual&&gapToLane(1)>=gapToLane(0)?1:0}
+   locate(candidate)
+   const {x,z}=candidate
+   if(players.some(q=>Math.hypot(q.x-x,q.y-z)<24)||cars.some(q=>Math.hypot(q.x-x,q.z-z)<18))continue
+   if([...(cars.tows||[]),...(cars.patrols||[])].some(q=>Math.hypot(q[1]-x,q[2]-z)<20))continue
+   candidate.vetra.hold=d+t+12
+   best=candidate;score=rank
+  }
+ }
+ return best
+}
+module.exports={visitor,pace,guard,summon}

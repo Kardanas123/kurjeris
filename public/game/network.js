@@ -36,6 +36,7 @@ const liveDrivers=(()=>{
     return
    }
    const msg=codec.unpack(raw);hud296.packet(e.data,msg.players?.length)
+   if(msg.vetraResult){panels.vetraResult(msg.vetraResult);return}
    if('saved' in msg){panels.saved(msg.saved);return}
    if(msg.player){
     if(msg.id){socket.visual56=msg.visual56;socket.fast=msg.fast55;hud296.data.rtt=null;self=msg.id;backoff=1000;connected=true}

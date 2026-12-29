@@ -54,5 +54,12 @@ module.exports=function world(hub){
    return {server,state,npcs,patrols:(cars.patrols||[]).filter(([,u,v])=>(x-u)**2+(y-v)**2<175**2),tows:(cars.tows||[]).filter(([,u,v])=>(x-u)**2+(y-v)**2<175**2)}
   }
  }
- return {command,setWorld,tick}
+ function summonVetra(ws){
+  const [x,y,a]=ws.pos
+  const players=[]
+  for(const client of hub.clients)if(client.pos&&client.readyState===1)
+   players.push({x:client.pos[0],y:client.pos[1]})
+  return step.summonVetra({x,y,a},players)
+ }
+ return {command,setWorld,tick,summonVetra}
 }

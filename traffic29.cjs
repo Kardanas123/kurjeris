@@ -169,7 +169,7 @@ const grid=new Map()
   if(m<1080)return 36
   return Math.round(28-16*(m-1080)/150)
  }
- return function tick(players,time,dt,beep,minutes=480){
+ function tick(players,time,dt,beep,minutes=480){
   env.elapsed=time
   if(!players.length){cars.length=0;rescue(cars,players,time,dt,()=>Infinity);return cars}
   const dist=c=>{let best=Infinity;for(const p of players)best=Math.min(best,(p.x-c.x)**2+(p.y-c.z)**2);return Math.sqrt(best)}
@@ -378,6 +378,10 @@ const grid=new Map()
    if(!target&&c.v<.4)c.v=0
    const travel=Math.min(c.v*dt,Math.max(0,room))
    if(travel<c.v*dt){c.v=0;c.acc=0}
+   if(c.vetra?.hold>0){
+    c.vetra.hold-=travel
+    if(c.vetra.hold<=0&&c.track)c.back331=true
+   }
    c.s+=travel-c.reverse
    while(c.e&&c.s>=c.e.len){c.s+= (c.advance||0)-c.e.len;c.advance=0;c.e=c.e.next;if(c.e)plan(c)}
    if(!c.e||dist(c)>235){cars.splice(i,1);continue}
@@ -423,4 +427,14 @@ const grid=new Map()
   rescue(cars,players,time,dt,dist,activeWalkers,vehiclePhase)
   return cars
  }
+ tick.summonVetra=(player,players)=>{
+  if(cars.some(c=>c.vetra))return 'active'
+  if(cars.length>=180)return 'busy'
+  const guest=vetra.summon(player,players,cars,edges,locate,lanePoint)
+  if(!guest)return 'noRoad'
+  guest.id=++serial
+  cars.push(guest)
+  return 'spawned'
+ }
+ return tick
 }

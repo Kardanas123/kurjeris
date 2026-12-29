@@ -77,6 +77,12 @@ test('accounts, sessions, WebSocket identity and admin authorization', {timeout:
     return reply
   }
 
+  function summon(ws) {
+    const reply = message(ws, data => 'vetraResult' in data)
+    ws.send(JSON.stringify({summonVetra: true}))
+    return reply
+  }
+
   const visitor = socket()
   const [, forbidden] = await once(visitor, 'unexpected-response')
   assert.equal(forbidden.statusCode, 401)
@@ -139,10 +145,15 @@ test('accounts, sessions, WebSocket identity and admin authorization', {timeout:
   assert.deepEqual(await command(driver), {saved: false})
   await db.query('UPDATE kurjeris.players SET is_admin = true WHERE id = $1', [player.id])
   assert.deepEqual(await command(driver), {saved: true})
+  driver.send(JSON.stringify([-2791.7, 250, -1.57, 0, 0]))
+  assert.deepEqual(await summon(driver), {vetraResult: 'spawned'})
+  assert.deepEqual(await summon(driver), {vetraResult: 'active'})
   await db.query('UPDATE kurjeris.players SET is_admin = false WHERE id = $1', [player.id])
   assert.deepEqual(await command(driver), {saved: false})
-  const {rows: logs} = await db.query('SELECT action, details, player_id FROM kurjeris.admin_logs')
-  assert.deepEqual(logs, [{action: 'set_world', details: {minutes: 720, weather: 2}, player_id: player.id}])
+  assert.deepEqual(await summon(driver), {vetraResult: 'denied'})
+  const {rows: logs} = await db.query('SELECT action, details, player_id FROM kurjeris.admin_logs ORDER BY id')
+  const request = {action: 'request_vetra', details: {x: -2791.7, y: 250}, player_id: player.id}
+  assert.deepEqual(logs, [{action: 'set_world', details: {minutes: 720, weather: 2}, player_id: player.id}, request, request])
 
   const disconnected = once(driver, 'close')
   assert.equal((await api('logout', {}, cookie)).status, 200)
