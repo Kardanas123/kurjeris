@@ -78,6 +78,7 @@ function sidewalkLife(T,scene,height){
   }
   return true
  }
+ const drums=batch(new T.CylinderGeometry(.94,1,1,12),new T.MeshStandardMaterial({roughness:.7,metalness:.28}),540)
  const fog36=batch(new T.ConeGeometry(3.4,7.6,12),streetVolume36(T),96)
  const curb36=new T.InstancedMesh(cube,new T.MeshLambertMaterial(),2100)
  curb36.frustumCulled=false;curb36.count=0;scene.add(curb36)
@@ -135,7 +136,7 @@ function sidewalkLife(T,scene,height){
    if(curb36.instanceColor)curb36.instanceColor.needsUpdate=true
   }
   glass.material.color.setScalar(fx36.bloom?1+night*1.65:1)
-  fog36.material.uniforms.density.value=night*(.45+env.mist+env.wet*.65)
+  fog36.material.uniforms.density.value=night*(.5+env.mist*1.35+env.wet*.72)
   clock.value=env.elapsed
   for(let m of groups)m.count=0
   const stats=hud296.data;stats.props=stats.lamps=stats.signs=0
@@ -172,11 +173,23 @@ function sidewalkLife(T,scene,height){
    }
    if(seed%3===0){
     stats.props+=4
+    if(fx36.detail){
+     const x=u+dx,z=v+dz
+     for(const [y,r,d,c] of [[.09,.6,.16,0x263331],[.52,.54,.79,0x37534b],[.87,.57,.055,0x668178],[1.08,.61,.09,0x243330],[1.14,.47,.045,0x4c635b]])
+      put(drums,x,h+y,z,r,d,r,a,c)
+     for(const sign of [-1,1])put(solid,x+dz*sign*.245,h+.98,z-dx*sign*.245,.045,.24,.085,a,steel)
+    }else{
     put(solid,u+dx,h+.44,v+dz,.55,.92,.54,a,0x334a45)
     put(solid,u+dx,h+.96,v+dz,.6,.12,.58,a,0x181f23)
+    }
     for(let j=0;j<3;j++)put(solid,u+dx*(1.6+j*.4),h+.04,v+dz*(1.6+j*.4),.15,.025,.22,j,0xc3b69a)
    }else if(seed%3===1)for(let j of [1.5,3,4.5]){
     stats.props++
+    if(fx36.detail){
+     for(const [y,r,d,c] of [[.08,.22,.16,0x42494e],[.45,.14,.76,steel],[.7,.148,.085,0xffe6a8],[.84,.155,.05,0x31383e]])
+      put(drums,u+j*dx,h+y,v+j*dz,r,d,r,a,c)
+     continue
+    }
     put(solid,u+j*dx,h+.39,v+j*dz,.13,.8,.13,a,steel)
     put(solid,u+j*dx,h+.69,v+j*dz,.14,.08,.14,a,0xf5c777)
    }

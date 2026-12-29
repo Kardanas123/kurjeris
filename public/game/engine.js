@@ -58,11 +58,19 @@ function makeWorld(){
  if(frontLamp.length)shape.addGroup(main.length+dec.length,frontLamp.length,2)
  body.add(new T.Mesh(shape,[mat,(id==51||id==40)?tail:badge,front299]))
  }
+ const tread37=new T.LatheGeometry([
+  [.219,-.111],[.271,-.118],[.302,-.108],[.317,-.084],
+  [.317,-.06],[.311,-.057],[.311,-.052],[.317,-.049],
+  [.317,-.004],[.31,-.003],[.31,.003],[.317,.004],
+  [.317,.049],[.311,.052],[.311,.057],[.317,.06],
+  [.317,.084],[.302,.108],[.271,.118],[.219,.111]
+ ].map(([r,y])=>new T.Vector2(r,y)),36)
+ const base37=new T.CylinderGeometry(.317,.317,.225,24)
  for(let s of [-1,1]){
  for(let i of [-1,1]){
  let wheel=new T.Group();van.add(wheel);wheel.position.set(i>0?1.319:-1.38,.316,s*.742)
  for(let [rad,width,col] of [[.317,.225,0x121927],[.224,.23,0xa6bac8],[.172,.237,0x233141],[.071,.248,0xb8c3cb]]){
- let tire=new T.Mesh(new T.CylinderGeometry(rad,rad,width,24),material(col));tire.rotation.x=Math.PI/2;wheel.add(tire)
+ let tire=new T.Mesh(rad===.317?base37:new T.CylinderGeometry(rad,rad,width,24),material(col));tire.rotation.x=Math.PI/2;wheel.add(tire)
  }
  for(let a=0;a<3;a++)box(0,0,s*.122,.37,.036,.014,0xc0cbd0,wheel).rotation.z=a*Math.PI/3
  tires.push({wheel,i})
@@ -80,6 +88,7 @@ function makeWorld(){
 
  const onlineCars=liveDrivers.world(T,scene,height,van,paint,skin33)
  const shared=skyField(T),signals=traffic17(T,scene,height),moving=cityTraffic(T,scene,height);let shadeAt=-100,ratio=0,shadowTour=null
+ const environment37=lighting37(T,renderer,scene,key,height)
  const draw36=visual36(T,renderer,scene,camera,shared)
  let mainStats
  const climate=atmosphere(T,scene,van,key,sky,renderer,body,front299),stream=streamGround(T,scene,height,renderer,shared);let switching=false;const squareSet=squareFabric(T,scene,height);const updateTrees=treesFor(scene,T,height);const houses=cityObjects(T,scene,height);function bake(side,amp){
@@ -126,7 +135,7 @@ function makeWorld(){
  liveDrivers.roll(van,b)
  shadow.visible=!b.flip&&garage33.id===0
  body.rotation.x=clip(b.side*.018+(b.kick296||0),-.4,.4);body.rotation.z=(keys.Space?-.035:keys.KeyW?.014:0)
- for(let {wheel,i} of tires){wheel.rotation.order='YXZ';wheel.rotation.y=i>0?-b.steer:0;wheel.rotation.z=-b.dist/.317-(i>0?b.burnAngle||0:0)}
+ for(let {wheel,i} of tires){wheel.children[0].geometry=fx36.detail?tread37:base37;wheel.rotation.order='YXZ';wheel.rotation.y=i>0?-b.steer:0;wheel.rotation.z=-b.dist/.317-(i>0?b.burnAngle||0:0)}
  tail.emissiveIntensity=fx36.bloom?2.3:1
  for(let lamp of lights)lamp.material.emissive.setHex(keys.Space||keys.KeyS||keys.ArrowDown?0xf82714:env.night>.45?0xb60d03:0x360000)
  beacon.visible=!tour&&dist>110;beacon.position.copy(van.position);beacon.scale.setScalar(dist*.014)
@@ -137,7 +146,7 @@ function makeWorld(){
  const phase=tour?.85:(env.minutes-360)*Math.PI/720
  scene.fog.near=tour?dist+45:dist*(1.74-.85*mist-.22*env.wet)
  scene.fog.far=tour?dist+195:dist*(3.48-1.59*mist-.33*env.wet)
- scene.background.copy(scene.fog.color)
+ if(scene.background.isColor)scene.background.copy(scene.fog.color)
  shared.climate17.value.set(now,env.cloud,env.water,day)
  shared.skyTint.value.copy(scene.fog.color)
  if(shadowTour!==tour||now<shadeAt||now-shadeAt>(compact32?.12:.058)||Math.hypot(x-key.target.position.x,y-key.target.position.z)>4){
@@ -147,6 +156,7 @@ function makeWorld(){
  shared.sunVec.value.set(dx,dy,dz).normalize()
 
  }
+ environment37(b,day,env.water,now)
  mainStats=draw36(h,env.water,env.night,day);liveDrivers.tags(camera,T,height)
  }
  return {show,renderStats:()=>({...mainStats||renderer.info.render}),stats:stream.stats,release(){stream.clear();houses(null,null,0,0)},invalidate(){size=0;stream.clear()}}
