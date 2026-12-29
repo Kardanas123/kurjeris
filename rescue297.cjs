@@ -61,7 +61,7 @@ return function update(cars,players,t,dt,dist,walkers=[],phase=()=>2){
   for(const [id,u] of units){
    const {r,c}=u
    if(u.cargo&&dist(u)>205){units.delete(id);continue}
-   if(u.police&&!officer(u,t,dt,cars.patrols,cars,players,units.values()))continue
+   if(u.police&&!officer(u,t,dt,cars.patrols,cars,players,units.values(),phase,walkers))continue
    if(u.ut){
     if(detour.turn(u,dt)){
      const next=u.redirect

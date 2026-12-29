@@ -49,22 +49,42 @@ function sedan298(T){
  geo.setIndex(idx);geo.computeVertexNormals();return geo
 }
 function siren298(){
- let osc,gain
+ let buffer,pending,retry=0
+ const voices=new Map()
  return list=>{
   if(!soundBus||!volume)return
-  let d=155
-  for(const [,x,z,,responding] of list)if(responding!==false)d=Math.min(d,Math.hypot(car.x-x,car.y-z))
   const t=soundBus.currentTime
-  if(d>=155||tour||!driving){
-   if(osc){gain.gain.setTargetAtTime(0,t,.055);osc.stop(t+.32);osc=null}
-   return
+  for(const [id,p] of voices){
+   if(tour||!driving||!list.some(q=>q[0]===id&&q[4]&&Math.hypot(car.x-q[1],car.y-q[2])<155)){
+    p.gain.gain.setTargetAtTime(0,t,.045);p.source.stop(t+.22);voices.delete(id)
+   }
   }
-  if(!osc){
-   osc=soundBus.createOscillator();gain=soundBus.createGain()
-   osc.type='triangle';gain.gain.value=0;osc.connect(gain).connect(volume);osc.start()
+  if(tour||!driving)return
+  for(const [id,x,z,,responding,,,blocked] of list){
+   const d=Math.hypot(car.x-x,car.y-z)
+   if(!responding||d>=155)continue
+   if(!buffer){
+    if(!pending&&t>=retry)pending=fetch('game/SIREN_PA20A_WAIL.wav')
+     .then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()})
+     .then(data=>soundBus.decodeAudioData(data)).then(audio=>{buffer=audio})
+     .catch(()=>{retry=soundBus.currentTime+15}).finally(()=>{pending=null})
+    continue
+   }
+   let p=voices.get(id)
+   if(!p){
+    const source=soundBus.createBufferSource(),gain=soundBus.createGain()
+    gain.gain.value=0;source.buffer=buffer;source.loop=true
+    source.connect(gain).connect(volume);source.start()
+    p={source,gain};voices.set(id,p)
+   }
+   if(blocked)p.since??=t
+   else p.since=null
+   const pulse=blocked&&(t-p.since)%1>=.5
+   const level=pulse?0:.19*(1-d/155)**2/(1+d/42)
+   if(Math.abs(level-(p.level??-1))>.0005||level===0&&p.level!==0){
+    p.gain.gain.setTargetAtTime(level,t,blocked ? .019:.075);p.level=level
+   }
   }
-  osc.frequency.setTargetAtTime(830+295*Math.sin(t*4.8),t,.025)
-  gain.gain.setTargetAtTime(.115*(1-d/155)**2/(1+d/42),t,.1)
  }
 }
 function patrol302(T,scene,height,texture,mist){
@@ -91,7 +111,13 @@ function patrol302(T,scene,height,texture,mist){
    flash.position.set(s*.47,1.8,0);flash.scale.setScalar(2.6);group.add(flash)
    return {bar,flash}
   })
-  scene.add(group);return {group,lights}
+  const indicators=[]
+  for(const side of [-1,1])for(const end of [-1,1]){
+   const light=new T.Mesh(lamp,new T.MeshBasicMaterial({color:0xff9f14}))
+   light.scale.set(.55,.65,.65);light.position.set(-side*.79,.73,end*2.15)
+   group.add(light);indicators.push({light,side})
+  }
+  scene.add(group);return {group,lights,indicators}
  }
  return dt=>{
   police.count=0
@@ -100,13 +126,14 @@ function patrol302(T,scene,height,texture,mist){
   for(const [id,u] of units)if(!list.some(p=>p[0]===id)){
    u.group.visible=false;pool.push(u);units.delete(id)
   }
-  for(const [id,x,z,a,responding,emergency,v] of list){
+  for(const [id,x,z,a,responding,emergency,v,blocked,signal] of list){
    if(!units.has(id)){
     const u=pool.pop()||patrol();units.set(id,u);u.group.visible=true;u.group.position.set(x,0,z);u.group.rotation.y=a
    }
    const {group:g,lights}=units.get(id),f=1-Math.exp(-dt*11),d=a-g.rotation.y
    g.position.x+=(x-g.position.x)*f;g.position.z+=(z-g.position.z)*f;g.position.y=height(g.position.x,g.position.z)+.05
    g.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*f;g.updateMatrix()
+   for(const {light,side} of units.get(id).indicators)light.visible=(signal===2||signal===side)&&env.elapsed%.76<.38
    police.setMatrixAt(police.count++,g.matrix)
    if(!panels.paused)vehicleImpact({x:g.position.x,z:g.position.z,i:1,angle:g.rotation.y,v},dt)
    lights.forEach(({bar,flash},i)=>{
@@ -221,7 +248,8 @@ function incident45(T,scene,height,mist){
  }
  const solid=batch(new T.BoxGeometry(),new T.MeshLambertMaterial(),560)
  const puff=batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:mist,transparent:true,opacity:.58,depthWrite:false}),360)
- puff.material.onBeforeCompile=s=>{
+ const flame=batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:mist,transparent:true,blending:T.AdditiveBlending,depthWrite:false}),96)
+ for(const m of [puff,flame])m.material.onBeforeCompile=s=>{
   s.vertexShader=s.vertexShader.replace('#include <project_vertex>',`
    vec4 mvPosition=modelViewMatrix*instanceMatrix[3];
    mvPosition.xy+=position.xy*vec2(instanceMatrix[0].x,instanceMatrix[1].y);
@@ -249,9 +277,13 @@ function incident45(T,scene,height,mist){
    }
    if(!state)continue
    const x=c.x+1.23*Math.sin(c.angle),z=c.z+1.23*Math.cos(c.angle),y=height(c.x,c.z)+.78+(c.air||0)
+   if(state===2)for(let i=0;i<14;i++){
+    const k=(time*1.54+i*.618)%1,s=1.5*(1-k)
+    put(flame,x+.46*Math.sin(i*4+time)+k*.3,y+k*1.7,z+.5*Math.cos(i*3+time),s,s*2.15,1,k<.32?0xffbe38:0xff4708)
+   }
    for(let i=0;i<7;i++){
     const k=(time*.24+i*.618+c.id*.1)%1,s=(.55+k*2.9)*(1-k**5)
-    put(puff,x+k*(1.9+.43*Math.sin(i+time)),y+k*3,z+.35*Math.sin(i*3+k*4),s,s*1.25,1,0x878686)
+    put(puff,x+k*(1.9+.43*Math.sin(i+time)),y+k*3,z+.35*Math.sin(i*3+k*4),s,s*1.25,1,state===2?0x393638:0x878686)
    }
   }
   for(let j=debris.length-1;j>=0;j--){

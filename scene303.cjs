@@ -22,39 +22,33 @@ function leg(u,road,dt,back){
  return k
 }
 const patrol=require('./patrol305.cjs')
-function officer(u,t,dt,packets,cars,players,units){
+function officer(u,t,dt,packets,cars,players,units,phase,walkers=[]){
  const r=u.originalRoad??=u.r,c=u.c
  const leaving=!!u.cargo
  const bodies=patrol.traffic(cars,players,units,packets,u)
+ for(const [x,z] of walkers)bodies.push({x,z,dx:0,dz:1,l:.42,w:.42,v:1})
  if(!u.officer){
   const a=r.at(u.d),b=r.at(u.d+2)
   const p={park:parking(r,c,true),d:u.d,v:0,...a,offset:0,angle:Math.atan2(b.x-a.x,b.z-a.z)}
+  const spot=r.at(p.park.road),next=r.at(p.park.road+1)
+  const side=(c.x-spot.x)*(next.z-spot.z)-(c.z-spot.z)*(next.x-spot.x)
+  p.park.side=side< -1.5?0:-3.45
   if(!patrol.safe(p,p,bodies))return false
   u.officer=p
  }
  const prev=u.officer,p={...prev}
  if(!p.arrived||leaving){
-  if(!p.base)patrol.approach(p,r,leaving,dt,bodies)
-  if(!leaving&&p.d>=p.park.road-.08&&!p.base){
-   p.base={x:p.x,z:p.z,angle:p.angle}
-  }
-  if(p.base){
-   p.v=0
-   const k=leg(p,p.base,dt,leaving),a=p.base.angle
-   p.angle=a+Math.atan2(Math.sin(p.park.angle-a),Math.cos(p.park.angle-a))*k
-   if(k===1&&!leaving)p.arrived=t
-   if(leaving&&!p.progress)p.base=null
-  }
+  patrol.approach(p,r,leaving,dt,bodies,phase)
   if(patrol.safe(prev,p,bodies))u.officer=p
-  else prev.v=0
+  else {prev.v=0;prev.red=p.red;prev.waitTime=p.waitTime}
  }
  const q=u.officer
- // If the exact parking spot is occupied, attend from the nearest safe position.
- if(!q.arrived&&Math.hypot(q.x-c.x,q.z-c.z)<13&&Math.hypot(q.x-prev.x,q.z-prev.z)<.003){
-  q.wait=(q.wait||0)+dt
-  if(q.wait>2){q.arrived=t;q.v=0}
- }else q.wait=0
- packets.push([c.id,q.x,q.z,q.angle,!q.arrived,!leaving,q.v])
+ const stopped=Math.hypot(q.x-prev.x,q.z-prev.z)<.003
+ q.blocked=!q.arrived&&!q.red&&stopped?(prev.blocked||0)+dt:0
+ if(!q.arrived&&!q.red&&(q.d>=q.park.road-.1||q.blocked>2&&Math.hypot(q.x-c.x,q.z-c.z)<13)){
+  q.arrived=t;q.v=0;q.signal=0;q.blocked=0;q.offsetGoal=0
+ }
+ if(!leaving||q.d<r.end-.1)packets.push([c.id,q.x,q.z,q.angle,!q.arrived,!leaving,q.v,q.blocked>.65,q.signal||0])
  return q.arrived&&t-q.arrived>1
 }
 module.exports={parking,leg,officer}

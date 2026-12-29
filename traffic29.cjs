@@ -214,6 +214,17 @@ const grid=new Map()
    if(c.park&&dist(c)>235){cars.splice(i,1);continue}
    if((c.park||e.bay)&&parking.move(c,time,dt,cars,players,services,activeWalkers))continue
    if(c.ut){if(detour.turn(c,dt))plan(c);continue}
+   let giveWay=0
+   if(!c.merge&&!c.turn&&!c.overtake&&!e.o.ring)for(const [,x,z,a,responding] of cars.patrols||[]){
+    if(!responding||Math.sin(a)*e.dx+Math.cos(a)*e.dz<.8)continue
+    const behind=(c.x-x)*e.dx+(c.z-z)*e.dz,across=(c.x-x)*e.dz-(c.z-z)*e.dx
+    if(behind< -6||behind>39||Math.abs(across)>5.4)continue
+    const side=e.o.sets[e.dir].count>1&&e.offsets[c.track]===Math.min(...e.offsets)?1:-1
+    const free=(x,z)=>Math.abs((x-c.x)*e.dx+(z-c.z)*e.dz)>5.7||Math.abs((x-c.x)*e.dz-(z-c.z)*e.dx-side*.85)>2.05
+    if(cars.every(q=>q===c||free(q.x,q.z))&&players.every(q=>free(q.x,q.y))&&activeWalkers.every(([u,v])=>free(u,v)))giveWay=side*.85
+    target=Math.min(target,Math.max(3.2,e.limit*.55))
+    break
+   }
    if(c.i>=6)target=Math.min(target,11.5)
    if(e.o.ring)target=Math.min(target,6.6)
    if(e.next&&e.dx*e.next.dx+e.dz*e.next.dz<.8)target=Math.min(target,Math.sqrt(9+6*Math.max(0,e.len-c.s-9)))
@@ -369,6 +380,8 @@ const grid=new Map()
     c.indicator=-Math.sign(m.shift)
     if(f===1)c.merge=null
    }
+   c.yieldOffset=(c.yieldOffset||0)+clip(giveWay-(c.yieldOffset||0),-dt*1.25,dt*1.25)
+   c.x+=dz*c.yieldOffset;c.z-=dx*c.yieldOffset
    const error=(c.x-px)*dz-(c.z-pz)*dx
    const maxSide=Math.min(dt*4,travel*.88+c.reverse*.23+dt*.08)
    const lateral=c.reverse?-c.indicator*c.reverse*.15:clip(error,-maxSide,maxSide)
