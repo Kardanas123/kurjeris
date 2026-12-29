@@ -44,7 +44,18 @@ function falls299(put,height,mark){
    if(u===1&&p.force>.57&&!p.marked){mark(x,z,time,p.force);p.marked=true}
    const rise=Math.min(1,Math.max(0,(t-p.air-(p.force>.57?4:1.6))/.88))
    let tilt=Math.min(1,u*1.35)*(1-rise*rise*(3-2*rise))*1.51
-   const lift=4*u*(1-u)*(.46+p.force*1.25)+Math.abs(Math.sin(tilt))*.22
+   // Spin around the torso, retaining the prone pose after landing.
+   const turns=p.force>.82?2:p.force>.4?1:0
+   const tumble=turns*2*Math.PI*u*(2-u)
+   const bounce=Math.max(0,Math.min(1,(t-p.air)/.42))
+   const rebound=Math.sin(Math.PI*bounce)*p.force
+   tilt+=tumble+.34*rebound
+   a+=p.force*1.6*u*u*(p.dx<0?-1:1)
+   const pivot=p.size*.82
+   const shift=pivot*(Math.sin(tilt)-Math.sin(tilt-tumble))
+   x-=Math.sin(a)*shift;z-=Math.cos(a)*shift
+   const lift=4*u*(1-u)*(.46+p.force*1.25)+Math.abs(Math.sin(tilt))*.22+
+    pivot*(Math.cos(tilt-tumble)-Math.cos(tilt))+.37*rebound
    if(rise===1){
     const step=Math.min(.12,Math.max(0,time-(p.last??time)))*2.65
     p.rx??=x;p.rz??=z

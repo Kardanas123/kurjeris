@@ -1,7 +1,19 @@
 const grove=[[331,351,16],[358,365,18],[329,394,19],[349,443,15],[325,477,22],[414,346,26],[439,357,16],[411,392,18],[423,422,13],[351,530,24],[369,551,22],[340,583,17],[399,585,22],[428,514,12],[388,501,13],[522,318,19],[562,318,19],[275,132,11],[308,143,11],[331,157,8],[425,113,13],[501,42,11],[459,44,12],[370,51,13],[318,47,19],[302,6,16],[262,65,10],[410,54,10],[473,91,9],[137,209,10],[163,224,12],[154,249,13],[68,230,8],[662,215,13],[716,221,17],[763,218,16],[764,158,9],[826,168,10],[875,211,12],[530,407,13],[523,473,12],[632,486,9]].map(([x,y,r])=>[x*.401,y*.401,r*.28])
 function treesFor(scene,T,height){
  const {trunk,canopy,draw}=treeModel18(T,scene)
- let previousAngle=Infinity
+ let previousAngle=Infinity,treeRevision=-1
+ const parts46=[],temp46=new T.Matrix4()
+ function animate46(){
+  for(const part of parts46){
+   if(part.done)continue
+   const {p,h,pieces}=part,pose=roadImpact46.pose(T,p,h)
+   for(const [mesh,i,base] of pieces){
+    mesh.setMatrixAt(i,temp46.multiplyMatrices(pose,base))
+    mesh.instanceMatrix.needsUpdate=true
+   }
+   part.done=performance.now()-p.start>=1000*p.duration
+  }
+ }
  const wind38={value:new T.Vector2()}
  const leafPower={value:0},rim40={value:0}
  canopy.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:canopy.material.map,alphaTest:canopy.material.alphaTest,side:T.DoubleSide})
@@ -35,7 +47,9 @@ function treesFor(scene,T,height){
  leafPower.value=fx36.shadows?env.day*(1-env.cloud*.6):0
  let visible=dist<285&&buildingsOn!=0
  trunk.visible=canopy.visible=visible
- if(!visible||wasTour===tour&&Math.abs(previousAngle-azimuth)<.22&&Math.hypot(ox-b.x,oy-b.y)<3)return
+ if(!visible)return
+ if(treeRevision===roadImpact46.version&&wasTour===tour&&Math.abs(previousAngle-azimuth)<.22&&Math.hypot(ox-b.x,oy-b.y)<3){animate46();return}
+ treeRevision=roadImpact46.version;parts46.length=0;roadImpact46.begin('tree')
  previousAngle=azimuth;ox=b.x;oy=b.y;wasTour=tour;trunk.count=canopy.count=0
  if(!tour&&Math.hypot(tx-ox,ty-oy)>22){
  tx=ox;ty=oy;extras17=[]
@@ -54,8 +68,18 @@ function treesFor(scene,T,height){
  let m=Math.hypot(x-ox,z-oy)
  if(!tour&&(m>130||behind39(x,z,44)))continue
  let h=height(x,z)
+ const first=trunk.count,leaf=canopy.count
+ const p=!tour?roadImpact46.register('tree',x,z,m<25):null
  draw(x,z,r,h,m)
+ if(p){
+  const pieces=[]
+  for(const [mesh,start] of [[trunk,first],[canopy,leaf]])for(let i=start;i<mesh.count;i++){
+   const base=new T.Matrix4();mesh.getMatrixAt(i,base);pieces.push([mesh,i,base])
+  }
+  parts46.push({p,h,pieces})
  }
+ }
+ animate46()
  for(let t of [trunk,canopy]){t.instanceMatrix.needsUpdate=true;if(t.instanceColor)t.instanceColor.needsUpdate=true}
  }
 }

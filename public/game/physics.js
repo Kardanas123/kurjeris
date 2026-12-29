@@ -74,6 +74,12 @@ function step(dt){
  dx=Math.cos(a);dy=Math.sin(a)
  let u=x+(dx*v-dy*b.side)*dt,w=y+(dy*v+dx*b.side)*dt
  for(let p of [-2.11,0,2.11])for(let q of [-.85,.85])if(surface(u+p*dx-q*dy,w+p*dy+q*dx,true)<0){glass301.bump(Math.abs(v));b.v=-v*.16;b.side=0;return}
+ const hit=roadImpact46.contact(x,y,u,w,dx,dy,v,b.side)
+ if(hit){
+  glass301.bump(Math.abs(v))
+  if(!hit.down){b.v=-v*.12;b.side=0;b.yaw=0;return}
+  v*=hit.retain;b.side*=hit.retain
+ }
  Object.assign(b,{x:u,y:w,v,a,grade,road,dist:b.dist+Math.hypot(u-x,w-y)})
 }
 const terrainIndex=new WeakMap()
@@ -111,3 +117,49 @@ function paintGround(g,X,Y,z,W,H,r){
 
 g.restore()}
 let buildingsOn=1
+
+// Only near, rendered props participate. Tree locations refresh on grove rebuild.
+const roadImpact46=(()=>{
+ const props=[],trees=[],fallen=new Map()
+ const limits={sign:[.1,14,.91,.52],lamp:[.14,48,.67,.95],tree:[.31,108,.38,1.22]}
+ let version=0
+ function begin(kind,x,z){
+  if(kind==='tree'){trees.length=0;return}
+  props.length=0
+  for(const [id,p] of fallen)if((p.x-x)**2+(p.z-z)**2>155**2){fallen.delete(id);version++}
+ }
+ function register(kind,x,z,near=true){
+  const id=kind+':'+Math.round(x*100)+':'+Math.round(z*100)
+  const p=fallen.get(id)
+  if(near&&!p)(kind==='tree'?trees:props).push({kind,x,z,id})
+  return p
+ }
+ function contact(x,z,u,w,dx,dz,v,side){
+  for(const list of [props,trees])for(const p of list){
+   if(Math.abs(p.x-u)>3||Math.abs(p.z-w)>3||fallen.has(p.id))continue
+   const [r,limit,retain,duration]=limits[p.kind]
+   const f=(p.x-u)*dx+(p.z-w)*dz,l=(p.z-w)*dx-(p.x-u)*dz
+   const a=f-Math.max(-2.11,Math.min(2.11,f)),b=l-Math.max(-.88,Math.min(.88,l))
+   if(a*a+b*b>r*r)continue
+   // Permit backing out and glancing past a pole without getting stuck.
+   const ax=a*dx-b*dz,az=a*dz+b*dx
+   const approaching=a||b?(u-x)*ax+(w-z)*az:(u-x)*(p.x-x)+(w-z)*(p.z-z)
+   if(approaching<=0)continue
+   const speed=Math.hypot(v,side)
+   if(speed*3.6<limit)return {down:false}
+   const nx=(dx*v-dz*side)/speed,nz=(dz*v+dx*side)/speed
+   fallen.set(p.id,{x:p.x,z:p.z,nx,nz,duration,start:performance.now(),travel:p.kind==='sign'?Math.min(6,speed*.17):0})
+   version++
+   return {down:true,retain}
+  }
+ }
+ function pose(T,p,h){
+  const k=Math.min(1,(performance.now()-p.start)/(1000*p.duration))
+  const t=k*k*(3-2*k),d=p.travel*k*(2-k)
+  const lift=p.travel?4*k*(1-k)*.78+.09:.13
+  const m=new T.Matrix4().makeRotationAxis(new T.Vector3(p.nz,0,-p.nx),t*1.55)
+  m.setPosition(p.x+p.nx*d,h+lift,p.z+p.nz*d)
+  return m.multiply(new T.Matrix4().makeTranslation(-p.x,-h,-p.z))
+ }
+ return {begin,register,contact,pose,get version(){return version}}
+})()

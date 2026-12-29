@@ -86,9 +86,17 @@ function roadside(T,batch,put,height,poles,people,lenses,falls){
   for(let {u,v,a,type} of boards){
    if(Math.hypot(x-u,z-v)>100)continue
    let h=height(u,v)
+   const fallen=roadImpact46.register('sign',u,v),board=icons.get(type)
+   const start=poles.count,face=board.count
    put(poles,u,h+1.25,v,.085,2.52,.085,0,0x646665)
    hud296.data.signs++
-   put(icons.get(type),u,h+2.55,v,1.04,1.04,1,a,undefined,.31)
+   put(board,u,h+2.55,v,1.04,1.04,1,a,undefined,fallen?0:.31)
+   if(fallen){
+    const pose=roadImpact46.pose(T,fallen,h),matrix=new T.Matrix4()
+    for(const [m,i] of [[poles,start],[board,face]])if(i<m.count){
+     m.getMatrixAt(i,matrix);m.setMatrixAt(i,matrix.premultiply(pose))
+    }
+   }
   }
   activeWalkers.length=0
   for(let {u,v,o,s,half,seed,signal} of paths){

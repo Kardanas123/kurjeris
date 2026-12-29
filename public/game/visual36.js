@@ -96,7 +96,7 @@ function visual36(T,renderer,scene,camera,shared,key){
   key.castShadow=sm.enabled=active
   sm.needsUpdate=active
   if(!active)return
-  const size=graphics34===2?1024:768,extent=graphics34===2?39:31
+  const size=graphics34===2?1024:768,extent=graphics34===2?44:35
   if(lastSize!==size){
    lastSize=size
    sun.map?.dispose();sun.map=null
