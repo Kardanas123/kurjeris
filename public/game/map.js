@@ -6,9 +6,8 @@ for(let [k,n,p] of data){
  if(n&&'mrs'.includes(k)){if(!roads.has(n))roads.set(n,[]);roads.get(n).push(o)}
 }
 for(let n of [...roads.keys()].sort((a,b)=>a.localeCompare(b,'lt')))$('streets').append(new Option(n,n))
-for(let [k,n] of Object.entries({B:'Miesto riba',m:'Pagrindinės gatvės',r:'Kitos gatvės',s:'Įvažiavimai ir aikštelės',p:'Pėsčiųjų ir dviračių takai',h:'Pastatų kontūrai',w:'Vanduo',g:'Želdynai',t:'Geležinkelis',l:'Gatvių pavadinimai'})){
- let el=document.createElement('label');el.innerHTML='<input type=checkbox><i style="background:'+colors[k]+'"></i>'+n;$('checks').append(el);let box=el.firstChild;box.checked=on[k]=true;box.onchange=()=>{on[k]=box.checked;draw()}
-}
+// All authored layers are permanently enabled in the city plan.
+for(const k of Object.keys(colors))on[k]=true
 let textured=true,ready=false,materials=[]
 $('tex').onchange=e=>{textured=e.target.checked;draw()}
 const junctions=new Map()
@@ -20,7 +19,7 @@ const cross=[...junctions.values()].filter(j=>j.n>2)
 let W,H,X,Y,z,sel='',pts=[],measuring=false,drag,queued=false
 const boundary=types.B[0],margin=()=>W>650?280:0
 function fit({a,b,d,e},pad=60){let m=margin();z=Math.min((W-m-70)/Math.max(180,d-a),(Math.max(100,H-pad*2))/Math.max(180,e-b),4);X=(a+d)/2-(m-30)/2/z;Y=(b+e)/2-(W<=650?65:0)/z;draw()}
-function resize(){W=innerWidth;H=innerHeight;c.width=W*devicePixelRatio;c.height=H*devicePixelRatio;if(W<=650)$('layers').open=false;if(sel)locateStreet();else fit(boundary,W<=650?135:45)}
+function resize(){W=innerWidth;H=innerHeight;c.width=W*devicePixelRatio;c.height=H*devicePixelRatio;if(sel)locateStreet();else fit(boundary,W<=650?135:45)}
 function draw(){if(!queued){queued=true;requestAnimationFrame(render)}}
 function render(full=false,g=c.getContext('2d'),W=innerWidth,H=innerHeight,pixel=devicePixelRatio){if(driving&&full!==true){queued=false;return}
  queued=false;let r=pixel;g.setTransform(r,0,0,r,0,0);g.fillStyle='#f7f5ed';g.fillRect(0,0,W,H);g.save();g.translate(W/2,H/2);g.scale(z,z);g.translate(-X,-Y)
@@ -73,7 +72,10 @@ function locateStreet(){targetSpot=null;let q=norm($('search').value.trim());sel
 $('search').onchange=locateStreet;$('search').oninput=e=>{if(!e.target.value||roads.has(e.target.value))locateStreet()};$('search').onkeydown=e=>{if(e.key=='Enter')locateStreet()}
 $('save').onclick=()=>{render();g.fillStyle='white';g.fillRect(0,H-30,W,30);g.fillStyle='#153647';g.textAlign='left';g.fillText('Panevėžys   /   Poly Haven   /   © OpenStreetMap contributors · openstreetmap.org/copyright',10,H-15);let a=document.createElement('a');a.download='Panevezys.png';a.href=c.toDataURL();a.click();draw()}
 
-function elev(x,y){
+// Preserve measured elevations for the plan. Physics and rendering share
+// one continuous vertical scale around the existing 52 m scene datum.
+function elev(x,y){return 52+(surveyElevation43(x,y)-52)*1.35}
+function surveyElevation43(x,y){
  let u=clip((x+8400)/30,0,439.999),v=clip((y+5100)/30,0,339.999),i=Math.floor(u)+441*Math.floor(v);u%=1;v%=1
  return ((1-v)*((1-u)*terrain[i]+u*terrain[i+1])+v*((1-u)*terrain[i+441]+u*terrain[i+442]))*.01
 }
@@ -81,8 +83,8 @@ const relief=document.createElement('canvas'),rc=relief.getContext('2d')
 relief.width=1320;relief.height=1020
 const pix=rc.createImageData(1320,1020),palette=[[34,97,142],[47,159,161],[142,193,138],[229,218,156],[212,149,91],[143,75,60],[245,226,207]]
 for(let j=0;j<1020;j++)for(let i=0;i<1320;i++){
- let x=i*10-8395,y=j*10-5095,h=elev(x,y),q=clip((h-39)/5,0,5.999),k=Math.floor(q),idx=4*(i+1320*j)
- let light=clip(1+.15*(elev(x+15,y+15)-elev(x-15,y-15)),.54,1.35)
+ let x=i*10-8395,y=j*10-5095,h=surveyElevation43(x,y),q=clip((h-39)/5,0,5.999),k=Math.floor(q),idx=4*(i+1320*j)
+ let light=clip(1+.15*(surveyElevation43(x+15,y+15)-surveyElevation43(x-15,y-15)),.54,1.35)
  for(let m=0;m<3;m++)pix.data[idx+m]=light*(palette[k][m]+(palette[k+1][m]-palette[k][m])*(q-k))
  pix.data[idx+3]=255
 }
