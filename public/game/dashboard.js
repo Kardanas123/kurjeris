@@ -1,12 +1,24 @@
-// Shared broadcast clock, independent of in-game time and local device clocks.
+// Broadcast clock plus the station list. Stations are full in-game recordings hosted by
+// gta6.gg; they play through the same server-clock sync, so every driver hears the same
+// moment of the same station. A bundled local recording stays as an offline fallback.
+const RADIO_FALLBACK={name:'Flash FM',src:'radijas.mp3',logo:'game/radio.avif'}
+const STATIONS=[
+ {id:'flash-fm',name:'Flash FM',src:'https://audio.gta6.gg/stations/flash-fm.m4a?v=d92b0de75360',logo:'https://gta6.gg/radio/logos/flash-fm.webp'},
+ {id:'the-vault-radio',name:'The Vault Radio',src:'https://audio.gta6.gg/stations/the-vault-radio.m4a?v=9837c9d3eecf',logo:'https://gta6.gg/radio/logos/the-vault-radio.webp'},
+ {id:'v-rock',name:'V-Rock',src:'https://audio.gta6.gg/stations/v-rock.m4a?v=337e6ad8bb69',logo:'https://gta6.gg/radio/logos/v-rock.webp'},
+ {id:'emotion-98-3',name:'Emotion 98.3',src:'https://audio.gta6.gg/stations/emotion-98-3.m4a?v=f21be8cc4f4c',logo:'https://gta6.gg/radio/logos/emotion-98-3.webp'}
+]
+let radioIndex=0
+function radioStation(){return STATIONS[radioIndex]}
 const radioLogo=document.createElement('img'),radioNote=document.createElement('span'),indicators=document.createElement('span')
-radioLogo.src='game/radio.avif';radioLogo.alt='Flash FM';radioLogo.id='radioLogo';radioLogo.hidden=true
+radioLogo.src=radioStation().logo;radioLogo.alt=radioStation().name;radioLogo.id='radioLogo';radioLogo.hidden=true
 radioNote.id='radioNote';indicators.id='indicators'
 $('ride').append(radioLogo,radioNote,indicators)
 const radioBadge=document.createElement('section')
 radioBadge.id='now29';radioBadge.hidden=true
-radioBadge.innerHTML='<span><small>GROJA:</small>Flash FM</span>'
+radioBadge.innerHTML='<span><small>GROJA:</small><b id="radioStation">'+radioStation().name+'</b></span>'
 radioBadge.prepend(radioLogo);$('ride').append(radioBadge)
+const radioBadgeName=radioBadge.querySelector('#radioStation')
 function placeRadio(){
  radioBadge.style.left=(radar.offsetLeft+radar.offsetWidth/2)+'px'
  radioBadge.style.top=Math.max(2,radar.offsetTop-60)+'px'
@@ -44,16 +56,24 @@ function radioMessage(s){
  clearTimeout(noteTimeout);radioNote.textContent=s
  noteTimeout=setTimeout(()=>radioNote.textContent='',2600)
 }
-function radioToggle(){
- if(station){radioStop();radioMessage('Radijas išjungtas');return}
+function setRadioBadge(entry){
+ radioLogo.src=entry.logo||RADIO_FALLBACK.logo;radioLogo.alt=entry.name
+ radioBadgeName.textContent=entry.name
+}
+function radioTune(entry){
  radioMessage('Jungiamasi prie radijo…')
- function open(path,attempt=0){
+ function open(src,attempt,badge){
+  badge=badge||entry
   const a=station=new Audio()
   a.preload='auto';a.loop=true;a.volume=hud296.radioGain;a.muted=env.muted||document.hidden
   function fail(){
    if(station!==a)return
    if(!attempt){
-    radioStop();open(path,1);return
+    radioStop();open(src,1,badge);return
+   }
+   if(src!==RADIO_FALLBACK.src){
+    radioStop();radioMessage('Stotis nepasiekiama – jungiamas vietinis įrašas')
+    open(RADIO_FALLBACK.src,1,RADIO_FALLBACK);return
    }
    radioStop()
    radioMessage('Radijas nepasiekiamas')
@@ -69,14 +89,30 @@ function radioToggle(){
    clearTimeout(a.retryTimer)
    radioNote.textContent=''
    if(!radioBadge.hidden)return
+   setRadioBadge(badge)
    radioLogo.hidden=false
    $('ride').classList.add('radioOn');radioBadge.hidden=false;placeRadio()
   }
   // No seeking from "playing": slow seeks would immediately trigger another seek.
   a.retryTimer=setTimeout(fail,attempt?18000:9000)
-  a.src=path;a.play().catch(fail)
+  a.src=src;a.play().catch(fail)
  }
- open('radijas.mp3')
+ open(entry.src,0,entry)
+}
+function radioToggle(){
+ if(station){radioStop();radioMessage('Radijas išjungtas');return}
+ radioTune(radioStation())
+}
+function radioSetIndex(i){
+ radioIndex=(i+STATIONS.length)%STATIONS.length
+ if(station)radioTune(radioStation())
+ else radioMessage('Stotis: '+radioStation().name)
+ $('ride').dispatchEvent(new Event('radiochange'))
+}
+function radioNext(step=1){radioSetIndex(radioIndex+step)}
+function radioSelect(id){
+ const i=STATIONS.findIndex(s=>s.id===id)
+ if(i>=0)radioSetIndex(i)
 }
 function radioLevel(){
  if(!station)return

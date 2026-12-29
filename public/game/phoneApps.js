@@ -34,19 +34,36 @@
  app('wallet','Piniginė','<p>Balansas <strong id="phoneBalance"></strong></p>', () => {
   $('phoneBalance').textContent = $('ordHomeBal').textContent
  })
- app('radio','Radijas','<p>Flash FM</p><button id="phoneRadio">Įjungti radiją</button><div id="phoneRadioVolume"></div>')
+ app('radio','Radijas','<button id="phoneRadio">Įjungti radiją</button><div id="phoneStations" role="list"></div><div id="phoneRadioVolume"></div>')
  const radioButton = $('phoneRadio')
+ const stationList = $('phoneStations')
+ for (const s of STATIONS) {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'phoneStation'
+  button.dataset.id = s.id
+  button.innerHTML = `<img src="${s.logo}" alt="" loading="lazy"><span>${s.name}</span>`
+  button.onclick = () => { allowSound(); radioSelect(s.id); updateRadio() }
+  stationList.append(button)
+ }
  function updateRadio() {
   radioButton.textContent = station ? 'Išjungti radiją' : 'Įjungti radiją'
   radioButton.setAttribute('aria-pressed',String(!!station))
+  const current = radioStation().id
+  for (const button of stationList.children) {
+   button.setAttribute('aria-current',String(button.dataset.id === current))
+   button.setAttribute('aria-pressed',String(!!station && button.dataset.id === current))
+  }
  }
  radioButton.onclick = () => { allowSound(); radioToggle(); updateRadio() }
  new MutationObserver(updateRadio).observe(ride,{attributes:true,attributeFilter:['class']})
+ ride.addEventListener('radiochange',updateRadio)
  const mixer = $('mixer296')
  const radioInput = mixer.querySelectorAll('input')[1]
  const radioLabel = radioInput.previousElementSibling
  radioLabel.textContent = 'Radijo garsumas'
  $('phoneRadioVolume').append(radioLabel,radioInput,$('phoneRadioLevel'))
+ updateRadio()
 
  const carApp = app('car','Automobilis','<button id="phoneReturn">Grąžinti automobilį</button><div id="phoneReturnConfirm" hidden><p>Grąžinti automobilį į pradinę vietą?</p><button id="phoneReturnYes">Grąžinti</button><button id="phoneReturnNo">Atšaukti</button></div>')
  $('phoneReturn').onclick = () => { $('phoneReturnConfirm').hidden = false }
