@@ -86,7 +86,9 @@ function cityTraffic(T,scene,height){
    obj.position.set(c.x+shift*dz,h+.05+lift,c.z-shift*dx);obj.rotation.set(-pitch,c.angle,roll,'YXZ');obj.scale.setScalar(1);obj.updateMatrix()
    c.body299??=new T.Matrix4()
    c.body299.copy(obj.matrix)
-   if(!c.vetra||!sport.show(obj.matrix,c.v,dt)){
+   if(c.vetra){
+    if(!sport.show(obj.matrix,c.v,dt))continue
+   }else{
     const m=meshes[c.i];m.setMatrixAt(m.count++,obj.matrix)
    }
    obj.position.set(c.x,h+.05,c.z);obj.rotation.set(-pitch-Math.PI/2,c.angle,0,'YXZ');obj.scale.set(c.i>=6?1.39:1.13,c.i===7?5.4:2.55,1);obj.updateMatrix();shade.setMatrixAt(shade.count++,obj.matrix)

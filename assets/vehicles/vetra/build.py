@@ -26,11 +26,12 @@ for area in bpy.context.screen.areas:
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str(base/'Vetra.blend'),compress=True)
 import export_game
-export_game.export(root,base/'Vetra.glb')
+game_model=base.parents[2]/'public/game/Vetra.glb'
+export_game.export(root,game_model)
 # Render the actual game asset after reimporting, outside the editable scene.
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc=bpy.context.scene
-bpy.ops.import_scene.gltf(filepath=str(base/'Vetra.glb'))
+bpy.ops.import_scene.gltf(filepath=str(game_model))
 wheels=[o for o in sc.objects if o.name.startswith('Wheel_')]
 assert len(wheels)==4 and len({o.data for o in wheels})==1
 assert all(abs(o.location.z-.33)<1e-5 for o in wheels)

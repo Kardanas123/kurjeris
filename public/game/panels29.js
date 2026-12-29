@@ -105,15 +105,22 @@ const panels=(()=>{
   const messages={
    spawned:'„Vėtra“ iškviesta!',active:'„Vėtra“ jau mieste.',noRoad:'Šalia nėra laisvos juostos pravažiuoti. Pabandyk platesnėje gatvėje.',
    busy:'Pabandyk dar kartą po kelių sekundžių.',denied:'Reikia administratoriaus teisių.',
-   offline:'Prisijunk prie žaidimo ir sėsk į automobilį.',timeout:'Serveris neatsakė.'
+   offline:'Prisijunk prie žaidimo ir sėsk į automobilį.',timeout:'Serveris neatsakė.',
+   model:'Nepavyko įkelti „Vėtros“ modelio. Pabandyk dar kartą.'
   }
   vetraStatus.textContent=messages[status]||'Iškviesti nepavyko.'
   if(status==='spawned'&&panel.open)panel.close()
  }
- summon.onclick=()=>{
+ summon.onclick=async()=>{
   if(!entry.admin||!driving||summon.disabled)return
-  if(!liveDrivers.send({summonVetra:true}))return vetraResult('offline')
   summon.disabled=true
+  vetraStatus.textContent='Įkeliamas „Vėtros“ modelis…'
+  try{
+   await prepareVetraModel(THREE)
+  }catch{
+   return vetraResult('model')
+  }
+  if(!entry.admin||!driving||!liveDrivers.send({summonVetra:true}))return vetraResult('offline')
   vetraStatus.textContent='Ieškoma laisvos vietos…'
   summonTimer=setTimeout(()=>vetraResult('timeout'),6000)
  }

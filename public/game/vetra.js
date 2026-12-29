@@ -1,9 +1,12 @@
 // Fixed layout from assets/vehicles/vetra/export_game.py: shared wheel mesh,
 // one material, tightly packed positions, normals, UVs and embedded PNG swatches.
 async function loadVetra(T){
- const res=await fetch('/game/Vetra.glb')
+ const res=await fetch('game/Vetra.glb',{signal:AbortSignal.timeout(10000)})
  if(!res.ok)throw Error('Vetra.glb '+res.status)
- const data=await res.arrayBuffer(),size=new DataView(data).getUint32(12,true)
+ const data=await res.arrayBuffer()
+ const header=new DataView(data)
+ if(data.byteLength<28||header.getUint32(0,true)!==0x46546c67)throw Error('Invalid Vetra.glb')
+ const size=header.getUint32(12,true)
  const doc=JSON.parse(new TextDecoder().decode(new Uint8Array(data,20,size)))
  const offset=28+size
  function attribute(id,n){
@@ -14,13 +17,12 @@ async function loadVetra(T){
  async function texture(slot,color){
   const img=doc.images[doc.textures[slot.index].source],view=doc.bufferViews[img.bufferView]
   const bytes=new Uint8Array(data,offset+view.byteOffset,view.byteLength)
-  const url=URL.createObjectURL(new Blob([bytes],{type:img.mimeType}))
-  try{
-   const tex=await new T.TextureLoader().loadAsync(url)
-   tex.flipY=false;tex.magFilter=tex.minFilter=T.NearestFilter;tex.generateMipmaps=false
-   if(color)tex.colorSpace=T.SRGBColorSpace
-   return tex
-  }finally{URL.revokeObjectURL(url)}
+  const bitmap=await createImageBitmap(new Blob([bytes],{type:img.mimeType}),{colorSpaceConversion:'none'})
+  const tex=new T.Texture(bitmap)
+  tex.flipY=false;tex.magFilter=tex.minFilter=T.NearestFilter;tex.generateMipmaps=false
+  if(color)tex.colorSpace=T.SRGBColorSpace
+  tex.needsUpdate=true
+  return tex
  }
  const mat=doc.materials[0],pbr=mat.pbrMetallicRoughness
  const [map,surface,emissiveMap]=await Promise.all([texture(pbr.baseColorTexture,true),texture(pbr.metallicRoughnessTexture),texture(mat.emissiveTexture,true)])
@@ -47,6 +49,27 @@ async function loadVetra(T){
  return {model,wheels}
 }
 
+let vetraExhaustRequest
+function prepareVetraExhaust(){
+ vetraExhaustRequest??=fetch('game/Vetra-loop.wav',{signal:AbortSignal.timeout(10000)}).then(response=>{
+  if(!response.ok)throw Error('Vetra-loop.wav '+response.status)
+  return response.arrayBuffer()
+ }).catch(error=>{
+  vetraExhaustRequest=null
+  throw error
+ })
+ return vetraExhaustRequest
+}
+
+let vetraModel
+function prepareVetraModel(T){
+ vetraModel??=loadVetra(T).catch(error=>{
+  vetraModel=null
+  throw error
+ })
+ return vetraModel
+}
+
 function vetraView(T,scene){
  const root=new T.Group()
  root.matrixAutoUpdate=false;root.visible=false;scene.add(root)
@@ -55,9 +78,13 @@ function vetraView(T,scene){
   root.visible=false
   if(!loaded&&!loading&&performance.now()>retry){
    loading=true
-   loadVetra(T).then(asset=>{
+   prepareVetraExhaust().catch(()=>{})
+   prepareVetraModel(T).then(asset=>{
     loaded=asset;root.add(asset.model)
-   }).catch(()=>{retry=performance.now()+30000}).finally(()=>{loading=false})
+   }).catch(error=>{
+    console.warn('Vetra model failed to load',error)
+    retry=performance.now()+5000
+   }).finally(()=>{loading=false})
   }
  }
  function show(matrix,speed,dt){
@@ -82,8 +109,10 @@ function vetraAudio(){
   if(!buffer){
    if(!loading&&t>=retry){
     loading=true
-    fetch('/game/Vetra-loop.wav').then(r=>r.arrayBuffer()).then(raw=>ac.decodeAudioData(raw))
-      .then(b=>{buffer=b}).catch(()=>{retry=t+20}).finally(()=>{loading=false})
+    prepareVetraExhaust().then(raw=>ac.decodeAudioData(raw.slice(0))).then(b=>{buffer=b}).catch(error=>{
+     console.warn('Vetra exhaust failed to load',error)
+     retry=t+5
+    }).finally(()=>{loading=false})
    }
    return
   }

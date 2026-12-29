@@ -2,7 +2,7 @@
 
 Pagal tris nuotraukas sukurtas sportinio kupė išorės modelis. Galinių žibintų, difuzoriaus ir išmetimo sistemos dizainas parinktas savarankiškai. Stiklai tamsūs, salonas nesumodeliuotas.
 
-- `Vetra.glb` yra savarankiškas žaidimo modelis su įterptomis tekstūromis. Viena medžiaga, 51 824 trikampiai su visais keturiais ratais. Fizika ir susidūrimų geometrija nepridėtos.
+- [Vetra.glb](../../../public/game/Vetra.glb) yra savarankiškas žaidimo modelis su įterptomis tekstūromis. Viena medžiaga, 51 824 trikampiai su visais keturiais ratais. Fizika ir susidūrimų geometrija nepridėtos.
 - `Vetra.blend` išlaiko atskiras medžiagas, žibintus, aerodinamikos dalis ir grafiką.
 - `Vetra.jpg`, `Vetra-side.jpg` ir `Vetra-rear.jpg` yra iš GLB sugeneruotos peržiūros.
 
@@ -23,3 +23,5 @@ blender -b --factory-startup --python-exit-code 1 -P build.py
 ```
 
 `export_game.py` sujungia nejudančias dalis ir įrašo paviršių spalvas, šiurkštumą, metališkumą bei švytėjimą į mažas paletės tekstūras. Po eksporto `build.py` įkelia GLB į tuščią sceną, patikrina ratų struktūrą ir sugeneruoja peržiūras.
+
+Žaidime naudojamas [erdvinio variklio garso ciklas](../../../public/game/Vetra-loop.wav).
