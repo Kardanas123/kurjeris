@@ -8,9 +8,13 @@ function load(settings={},mobile=false){
  })
 }
 test('graphics presets and previous user settings',()=>{
- assert.ok(Object.values(load({},true).fx36).every(v=>!v))
- assert.equal(Object.values(load().fx36).filter(Boolean).length,3)
- for(const level of ['1','2']){
+ for(const mobile of [false,true]){
+  const defaults=load({},mobile)
+  assert.equal(defaults.graphics34,2)
+  assert.ok(Object.values(defaults.fx36).every(Boolean))
+ }
+ assert.ok(Object.values(load({graphics34:'0'}).fx36).every(v=>!v))
+ for(const level of ['1']){
   const preset=load({graphics34:level}).fx36
   assert.ok(preset.shadows&&preset.wind)
   for(const key of ['reflections','bloom','grade','ao','film','blur','mist'])assert.equal(preset[key],false)
@@ -34,10 +38,10 @@ test('additional effects are optional and preserved on low resolution',()=>{
   assert.deepEqual(Object.keys(custom.fx36).filter(k=>custom.fx36[k]),[key])
  }
 })
-test('old high preset migrates once, deliberate all-on configuration is preserved',()=>{
- const features36=JSON.stringify(Object.fromEntries(Object.keys(load().fx36).map(k=>[k,true])))
- assert.equal(load({graphics34:'2',features36}).fx36.reflections,false)
+test('old high preset migrates once, deliberate custom configuration is preserved',()=>{
+ const features36=JSON.stringify(Object.fromEntries(Object.keys(load().fx36).map(k=>[k,['curbs','shadows','wind','rim','spray','volume'].includes(k)])))
  assert.equal(load({graphics34:'2',features36,preset41:'1'}).fx36.reflections,true)
+ assert.equal(load({graphics34:'2',features36,preset44:'1'}).fx36.reflections,false)
 })
 test('retired options are ignored in saved settings',()=>{
  const settings=load({features36:'{"grass":true,"sky":true,"leaves":true,"paint":true,"detail":true,"stucco":true}'})
