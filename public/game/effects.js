@@ -67,6 +67,7 @@ function skyField(T){
 }
 function wetAsphalt(T,map,shared){
  const m=(fx36.road||fx36.normals||fx36.rough||fx36.noise)?new T.MeshStandardMaterial({map,...finish36(T,'road')}):new T.MeshLambertMaterial({map})
+ if(!m.isMeshStandardMaterial&&!fx36.caustics&&!fx36.reflections)return m
  m.onBeforeCompile=s=>{
  Object.assign(s.uniforms,shared)
  s.uniforms.soil37={value:new T.Vector3(+fx36.noise,+fx36.rough,+fx36.road)}

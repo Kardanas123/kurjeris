@@ -10,7 +10,11 @@ function load(settings={},mobile=false){
 test('graphics presets and previous user settings',()=>{
  assert.ok(Object.values(load({},true).fx36).every(v=>!v))
  assert.equal(Object.values(load().fx36).filter(Boolean).length,3)
- assert.ok(Object.values(load({graphics34:'2'}).fx36).every(Boolean))
+ for(const level of ['1','2']){
+  const preset=load({graphics34:level}).fx36
+  assert.ok(preset.shadows&&preset.wind)
+  for(const key of ['reflections','bloom','grade','ao','film','blur','mist'])assert.equal(preset[key],false)
+ }
 })
 test('custom effects load independently of resolution, invalid data falls back',()=>{
  const {fx36,graphics34}=load({graphics34:'0',features36:'{"volume":true,"reflections":true,"grade":"false"}'})
@@ -24,12 +28,16 @@ test('custom effects load independently of resolution, invalid data falls back',
 
 test('additional effects are optional and preserved on low resolution',()=>{
  const keys=['mist','film','rim','caustics','grade','wind','grass','noise','normals','rough','ao','shadows','spray','blur']
- const high=load({graphics34:'2'}).fx36
+
  for(const key of keys){
-  assert.equal(high[key],true)
   const custom=load({graphics34:'0',features36:JSON.stringify({[key]:true})})
   assert.deepEqual(Object.keys(custom.fx36).filter(k=>custom.fx36[k]),[key])
  }
+})
+test('old high preset migrates once, deliberate all-on configuration is preserved',()=>{
+ const features36=JSON.stringify(Object.fromEntries(Object.keys(load().fx36).map(k=>[k,true])))
+ assert.equal(load({graphics34:'2',features36}).fx36.reflections,false)
+ assert.equal(load({graphics34:'2',features36,preset41:'1'}).fx36.reflections,true)
 })
 test('retired options are ignored in saved settings',()=>{
  const settings=load({features36:'{"sky":true,"leaves":true,"paint":true,"detail":true,"stucco":true}'})

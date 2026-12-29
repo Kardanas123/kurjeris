@@ -15,19 +15,21 @@ const options36={
  normals:['Asphalt Normal Mapping','Šviesa išryškina smulkius asfalto nelygumus.'],
  rough:['Roughness Map','Keičia šviesos sklaidą pagal kelio paviršiaus šiurkštumą.'],
  ao:['Ambient Occlusion','Patamsina vietas, kuriose paviršiai susiliečia.'],
- shadows:['Soft Shadows','Po medžiais piešia minkštus šešėlius ir leidžia šviesai sklisti pro lapus.'],
+ shadows:['Soft Shadows','Dinaminiai medžių, automobilių ir pastatų šešėliai šalia žaidėjo.'],
  spray:['Wheel Particles','Nuo padangų kyla vandens purslai arba dulkės.'],
  blur:['Motion Blur','Važiuojant greitai švelniai sulieja judančius vaizdo kraštus.'],
  grass:['3D Grass','Ant žalių plotų auga skirtingo aukščio žolės kuokšteliai.'],
  wind:['Vegetation Wind','Vėjas judina žolę ir medžių lajas. Per audrą judesiai stipresni.']
 }
 function preset36(level){
- return Object.fromEntries(Object.keys(options36).map(k=>[k,level===2||level===1&&['curbs','grass','wind'].includes(k)]))
+ return Object.fromEntries(Object.keys(options36).map(k=>[k,level>0&&['curbs','shadows','wind'].includes(k)||level===2&&['grass','rim','spray','volume'].includes(k)]))
 }
 const fx36=preset36(graphics34)
 try{
  const saved=JSON.parse(localStorage.getItem('features36'))
- for(const k in fx36)if(typeof saved?.[k]==='boolean')fx36[k]=saved[k]
+ // Only migrate exact legacy presets. Keep individually configured combinations.
+ const legacy=saved&&Object.keys(options36).every(k=>saved[k]===(graphics34===2||graphics34===1&&['curbs','grass','wind'].includes(k)))
+ if(!legacy||localStorage.getItem('preset41'))for(const k in fx36)if(typeof saved?.[k]==='boolean')fx36[k]=saved[k]
 }catch{}
 const hud296=(()=>{
  const icon=$('audio15'),tools=icon.parentElement
@@ -49,13 +51,14 @@ const hud296=(()=>{
   for(const k in checks)checks[k].checked=fx36[k]
  }
  function change(level,changes){
-  const rebuild=level!==graphics34||['noise','normals','rough','grass'].some(k=>k in changes&&changes[k]!==fx36[k])||('road' in changes&&changes.road!==fx36.road)
+  const rebuild=level!==graphics34||['noise','normals','rough','grass','caustics','reflections'].some(k=>k in changes&&changes[k]!==fx36[k])||('road' in changes&&changes.road!==fx36.road)
   graphics34=level
   Object.assign(fx36,changes)
   syncOptions()
   try{
    localStorage.setItem('graphics34',graphics34)
    localStorage.setItem('features36',JSON.stringify(fx36))
+   localStorage.setItem('preset41','1')
   }catch{}
   if(rebuild)world?.invalidate()
  }
