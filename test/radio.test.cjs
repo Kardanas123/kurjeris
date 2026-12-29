@@ -19,3 +19,15 @@ test('radio follows server time across joins, drift and loop boundary',()=>{
  assert.equal(a.audio.currentTime,2)
  assert.equal(a.audio.volume,.3)
 })
+
+test('radio does not chase the live position during buffering',()=>{
+ const a=listener(10)
+ a.audio.readyState=1
+ a.radioClock(12123000)
+ assert.equal(a.audio.currentTime,123)
+ a.radioClock(12129000)
+ assert.equal(a.audio.currentTime,123)
+ a.audio.readyState=4
+ a.radioClock(12130000)
+ assert.equal(a.audio.currentTime,130)
+})

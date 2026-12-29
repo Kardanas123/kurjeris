@@ -24,8 +24,10 @@ function alignRadio(a){
  if(station!==a||radioEpoch===null||!Number.isFinite(duration)||duration<=0||a.seeking)return
  const live=((radioEpoch+performance.now())/1000)%duration
  const diff=Math.abs(live-a.currentTime)
- if(!a.tuned||Math.min(diff,duration-diff)>.45){
-  a.tuned=true
+ if(a.tuned&&a.readyState<3)return
+ const threshold=a.tuned?3:.45
+ a.tuned=true
+ if(Math.min(diff,duration-diff)>threshold){
   a.currentTime=live
  }
  a.volume=hud296.radioGain
@@ -35,7 +37,7 @@ document.addEventListener('visibilitychange',()=>{
 })
 function radioStop(){
  const a=station;station=null
- if(a){a.pause();a.removeAttribute('src');a.load()}
+ if(a){clearTimeout(a.retryTimer);a.onerror=a.onplaying=a.onloadedmetadata=null;a.pause();a.removeAttribute('src');a.load()}
  $('ride').classList.remove('radioOn');radioBadge.hidden=true;radioLogo.hidden=true
 }
 function radioMessage(s){
@@ -44,12 +46,15 @@ function radioMessage(s){
 }
 function radioToggle(){
  if(station){radioStop();radioMessage('Radijas išjungtas');return}
- radioNote.textContent=''
- function open(path){
+ radioMessage('Jungiamasi prie radijo…')
+ function open(path,attempt=0){
   const a=station=new Audio()
-  a.loop=true;a.volume=0;a.muted=env.muted
+  a.preload='auto';a.loop=true;a.volume=hud296.radioGain;a.muted=env.muted||document.hidden
   function fail(){
    if(station!==a)return
+   if(!attempt){
+    radioStop();open(path,1);return
+   }
    radioStop()
    radioMessage('Radijas nepasiekiamas')
   }
@@ -61,11 +66,14 @@ function radioToggle(){
   }
   a.onplaying=()=>{
    if(station!==a)return
-   alignRadio(a)
+   clearTimeout(a.retryTimer)
+   radioNote.textContent=''
    if(!radioBadge.hidden)return
    radioLogo.hidden=false
    $('ride').classList.add('radioOn');radioBadge.hidden=false;placeRadio()
   }
+  // No seeking from "playing": slow seeks would immediately trigger another seek.
+  a.retryTimer=setTimeout(fail,attempt?18000:9000)
   a.src=path;a.play().catch(fail)
  }
  open('radijas.mp3')
@@ -89,7 +97,7 @@ function flashTick(){
 }
 function dashboard(cars,dt){
  if(tour)return
- motorSound(cars.filter(c=>c.parking!==2))
+ motorSound(cars)
  if(car.indicator){
   const phase=Math.floor((env.elapsed-car.flashAt)/.35)
   if(phase!==car.clickPhase){car.clickPhase=phase;flashTick()}

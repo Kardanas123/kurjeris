@@ -41,12 +41,20 @@ function streamGround(T,scene,height,renderer,shared){
  let f=fx*dx+fy*dy,side=Math.abs(fy*dx-fx*dy),pad=30*(Math.abs(fx)+Math.abs(fy))
  if(side>Math.min(reach,Math.max(32,(range+f+pad)*.4*aspect+15))+pad||f< -pad-23+Math.min(0,car.v)*1.6||f>pad+far+ahead+14)continue
  let k=i*10000+j;wanted.add(k)
- if(!cached.has(k))waiting.push({k,i,j,urgent:side<pad+width+4&&f<pad+far+4&&f> -pad-range*.52,score:Math.hypot(dx,dy)-f*.2})
+ if(cached.has(k))cached.get(k).visible=true
+ else waiting.push({k,i,j,urgent:side<pad+width+4&&f<pad+far+4&&f> -pad-range*.52,score:Math.hypot(dx,dy)-f*.2})
  }
- for(let [k,t] of cached)if(!wanted.has(k)&&(behind39(t.position.x,t.position.z,72)||Math.hypot(t.position.x-X,t.position.z-Y)>reach+18))remove(k,t)
+ // Keep a small warm margin for fast camera reversals. Never evict a wanted tile.
+ let spare=6
+ for(const [k,t] of cached){
+  if(wanted.has(k))continue
+  const distance=Math.hypot(t.position.x-X,t.position.z-Y)
+  if(distance>reach+60||spare--<=0)remove(k,t)
+  else t.visible=distance<=reach+18&&!behind39(t.position.x,t.position.z,72)
+ }
  waiting.sort((a,b)=>Number(b.urgent)-Number(a.urgent)||a.score-b.score)
  }
- if(waiting.length){const cold=!cached.size||waiting.length>cached.size,start=performance.now();do{make(waiting.shift())}while(waiting[0]?.urgent&&(cold&&performance.now()-start<6||performance.now()-start<1))}
+ if(waiting.length){const cold=!cached.size,start=performance.now();do{make(waiting.shift())}while(waiting[0]?.urgent&&(cold&&performance.now()-start<6))}
  }
  return {ensure,clear,stats:()=>[cached.size,done,waiting.length,+buildMs.toFixed(2)]}
 }
