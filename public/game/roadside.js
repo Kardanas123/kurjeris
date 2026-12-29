@@ -69,14 +69,6 @@ function roadside(T,batch,put,height,poles,people,lenses,falls){
      let r=cross.w/2+3
      add('yield',end[0]-r*s.dx*d,end[1]-r*s.dy*d,s,d,o.width/2+.7)
     }
-    function post(t,type){
-     let pos=d>0?t:o.length-t,q=o.segs.find(j=>j.start+j.l>=pos)
-     if(!q)return
-     let u=q.x+q.dx*(pos-q.start),v=q.y+q.dy*(pos-q.start)
-     if(Math.hypot(u-x,v-z)<135)add(type,u,v,q,d,o.width/2+.82)
-    }
-    if(o.direction&&crossings17.get(start.join())?.n>2)post(12,'one')
-    if(o.length>43)for(let t=25;t<o.length-10;t+=145)post(t,String(roadLimit(o)))
    }
   }
  }
@@ -101,15 +93,12 @@ function roadside(T,batch,put,height,poles,people,lenses,falls){
   activeWalkers.length=0
   for(let {u,v,o,s,half,seed,signal} of paths){
    if(Math.hypot(u-x,v-z)>86)continue
-   const phase=(env.elapsed+(Math.abs(s.dx)>.707?0:18))%36
-   const time=signal?phase-18:(env.elapsed+seed)%29-6
-   const duration=Math.min(13.7,2*half/1.39)
-   const side=((Math.floor((env.elapsed-(signal?phase:time))/(signal?36:29))+seed)%2)?1:-1
+   const {time,duration,side}=controller56.walk(env.elapsed,u,v,half,signal)
    const progress=clip(time/duration,0,1)
    if(signal)for(let d of [-1,1]){
     let a=u-d*(s.dy*half+s.dx*2.35),b=v+d*(s.dx*half-s.dy*2.35)
     if(d!==o.direction&&o.direction)put(poles,a,height(a,b)+.94,b,.085,1.9,.085,0,0x646665)
-    put(lenses,a,height(a,b)+1.85,b,.22,.28,.22,0,time>=0&&time<14?0x36ff84:0xff3120)
+    put(lenses,a,height(a,b)+1.85,b,.22,.28,.22,0,time>=0&&time<duration?0x36ff84:0xff3120)
    }
    if(time< -5||time>duration+3)continue
    const off=side*(progress*2-1)*half

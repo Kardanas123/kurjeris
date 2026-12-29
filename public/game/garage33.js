@@ -36,3 +36,19 @@ const garage33=(()=>{
  function reset(){id=0}
  return {reset,get id(){return id},mount,update,load}
 })()
+
+const vehicle56={
+ color:0x777b86,mode:'auto',
+ lit(){return this.mode==='on'||this.mode==='auto'&&(env.night>.16||env.wet>.45)},
+ flags(){return +this.lit()+2*Number(!!car?.brake56)}
+}
+addEventListener('load',()=>{
+ const panel=$('options29')
+ if(!panel)return
+ const row=document.createElement('div')
+ row.innerHTML='<label>Kėbulas <input type="color" value="#777b86"></label> <label>Žibintai <select><option value="auto">Auto</option><option value="on">Įjungti</option><option value="off">Dienos</option></select></label>'
+ panel.append(row)
+ const picker=row.querySelector('input'),mode=row.querySelector('select')
+ picker.oninput=()=>vehicle56.color=parseInt(picker.value.slice(1),16)
+ mode.onchange=()=>vehicle56.mode=mode.value
+})

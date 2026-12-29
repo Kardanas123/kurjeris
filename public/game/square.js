@@ -208,18 +208,6 @@ function squareFabric(T,scene,height){
    let y=height(x,z);pole(x,z,y+2.95,.16,6.1,steel);pole(x,z,y+.44,.32,.89,steel)
    pole(x,z,y+5.88,.8,.25,cream);pole(x,z,y+6.08,1.03,.12,steel)
   }
-  function bench(x,z,a){
-   let y=height(x,z)
-   box(x,z,y+.54,3.4,.78,.2,wood,a)
-   for(let i of [-1,1])box(x+i*1.22*Math.cos(a),z+i*1.22*Math.sin(a),y+.24,.22,.82,.59,steel,a)
-   box(x-.37*Math.sin(a),z+.37*Math.cos(a),y+.92,3.4,.13,.61,wood,a)
-  }
-  for(let i=0;i<5;i++){bench(119+i*.31,93+i*6,1.53);bench(190-i*1.15,97+i*6,1.76)}
-  for(let i=0;i<4;i++){bench(139+i*8,128,.04);bench(180-i*2.35,152+i*13,1.74)}
-  for(let i=0;i<22;i++){
-   let x=121+2.94*i,z=84.6+Math.min(i,14)*.26
-   pole(x,z,height(x,z)+.39,.16,.84,steel)
-  }
   let colors=[0xf1eddd,0x364554,0x7d8587,0x373a38,0x47667c,0xa34438]
   for(let i=0;i<26;i++){
    if([4,12,16,22].includes(i))continue

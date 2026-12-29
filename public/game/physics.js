@@ -20,6 +20,7 @@ function step(dt, tiltTurn=0){
  else b.reverseDelay=Math.max(0,(b.reverseDelay||0)-dt)
  brake=!!(brake||b.reverseDelay)
  if(gas*v<0&&!brake)v=0
+ b.brake56=!!(hand||brake)
  const target=brake||hand?0:gas
  b.throttle=target?target+(Math.sign(b.throttle)===target?b.throttle-target:-target)*Math.exp(-dt*16):0
  const drive=b.throttle*Math.min(grip*7.7,gas>0?tune.force/tune.mass:3.1,tune.power/tune.mass/Math.max(1,Math.abs(v)))

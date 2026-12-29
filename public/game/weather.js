@@ -55,14 +55,6 @@ $('weather15').disabled=$('clock15').disabled=true
 
 document.addEventListener('visibilitychange',()=>{last=performance.now();keys={};if(!document.hidden&&soundBus)allowSound();else audioLevel()})
 function atmosphere(T,scene,van,key,sky,renderer,body,lens){
- const beams=[]
-
- for(let s of [-1,1]){
-
- const beam=new T.SpotLight(0xffedbe,0,29,.28,.7,1.3)
- beam.position.set(2.2,.742,s*.64);beam.target.position.set(16,-.72,s*1.72)
- body.add(beam,beam.target);beams.push(beam)
- }
  const rainCount=compact32?480:840,pos=new Float32Array(rainCount*6),geo=new T.BufferGeometry()
  const attr=new T.BufferAttribute(pos,3).setUsage(T.DynamicDrawUsage);geo.setAttribute('position',attr)
  const rain=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xeeeeeb,transparent:true,opacity:.38,depthWrite:false}))
@@ -81,7 +73,7 @@ function atmosphere(T,scene,van,key,sky,renderer,body,lens){
  sky.color.lerp(warm,twilight*.48);sky.groundColor.set(0xb6a79b).lerp(dark,night*.67)
  sky.intensity=.42+1.14*day+flash*3.1-.25*twilight
  scene.fog.color.copy(haze).lerp(warm,twilight*(e.minutes<720?.48:.73)).lerp(glow,wet*.15).multiplyScalar(.11+.89*day+.16*e.mist)
- for(let beam of beams)beam.intensity=(night+wet*.23)*67;lens.color.set(day>.75&&wet<.5?0xc1d4df:0xfff9dd)
+ lens.color.set(vehicle56.lit()?0xfff6df:0xbaceda)
  rain.visible=wet>.025
  if(rain.visible){
  let N=Math.floor(rainCount*wet*(.66+.34*storm))
