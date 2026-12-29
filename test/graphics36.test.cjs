@@ -27,7 +27,7 @@ test('custom effects load independently of resolution, invalid data falls back',
 })
 
 test('additional effects are optional and preserved on low resolution',()=>{
- const keys=['mist','film','rim','caustics','grade','wind','grass','noise','normals','rough','ao','shadows','spray','blur']
+ const keys=['mist','film','rim','caustics','grade','wind','noise','normals','rough','ao','shadows','spray','blur']
 
  for(const key of keys){
   const custom=load({graphics34:'0',features36:JSON.stringify({[key]:true})})
@@ -40,6 +40,17 @@ test('old high preset migrates once, deliberate all-on configuration is preserve
  assert.equal(load({graphics34:'2',features36,preset41:'1'}).fx36.reflections,true)
 })
 test('retired options are ignored in saved settings',()=>{
- const settings=load({features36:'{"sky":true,"leaves":true,"paint":true,"detail":true,"stucco":true}'})
- for(const key of ['sky','leaves','paint','detail','stucco'])assert.equal(settings.fx36[key],undefined)
+ const settings=load({features36:'{"grass":true,"sky":true,"leaves":true,"paint":true,"detail":true,"stucco":true}'})
+ for(const key of ['grass','sky','leaves','paint','detail','stucco'])assert.equal(settings.fx36[key],undefined)
+})
+
+test('meadow relief leaves water, seams and road neighbours untouched',()=>{
+ const terrain=require('node:fs').readFileSync(require('node:path').join(__dirname,'../public/game/streaming.js'),'utf8')
+ const lift=vm.runInNewContext(terrain+';meadowHeight42')
+ const mask=new Uint8Array(169).fill(1)
+ for(const i of [0,6,12,13,25,160,168])assert.equal(lift(mask,i,13,0,0),0)
+ assert.equal(lift(null,84,13,0,0),0)
+ assert.notEqual(lift(mask,84,13,10,5),lift(mask,84,13,15,5))
+ mask[70]=0
+ assert.equal(lift(mask,84,13,10,5),0)
 })
