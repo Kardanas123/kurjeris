@@ -43,38 +43,72 @@ function safe(from,to,bodies){
  }
  return true
 }
-function approach(p,r,leaving,dt,bodies){
- const a=r.at(p.d),b=r.at(p.d+2),angle=Math.atan2(b.x-a.x,b.z-a.z)
- const dx=Math.sin(angle),dz=Math.cos(angle)
- let room=leaving?Infinity:Math.max(0,p.park.road-p.d),lane=0
+// Follow a look-ahead point with bounded curvature. Route distance and
+// lateral displacement both advance only while the wheels are moving.
+function approach(p,r,leaving,dt,bodies,phase=()=>2){
+ const row=r.path.findLast(q=>q.start<=p.d)||r.path[0],e=row.e
+ const a=r.at(p.d),b=r.at(p.d+2)
+ const angle=Math.atan2(b.x-a.x,b.z-a.z),dx=Math.sin(angle),dz=Math.cos(angle)
+ const local=(p.x-a.x)*dz-(p.z-a.z)*dx
+ const lane=e.offsets[0]-e.offsets[1]
+ const multi=e.o.sets[e.dir]?.count>1&&Math.abs(lane)>2.45
+ const remain=leaving?r.end-p.d:p.park.road-p.d
+ const parking=!leaving&&remain<16
+ let limit=Math.min(leaving?13:17,(e.limit||12)*(leaving?1:1.12)),red=Infinity
+ for(const q of r.path){
+  if(q.start>p.d+58)break
+  const gap=q.start+q.e.len-p.d
+  if(gap<0)continue
+  if(q.e.stop&&gap>q.e.stop+3.8&&phase(q.e.dx)!==2)red=Math.min(red,gap-q.e.stop-4.25)
+  if(gap<13&&(q.e.o.ring||q.e.next&&q.e.dx*q.e.next.dx+q.e.dz*q.e.next.dz<.82))limit=Math.min(limit,5.5)
+ }
  const nearby=[]
  for(const q of bodies){
   const x=q.x-a.x,z=q.z-a.z,s=x*dx+z*dz,h=x*dz-z*dx
-  if(s< -24||s>75)continue
+  if(s< -42||s>60)continue
   const dot=Math.abs(q.dx*dx+q.dz*dz),cross=Math.abs(q.dx*dz-q.dz*dx)
-  const length=q.l*dot+q.w*cross,width=q.w*dot+q.l*cross
-  nearby.push({s,h,length,width,v:q.v})
-  if(s>0&&Math.abs(h-p.offset)<width+1.23)room=Math.min(room,Math.max(0,s-length-3.2))
+  nearby.push({s,h,length:q.l*dot+q.w*cross,width:q.w*dot+q.l*cross,v:Math.abs(q.v)})
  }
- const blocked=nearby.some(q=>q.s> -q.length-4&&q.s<q.length+26&&Math.abs(q.h)<q.width+1.22)
- if(blocked){
-  const edge=r.path.findLast(row=>row.start<=p.d)?.e
-  const shift=edge?edge.offsets[0]-edge.offsets[1]:0
-  const choices=[p.offsetGoal,shift,3.35,-3.35]
-  for(const off of choices){
-   if(!off||Math.abs(off)<2.5)continue
-   if(nearby.some(q=>q.s> -q.length-5-Math.abs(q.v)*.7&&q.s<q.length+14+Math.abs(q.v)*3&&Math.abs(q.h-off)<q.width+1.23))continue
-   lane=off;break
-  }
- }
- const target=Math.min(leaving?12:17,Math.sqrt(9*room))
- p.v=Math.min(p.v+4*dt,Math.max(target,p.v-8*dt))
- const delta=Math.min(p.v*dt,room)
- p.d+=delta
- if(delta<.001)p.v=0
- p.offsetGoal=lane
- p.offset+=Math.max(-2.7*dt,Math.min(2.7*dt,lane-p.offset))
- const here=r.at(p.d)
- p.x=here.x+dz*p.offset;p.z=here.z-dx*p.offset;p.angle=angle
+ const clear=off=>!nearby.some(q=>q.s> -q.length-5-q.v*1.25&&q.s<q.length+17+q.v&&Math.abs(q.h-off)<q.width+1.15)
+ const ahead=off=>nearby.reduce((gap,q)=>q.s>0&&Math.abs(q.h-off)<q.width+1.09?Math.min(gap,q.s-q.length-3.1):gap,Infinity)
+ const jam=ahead(local)
+ p.red=red<Math.min(38,remain)
+ p.waitTime=!p.red&&jam<12&&p.v<2?(p.waitTime||0)+dt:0
+ let goal=p.offsetGoal||0
+ if(p.red||e.o.ring){
+  goal=multi&&Math.abs(local-lane)<1.6?lane:0
+ }else if(parking){
+  goal=p.park.side
+ }else if(jam<26&&multi&&clear(Math.abs(local)<1.6?lane:0)){
+  goal=Math.abs(local)<1.6?lane:0
+ }else if(!leaving&&p.waitTime>2.8&&remain<65&&clear(-3.45)){
+  goal=-3.45
+ }else if(goal!==0&&clear(0)&&Math.abs(local-goal)<.55){
+  goal=0
+ }else if(goal>0&&!multi)goal=0
+ p.offsetGoal=goal
+ p.hazard=goal< -2.6&&!parking&&!leaving
+ p.signal=p.hazard?2:Math.abs(goal-local)>.48?-Math.sign(goal-local):0
+ if(p.hazard||parking||Math.abs(local)>2&&!multi)limit=Math.min(limit,3.8)
+ const changing=Math.abs(goal-local)>.45&&clear(goal)
+ // Leave steering room while checking a blocked lane. No sideways
+ // translation is possible once stopped bumper-to-bumper.
+ const reserve=!parking&&!leaving&&!p.hazard&&jam<26&&remain<65&&nearby.some(q=>q.s>0&&q.s<30&&q.v<1)?5.5:0
+ const obstacle=changing?ahead(goal):jam-reserve
+ const room=Math.max(0,Math.min(remain,red,obstacle))
+ const target=Math.min(limit,Math.sqrt(6.6*room))
+ p.v=Math.min(p.v+3.6*dt,Math.max(target,p.v-7*dt))
+ const travel=Math.min(p.v*dt,room)
+ if(travel<.0001){p.v=0;return}
+ const look=Math.min(8,3.55+p.v*.32)
+ const to=r.at(Math.min(r.end,p.d+look)),next=r.at(Math.min(r.end,p.d+look+1))
+ const yaw=Math.hypot(next.x-to.x,next.z-to.z)>.1?Math.atan2(next.x-to.x,next.z-to.z):angle
+ const tx=to.x+Math.cos(yaw)*goal-p.x,tz=to.z-Math.sin(yaw)*goal-p.z
+ const error=Math.atan2(tx,tz)-p.angle
+ const turn=Math.max(-.24,Math.min(.24,2*Math.sin(error)/Math.max(3,Math.hypot(tx,tz))))*travel
+ const mid=p.angle+turn*.5
+ p.x+=Math.sin(mid)*travel;p.z+=Math.cos(mid)*travel;p.angle+=turn
+ p.d+=travel*Math.max(.2,Math.cos(mid-angle))
+ p.offset=local+travel*Math.sin(mid-angle)
 }
 module.exports={traffic,safe,approach}
