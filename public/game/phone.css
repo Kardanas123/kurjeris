@@ -1,11 +1,14 @@
-#ride #phoneLaunch{display:flex;align-items:center;gap:4px;padding:7px;pointer-events:auto}
+#ride #phoneLaunch{display:flex;align-items:center;gap:4px;padding:7px;pointer-events:auto;touch-action:manipulation}
+#ride:focus{outline:none}
+#ride :is(#phoneLaunch,#phone button){user-select:none;-webkit-user-select:none}
 #phoneLaunch svg,#phone svg{width:21px;height:21px}
 #phoneLaunch kbd{font:bold 12px system-ui}
 #ride #phoneLaunch[aria-expanded=true]{background:#afffe2}
 #ride.touch29 #phoneLaunch kbd{display:none}
 #phone{
- position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(28px,env(safe-area-inset-bottom));
- width:min(306px,92vw);height:min(562px,94dvh);box-sizing:border-box;z-index:51;
+ position:fixed;inset:auto max(16px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) auto;
+ width:min(306px,92vw);height:min(562px,calc(100dvh - max(28px,env(safe-area-inset-bottom)) - max(8px,env(safe-area-inset-top))));
+ margin:0;max-width:none;max-height:none;box-sizing:border-box;
  border:6px solid #10191f;border-radius:36px;overflow:auto;pointer-events:auto;
  background:radial-gradient(ellipse at 115% 75%,#088b89 0%,transparent 55%),
  radial-gradient(ellipse at 0 0,#326394,transparent 65%),#0c2036;
@@ -15,19 +18,17 @@
 #phone::before,#phone::after{content:"";position:absolute;left:50%;transform:translateX(-50%);border-radius:20px}
 #phone::before{top:12px;width:28%;height:14px;background:#10191f}
 #phone::after{bottom:9px;width:32%;height:4px;background:#ffffffa8}
-#ride #phone button{position:absolute;top:6px;right:7px;display:grid;place-items:center;padding:11px;border-radius:50%;background:#ffffff19;color:white}
-#ride #phone button:hover{background:#ffffff35}
+#ride #phone > button:first-child{position:sticky;top:0;float:right;z-index:2;display:grid;place-items:center;min-width:48px;min-height:48px;padding:11px;border-radius:50%;background:#18384c;color:white}
+#ride #phone > button:first-child:hover{background:#264b62}
 @media(prefers-reduced-motion:no-preference){
  #phone:not([hidden]){animation:phoneIn .2s ease-out}
 }
 @keyframes phoneIn{from{transform:translateY(35px);opacity:0}}
 #ride #phoneLaunch{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(28px,env(safe-area-inset-bottom));z-index:50;padding:12px;border-radius:16px;background:#10293eeb;color:#fff;box-shadow:0 4px 14px #0004}
 #ride #phoneLaunch[aria-expanded=true]{visibility:hidden}
-#phoneShade:not([hidden]) {
- position:fixed;inset:0;pointer-events:auto;z-index:50;background:#05111c66;touch-action:none;
-}
+#phone::backdrop{background:#05111c66;touch-action:none}
 #ride #phone {touch-action:pan-y;scrollbar-width:thin}
-#ride #phone > button:first-child {position:sticky;top:0;float:right;z-index:2;min-width:48px;min-height:48px;background:#18384c}
+#phone .ordNav{touch-action:pan-y;cursor:default}
 #phone::before,#phone::after {display:none}
 #ride #phone #ordHome {clear:both;display:flex;height:auto;gap:10px;padding:0 0 12px}
 #ride #phone #ordHome[hidden],

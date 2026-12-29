@@ -9,65 +9,63 @@ const gamePhone = (()=>{
  launch.innerHTML=icon('M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2ZM10 18h4')+'<kbd>P</kbd>'
  $('ride').append(launch)
 
- const phone=document.createElement('section')
+ const phone=document.createElement('dialog')
  phone.id='phone'
  phone.hidden=true
  phone.setAttribute('aria-label','Telefonas')
- phone.setAttribute('role','dialog')
- phone.setAttribute('aria-modal','true')
  phone.innerHTML=`
-  <button aria-label="Uždaryti telefoną">${icon('M6 6l12 12M18 6L6 18')}</button>`
+  <button type="button" aria-label="Uždaryti telefoną" autofocus>${icon('M6 6l12 12M18 6L6 18')}</button>`
  const ride = $('ride')
- const shade = document.createElement('section')
- shade.id = 'phoneShade'
- shade.hidden = true
- shade.onclick = () => close(true)
- ride.append(shade, phone)
+ ride.tabIndex = -1
+ ride.append(phone)
  const closeButton = phone.firstElementChild
+ const hasOtherDialog = () => document.querySelector('dialog[open]:not(#phone)')
  function resetControls(){
   keys = {}
+  hornEnd?.()
   ride.dispatchEvent(new Event('releasecontrols'))
  }
- function close(restoreFocus = false){
+ function close(){
   if (phone.hidden) return
-  phone.hidden = shade.hidden = true
+  phone.close()
+  phone.hidden = true
   tiltSteering.closeSettings()
   resetControls()
   launch.setAttribute('aria-expanded','false')
-  if (restoreFocus) launch.focus({preventScroll:true})
+  if (driving && !panels.paused && !hasOtherDialog()) ride.focus({preventScroll:true})
  }
  function open(){
   if(!phone.hidden)return
-  if(!driving||panels.paused||entry.flying||document.querySelector('dialog[open]'))return
+  if(!driving||panels.paused||entry.flying||hasOtherDialog())return
   resetControls()
-  phone.hidden = shade.hidden = false
-  closeButton.focus({preventScroll:true})
+  phone.hidden = false
+  phone.showModal()
   launch.setAttribute('aria-expanded','true')
  }
- function toggle(){ if (phone.hidden) open(); else close(true) }
+ function toggle(){ if (phone.hidden) open(); else close() }
  launch.onclick=toggle
- closeButton.onclick=()=>close(true)
+ closeButton.onclick=close
+ phone.oncancel=e=>{e.preventDefault();close()}
+ function onBackdrop(e){
+  if(e.target!==phone)return false
+  const {left,right,top,bottom}=phone.getBoundingClientRect()
+  return e.clientX<left||e.clientX>=right||e.clientY<top||e.clientY>=bottom
+ }
+ let pressedBackdrop=false
+ phone.onpointerdown=e=>{pressedBackdrop=onBackdrop(e)}
+ phone.onclick=e=>{
+  if(pressedBackdrop&&onBackdrop(e))close()
+  pressedBackdrop=false
+ }
  addEventListener('keydown',e=>{
   if(e.ctrlKey||e.altKey||e.metaKey)return
   if(e.code==='Escape'&&!phone.hidden){
    e.preventDefault()
    e.stopImmediatePropagation()
-   close(true)
+   close()
    return
   }
-  if(!phone.hidden&&e.code==='Tab'){
-   const buttons=[...phone.querySelectorAll('button,input,select,a[href]')]
-    .filter(el=>!el.disabled&&el.getClientRects().length)
-   if(e.shiftKey&&document.activeElement===buttons[0]){
-    e.preventDefault()
-    buttons.at(-1)?.focus()
-   }else if(!e.shiftKey&&document.activeElement===buttons.at(-1)){
-    e.preventDefault()
-    buttons[0]?.focus()
-   }
-   return
-  }
-  if(e.target===launch&&['Enter','Space','Tab'].includes(e.code)){
+  if(e.target===launch&&['Enter','Space'].includes(e.code)){
    e.stopPropagation()
    return
   }
@@ -80,12 +78,12 @@ const gamePhone = (()=>{
   }
  },true)
  const observer=new MutationObserver(()=>{
-  if(!phone.hidden&&(!driving||panels.paused||document.querySelector('dialog[open]')))close()
+  if(!phone.hidden&&(!driving||panels.paused||hasOtherDialog()))close()
  })
  observer.observe(document.body,{attributes:true,attributeFilter:['class']})
  observer.observe($('gate'),{attributes:true,attributeFilter:['hidden']})
  observer.observe($('city29'),{attributes:true,attributeFilter:['hidden']})
- for(const dialog of document.querySelectorAll('dialog'))observer.observe(dialog,{attributes:true,attributeFilter:['open']})
+ for(const dialog of document.querySelectorAll('dialog:not(#phone)'))observer.observe(dialog,{attributes:true,attributeFilter:['open']})
  function show(screen){
   for(const app of phone.querySelectorAll('.ordScreen'))app.hidden=app!==screen
   phone.scrollTop=0
