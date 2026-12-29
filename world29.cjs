@@ -44,7 +44,7 @@ module.exports=function world(hub){
     if((x-c.x)**2+(y-c.z)**2>145**2)continue
     const turn=c.turn?.bend>0&&c.turn.d<30?c.turn:null
     npcs.push([c.id,c.i,Math.round(c.x*100),Math.round(c.z*100),Math.round(c.angle*1000),Math.round(c.v*10),c.indicator||0,
-     turn?[...turn.e.b,turn.e.dx,turn.e.dz,turn.e.stop||0,turn.d].map(n=>+n.toFixed(2)):null,...(c.wreck?[[Math.round(c.wreck.h*100),Math.round(c.wreck.roll*1000),+(c.v<.6&&(c.wreck.minor?t-c.wreck.parked>1:t-c.wreck.born>2))]]:c.push?[null,c.push]:[])])
+     turn?[...turn.e.b,turn.e.dx,turn.e.dz,turn.e.stop||0,turn.d].map(n=>+n.toFixed(2)):null,...(c.wreck?[[Math.round(c.wreck.h*100),Math.round(c.wreck.roll*1000),+(c.v<.6&&(c.wreck.minor?t-c.wreck.parked>1:t-c.wreck.born>2)),c.wreck.damage||0,+!!c.wreck.cordon,t-c.wreck.born<.65?Math.round(c.wreck.power):0]]:c.push?[null,c.push]:[])])
     const row=npcs[npcs.length-1]
     if(c.park&&!c.wreck)row[11]=c.park.phase
     else if(row.length===8&&!turn)row.pop()

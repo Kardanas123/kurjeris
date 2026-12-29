@@ -70,6 +70,7 @@ function sidewalkLife(T,scene,height){
   if(c!==undefined)m.setColorAt(m.count,color.setHex(c))
   m.count++
  }
+ const fleeing45=new Map()
  let ox=Infinity,oz=Infinity,sites=[],walks=[]
  function clearance(x,z){
   for(const q of cells.get(cell(x,z))||[])if(q.segs){
@@ -181,10 +182,32 @@ function sidewalkLife(T,scene,height){
     put(solid,u+j*dx,h+.69,v+j*dz,.14,.08,.14,a,0xf5c777)
    }
   }
+  const fires=cars.filter(c=>c.wreck?.[3]===2)
+  for(const [id,p] of fleeing45)if(Math.abs(env.elapsed-p.at)>1)fleeing45.delete(id)
   for(let {point,a,b,key,seed} of walks){
    const age=env.elapsed+seed,wait=seed%4===0?2.4:0
    let len=b-a,t=(Math.floor(age/19)*(19-wait)+Math.min(age%19,19-wait))*(.94+seed%7*.105)%(2*len)
-   const [u,v,s]=point(a+(t<len?t:2*len-t))
+   let along=t<len?t:2*len-t,dir=t<len?1:-1
+   let flee=fleeing45.get(key)
+   let [u,v,s]=point(a+(flee?.along??along))
+   if(seed%6!==0&&(fires.length||flee)){
+    const danger=fires.find(c=>(u-c.x)**2+(v-c.z)**2<19**2)
+    if(danger||flee){
+     flee??={along,at:env.elapsed}
+     const dt=Math.max(0,Math.min(.1,env.elapsed-flee.at))
+     if(danger){
+      dir=(u-danger.x)*s.dx+(v-danger.z)*s.dy>=0?1:-1
+      flee.along=Math.max(0,Math.min(len,flee.along+dir*dt*3.9))
+     }else{
+      dir=Math.sign(along-flee.along)||dir
+      flee.along+=dir*Math.min(Math.abs(along-flee.along),dt*2.7)
+     }
+     flee.at=env.elapsed
+     if(!danger&&Math.abs(along-flee.along)<.1)fleeing45.delete(key)
+     else fleeing45.set(key,flee)
+     ;[u,v,s]=point(a+flee.along)
+    }
+   }
    if(Math.hypot(u-x,v-z)>78)continue
    if(seed%6===0&&len>13){
     const phase=(env.elapsed*3.65+seed)%(2*len)
@@ -195,7 +218,7 @@ function sidewalkLife(T,scene,height){
    let scale=.93+.025*(seed%6)
    const model=people[seed%3],stride=model.geometry.attributes.stride33
    if(model.count<64){stride.setX(model.count,wait&&age%19>17?0:1);stride.needsUpdate=true}
-   falls.walk(key,people[seed%3],u,v,scale,Math.atan2(s.dx,s.dy)+(t<len?0:Math.PI))
+   falls.walk(key,people[seed%3],u,v,scale,Math.atan2(s.dx,s.dy)+(dir>0?0:Math.PI))
   }
   falls.finish()
   for(let i=stains.length-1;i>=0;i--){
