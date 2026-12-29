@@ -80,7 +80,7 @@ return function update(cars,players,t,dt,dist,walkers=[],phase=()=>2){
     if(gap<0)continue
     if(start>u.d+42)break
     limit=Math.min(limit,e.limit||12,e.o.ring?6:14)
-    if(e.stop&&phase(e.dx)!==2&&gap>e.stop+3.8)room=Math.min(room,Math.max(0,gap-e.stop-5.8))
+    if(e.stop&&phase(e.dx,e)!==2&&gap>e.stop+3.8)room=Math.min(room,Math.max(0,gap-e.stop-5.8))
     if(e.next&&e.dx*e.next.dx+e.dz*e.next.dz<.8&&gap<15)limit=Math.min(limit,5)
     if(e.next?.o.ring&&!e.o.ring&&gap>4&&cars.some(q=>q.e.o.ring&&Math.hypot(q.x-e.b[0],q.z-e.b[1])<12))room=Math.min(room,gap-5)
    }

@@ -20,21 +20,11 @@ function makeWorld(){
  function box(x,y,z,l,h,w,col,parent=body){
  const obj=new T.Mesh(cube,material(col));obj.position.set(x,y,z);obj.scale.set(l,h,w);parent.add(obj);return obj
  }
- const sign=document.createElement('canvas');sign.width=1024;sign.height=512
- const pen=sign.getContext('2d');pen.fillStyle='#22ca87';pen.fillRect(0,0,1024,512)
-
- pen.fillStyle='#777b86';pen.fillRect(0,0,1024,512)
- pen.fillStyle='#f9fbff';pen.beginPath();pen.roundRect(213,125,598,321,42);pen.fill()
- pen.fillStyle='#00b878';pen.font='1000 232px Arial';pen.textAlign='center';pen.textBaseline='middle'
- pen.fillText('Bolt',512,276,473);pen.strokeStyle='#00b878';pen.lineWidth=7;pen.strokeText('Bolt',512,276,473)
- pen.beginPath();pen.arc(479,394,15,0,7);pen.fill()
- const logo=new T.CanvasTexture(sign);logo.colorSpace=T.SRGBColorSpace;logo.anisotropy=4
  const paint=new T.MeshStandardMaterial({color:0x777b86,roughness:.34,metalness:.09,side:T.DoubleSide})
  const win=new T.MeshStandardMaterial({color:0x283140,roughness:.24,metalness:.2,side:T.DoubleSide})
  const trim=new T.MeshStandardMaterial({color:0x202935,side:T.DoubleSide})
  const front299=new T.MeshBasicMaterial({color:0xc6d8e6,side:T.DoubleSide})
  const tail=new T.MeshStandardMaterial({color:0xf12828,side:T.DoubleSide})
- const badge=new T.MeshStandardMaterial({map:logo,roughness:.34,metalness:.09,side:T.DoubleSide})
  const decode=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0)).buffer
  for(let [id,vec,idx] of priusData){
  let raw=new Int16Array(decode(vec)),ind=new Uint16Array(decode(idx)),pos=[],norm=[],uv=[]
@@ -56,7 +46,7 @@ function makeWorld(){
  }
  shape.setIndex(main.concat(dec,frontLamp));shape.addGroup(0,main.length,0);if(dec.length)shape.addGroup(main.length,dec.length,1)
  if(frontLamp.length)shape.addGroup(main.length+dec.length,frontLamp.length,2)
- body.add(new T.Mesh(shape,[mat,(id==51||id==40)?tail:badge,front299]))
+ body.add(new T.Mesh(shape,[mat,(id==51||id==40)?tail:paint,front299]))
  }
  const base37=new T.CylinderGeometry(.317,.317,.225,24)
  for(let s of [-1,1]){
@@ -75,21 +65,18 @@ function makeWorld(){
  const beacon=new T.Mesh(new T.RingGeometry(.72,1,40),new T.MeshBasicMaterial({color:0xff9a0b,side:T.DoubleSide,depthTest:false}));beacon.rotation.x=-Math.PI/2;beacon.renderOrder=10;scene.add(beacon)
  let cx=Infinity,cy=Infinity,size=0,mult=1,oldReady=false
  function height(x,y){return (elev(x,y)-52)*mult}
- const fallbackCity={update:()=>false,stats:()=>({loaded:false,visible:false})}
- let osmCity=fallbackCity
- if(typeof PanevezysBuilder==='function'&&typeof cityCarBatches==='function'){
-  osmCity=PanevezysBuilder(T,scene,height)
-  cityCarBatches(T,body,tires)
- }
+ const osmCity=BuildingsBuilder.mount(T,scene,height)
+ if(typeof cityCarBatches==='function')cityCarBatches(T,body,tires)
  const skin33=garage33.mount(T,van)
 
 
+ tail.name='brake56';front299.name='front56'
  const onlineCars=liveDrivers.world(T,scene,height,van,paint,skin33)
  const shared={...skyField(T),optics40:{value:new T.Vector2()}},signals=traffic17(T,scene,height),moving=cityTraffic(T,scene,height);let shadeAt=-100,ratio=0,shadowTour=null
  const environment37=lighting37(T,renderer,scene,key,height)
  const draw36=visual36(T,renderer,scene,camera,shared,key)
  let mainStats
- const climate=atmosphere(T,scene,van,key,sky,renderer,body,front299),stream=streamGround(T,scene,height,renderer,shared);let switching=false;const squareSet=squareFabric(T,scene,height);const updateTrees=treesFor(scene,T,height);const houses=cityObjects(T,scene,height,osmCity);function bake(side,amp){
+ const climate=atmosphere(T,scene,van,key,sky,renderer,body,front299),stream=streamGround(T,scene,height,renderer,shared);let switching=false;const squareSet=squareFabric(T,scene,height);const updateTrees=treesFor(scene,T,height);const houses=osmCity.show;function bake(side,amp){
  if(ground.width===1)ground.width=ground.height=Math.min([1536,2048,2560][graphics34],renderer.capabilities.maxTextureSize);size=side;mult=amp
  cx=side>=13200?-1800:Math.round(X/15)*15;cy=side>=13200?0:Math.round(Y/15)*15
  paintGround(ctx,cx,cy,ground.width/side,ground.width,ground.width,1)
@@ -134,8 +121,9 @@ function makeWorld(){
  shadow.visible=!b.flip&&garage33.id===0
  body.rotation.x=clip(b.side*.018+(b.kick296||0),-.4,.4);body.rotation.z=(keys.Space?-.035:keys.KeyW?.014:0)
  for(let {wheel,i} of tires){wheel.rotation.order='YXZ';wheel.rotation.y=i>0?-b.steer:0;wheel.rotation.z=-b.dist/.317-(i>0?b.burnAngle||0:0)}
- tail.emissiveIntensity=fx36.bloom?2.3:1
- for(let lamp of lights)lamp.material.emissive.setHex(keys.Space||keys.KeyS||keys.ArrowDown?0xf82714:env.night>.45?0xb60d03:0x360000)
+ paint.color.setHex(vehicle56.color)
+ tail.emissiveIntensity=b.brake56?1.8:.42
+ for(let lamp of lights)lamp.material.emissive.setHex(b.brake56?0xf82714:env.night>.45?0xb60d03:0x360000)
  beacon.visible=!tour&&dist>110;beacon.position.copy(van.position);beacon.scale.setScalar(dist*.014)
  climate(x,h,y)
  const focus=tour||panels.free?{x,y,v:0}:car

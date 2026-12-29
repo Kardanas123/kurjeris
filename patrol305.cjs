@@ -59,7 +59,7 @@ function approach(p,r,leaving,dt,bodies,phase=()=>2){
   if(q.start>p.d+58)break
   const gap=q.start+q.e.len-p.d
   if(gap<0)continue
-  if(q.e.stop&&gap>q.e.stop+3.8&&phase(q.e.dx)!==2)red=Math.min(red,gap-q.e.stop-4.25)
+  if(q.e.stop&&gap>q.e.stop+3.8&&phase(q.e.dx,q.e)!==2)red=Math.min(red,gap-q.e.stop-4.25)
   if(gap<13&&(q.e.o.ring||q.e.next&&q.e.dx*q.e.next.dx+q.e.dz*q.e.next.dz<.82))limit=Math.min(limit,5.5)
  }
  const nearby=[]

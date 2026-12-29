@@ -16,7 +16,7 @@ module.exports=function crossing(c,cars,players,services,phase){
  for(const q of cars){
   if(q===c||q.wreck||q.ut)continue
   if(q.turn&&Math.hypot(q.turn.e.b[0]-x,q.turn.e.b[1]-z)<12&&q.turn.bend<0)continue
-  if(q.e.stop&&phase(q.e.dx)!==2&&q.e.len-q.s>q.e.stop+3.8)continue
+  if(q.e.stop&&phase(q.e.dx,q.e)!==2&&q.e.len-q.s>q.e.stop+3.8)continue
   if(conflict(q.x,q.z,Math.sin(q.angle),Math.cos(q.angle),q.v))return clearance
  }
  for(const p of players)if(p.indicator!==-1&&conflict(p.x,p.y,Math.cos(p.a),Math.sin(p.a),p.v))return clearance

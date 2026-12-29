@@ -152,14 +152,10 @@ sq([267,132,309,146,306,159,368,172,412,177,457,173,515,168,545,153,548,139,560,
 
 
 
- function precise(g,X,Y,W,H,z,visible,show,paints){
+ function precise(g,X,Y,W,H,z,visible,show,paints,game){
  let [grass,asphalt,paving,slab,square,brick,red]=paints
  const ink=[null,asphalt,slab,'#b19e80',grass]
- if(show('p'))for(let o of visible.items?.(types.p)??types.p)if(visible(o)){
- if(o.t.footway==='crossing'||o.t.cycleway==='crossing')continue
- g.lineWidth=o.t.highway==='pedestrian'?3.8:o.t.highway==='cycleway'?2.15:1.55
- g.strokeStyle=o.t.highway==='cycleway'?red:slab;pave309(g,o)
- }
+ if(show('p'))TerrainBuilder.paths(g,visible.items?.(types.p)??types.p,visible,slab)
  const local=(visible.items?.(routes)??routes).filter(o=>visible(o)&&show(o.k))
  // Shoulders and curbs below all asphalt. Intersecting streets cut through them.
  g.save();g.lineCap=g.lineJoin='round'
@@ -192,12 +188,14 @@ sq([267,132,309,146,306,159,368,172,412,177,457,173,515,168,545,153,548,139,560,
   }
  }
  g.restore()
- g.save();g.lineCap=g.lineJoin='round'
- for(let o of local){
- g.strokeStyle=o.t.surface=='paving_stones'?slab:/gravel|unpaved|dirt/.test(o.t.surface)?'#b09d7a':asphalt;g.lineWidth=o.width;pave309(g,o)
+ if(show('s'))for(const l of visible.items?.(lots)??lots)if(visible(l)){
+  if(l.k==='plaza'){g.fillStyle=square;g.fill(l.path)}
+  if(l.k==='parking'){
+   g.fillStyle='#50555a';g.fill(l.path,'evenodd')
+   if(game&&!klaipedos92.isLot(l))ParkingBuilder.paint(g,l,THREE)
+  }
  }
- g.restore()
- curves331(g,local,asphalt,slab)
+ RoadsBuilder.paint(g,local,asphalt,slab,grass)
  if(show('m'))orthoJunctions(g,visible,asphalt,slab,grass)
  if(show('s'))for(let i=fixed.length-1;i>=0;i--){let o=fixed[i];g.fillStyle=o.paint||ink[o.k];g.fill(o.path)}
  if(visible({a:0,b:-55,d:400,e:400})){
@@ -255,13 +253,7 @@ for(let k of ['m','r','s','h','p'])for(let o of types[k]||[]){
  const t=o.t=lines.get(lineKey(o.p))||{};if(k=='h'||k=='p')continue
  o.direction=t.oneway=='-1'?-1:['yes','1','true'].includes(t.oneway)||t.junction=='roundabout'&&t.oneway!='no'?1:0
  o.lanes=clip(parseInt(t.lanes)||0,0,8)
- o.width=clip(parseFloat(t.width)||(o.lanes?o.lanes*3.18:k=='s'?3.45:o.direction?4.4:k=='m'?9:t.highway=='living_street'?4.8:6.5),2.6,26)
- if(k==='m'&&!t.width){
-  if(!o.lanes&&!o.direction&&t.junction!=='roundabout'){o.lanes=2;o.width=6.8}
-  if(o.n==='Smėlynės g.'&&o.b>=-55&&o.e<=27)o.width=14.2
-  if(o.n==='J. Basanavičiaus g.'&&o.b>=26&&o.e<=306)o.width=o.lanes===5?16.8:14.3
-  if(o.direction&&/^(Klaipėdos|Nemuno|Vakarinė) g/.test(o.n)&&t.junction!=='roundabout')o.width=(o.lanes||2)*3.25
- }
+ Object.assign(o,RoadsBuilder.dimensions(o))
  o.length=0;o.segs=[]
  for(let i=1;i<o.p.length;i++){
  let [x,y]=o.p[i-1],[u,v]=o.p[i],l=Math.hypot(u-x,v-y);if(l<.01)continue
@@ -323,7 +315,7 @@ function streets(g,X,Y,W,H,z,r,visible,layer,game,paintKatedros){
  const show=k=>game||on[k],fine=z>1.05
  const near=(visible.items?.(routes)??routes).filter(o=>visible(o)&&show(o.k))
  if(show('g')){
- g.fillStyle=grass;g.fillRect(X-W/z/2,Y-H/z/2,W/z,H/z);layer('g',0,0,grass)
+ g.fillStyle=grass;g.fillRect(X-W/z/2,Y-H/z/2,W/z,H/z);TerrainBuilder.residential(g,visible);layer('g',0,0,grass)
  for(let l of (visible.items?.(lots)??lots))if(visible(l)&&['wood','industry','court'].includes(l.k)){g.fillStyle={wood:'#20493682',industry:'#c9bfaaa6',court:'#40876c'}[l.k];g.fill(l.path)}
  }
  paintKatedros?.(g,visible)
@@ -347,20 +339,13 @@ function streets(g,X,Y,W,H,z,r,visible,layer,game,paintKatedros){
  if(show('t')){layer('t',3,1.3);layer('t',1,.65,'white',types.t,[3,5])}
  g.setLineDash([])
 
- if(show('s'))for(let l of (visible.items?.(lots)??lots))if(visible(l)&&(l.k=='parking'||l.k=='plaza')){
- g.fillStyle=l.k=='plaza'?square:l.t.surface=='paving_stones'?brick:asphalt;g.fill(l.path)
- if(l.k=='plaza')continue
- g.fillStyle='#8993a223';g.fill(l.path);if(game&&l.t.markings!=='no'&&!klaipedos92.isLot(l))bays32(g,l)
-
- }
- if(game&&typeof gardenPaint32==='function')gardenPaint32(g,X,Y,W/z/2,H/z/2)
  if(game)yard34(g,X,Y,W,H,z,lotTex,slab)
- precise(g,X,Y,W,H,z,visible,show,patterns);if(z>.52){
+ precise(g,X,Y,W,H,z,visible,show,patterns,game);if(z>.52){
  if(game)bridges34(g,X,Y,W/z,H/z,asphalt,slab)
  if(game)for(const o of near)wear32(g,o)
  g.lineCap='butt'
  for(let o of near){
- lanePaint(g,o);approachArrows(g,o)
+ if(o.k!=='s'&&!/^(living_street|service|track)$/.test(o.t.highway)){lanePaint(g,o);approachArrows(g,o)}
  if(game||o.k==='s'||!o.direction||o.length<6)continue
  let count=Math.max(1,Math.floor(o.length/40))
  for(let i=0;i<count;i++){
@@ -373,7 +358,10 @@ function streets(g,X,Y,W,H,z,r,visible,layer,game,paintKatedros){
  for(let {p:[x,y],k,link} of signs)if(link&&Math.abs(x-X)<W/z/2+8&&Math.abs(y-Y)<H/z/2+8){
  let {o,s}=link;if(!show(o.k)||k=='crossing'&&x>445&&x<480&&y> -100&&y<275)continue
  g.save();g.translate(x,y);g.rotate(Math.atan2(s.dy,s.dx))
- if(k=='crossing'){g.fillStyle=asphalt;g.fillRect(-1.64,-o.width/2,3.28,o.width);g.fillStyle='#fef8e2cf';for(let j=-o.width/2+.24;j<o.width/2-.35;j+=.88)g.fillRect(-1.48,j,2.96,.41)}
+ if(k=='crossing'){g.fillStyle=asphalt;g.fillRect(-1.64,-o.width/2,3.28,o.width);g.fillStyle='#fef8e2cf'
+ if(controller56.at(x,y)){
+  for(let j=-o.width/2+.1;j<o.width/2-.4;j+=.95)for(const edge of [-1.52,1.08])g.fillRect(edge,j,.44,.44)
+ }else for(let j=-o.width/2+.24;j<o.width/2-.35;j+=.88)g.fillRect(-1.48,j,2.96,.41)}
  else if(!game){g.translate(0,o.width/2+.85);g.scale(Math.max(1,4/z),Math.max(1,4/z));g.fillStyle='#192936';g.fillRect(-.46,-1.15,.92,2.3);['#ff6552','#ffcd38','#2dda91'].forEach((col,i)=>{g.fillStyle=col;g.beginPath();g.arc(0,(i-1)*.7,.26,0,7);g.fill()})}
  g.restore()}
  }

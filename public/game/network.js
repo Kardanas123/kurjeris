@@ -38,7 +38,7 @@ const liveDrivers=(()=>{
    const msg=codec.unpack(raw);hud296.packet(e.data,msg.players?.length)
    if('saved' in msg){panels.saved(msg.saved);return}
    if(msg.player){
-    if(msg.id){socket.fast=msg.fast55;hud296.data.rtt=null;self=msg.id;backoff=1000;connected=true}
+    if(msg.id){socket.visual56=msg.visual56;socket.fast=msg.fast55;hud296.data.rtt=null;self=msg.id;backoff=1000;connected=true}
     entry.updatePlayer(msg.player)
     return
    }
@@ -77,7 +77,7 @@ const liveDrivers=(()=>{
    if(msg.beep)return
    if(!Array.isArray(msg.players))return
    const seen=new Set()
-   for(const [id,x,z,a,v,indicator,name,vehicle=0] of msg.players){
+   for(const [id,x,z,a,v,indicator,name,vehicle=0,color56=0x777b86,flags56=0] of msg.players){
     if(id===self)continue
     seen.add(id)
     let p=peers.get(id)
@@ -85,7 +85,7 @@ const liveDrivers=(()=>{
      p={id,x,z,a,i:0,color:'hsl('+((id*137)%360)+',85%,62%)'}
      peers.set(id,p)
     }
-    Object.assign(p,{tx:x,tz:z,ta:a,v,indicator,name,vehicle})
+    Object.assign(p,{tx:x,tz:z,ta:a,v,indicator,name,vehicle,color56,flags56})
    }
    for(const id of peers.keys())if(!seen.has(id))peers.delete(id)
    if(driving&&panels.mapOpen)panels.blips()
@@ -126,7 +126,7 @@ const liveDrivers=(()=>{
      if(tick-ws.checked<55)return
     }
     ws.checked=tick
-    const pos=JSON.stringify(driving&&car?[+car.x.toFixed(2),+car.y.toFixed(2),+car.a.toFixed(4),+(car.v||0).toFixed(2),car.indicator||0,garage33.id]:null),now=performance.now()
+    const pos=JSON.stringify(driving&&car?[+car.x.toFixed(2),+car.y.toFixed(2),+car.a.toFixed(4),+(car.v||0).toFixed(2),car.indicator||0,garage33.id,...(ws.visual56?[vehicle56.color,vehicle56.flags()]:[])]:null),now=performance.now()
     if(pos!==ws.previous||now-ws.posAt>1000){ws.send(pos);ws.previous=pos;ws.posAt=now}
    }
  },30)
@@ -169,7 +169,7 @@ const liveDrivers=(()=>{
    const now=performance.now(),k=1-Math.exp(-(now-prev)/55)
    prev=now
    for(const [id,m] of models)if(!peers.has(id)){
-    scene.remove(m.obj);m.body.dispose();m.pin.dispose();models.delete(id)
+    scene.remove(m.obj);m.body.dispose();m.brake?.dispose();m.front?.dispose();m.pin.dispose();models.delete(id)
    }
    const nearby=[]
    for(const p of peers.values()){
@@ -180,14 +180,26 @@ const liveDrivers=(()=>{
     let m=models.get(p.id)
     if(!m){
      const obj=model.clone(true),body=paint.clone(),pin=new T.MeshBasicMaterial({color:p.color})
-     body.color.set(p.color)
-     obj.traverse(n=>{if(n.material===paint)n.material=body})
+     let brake,front
+     function copy(mat){
+      if(mat===paint)return body
+      if(mat?.name==='brake56')return brake??=mat.clone()
+      if(mat?.name==='front56')return front??=mat.clone()
+      return mat
+     }
+     obj.traverse(n=>{if(n.material)n.material=Array.isArray(n.material)?n.material.map(copy):copy(n.material)})
      const arrow=new T.Mesh(marker,pin)
      arrow.rotation.z=Math.PI;arrow.position.y=2.65;obj.add(arrow)
-     scene.add(obj);m={obj,body,pin};models.set(p.id,m)
+     scene.add(obj);m={obj,body,pin,brake,front};models.set(p.id,m)
     }
     skin33(m.obj,p.vehicle);m.obj.visible=!tour&&Math.hypot(p.x-car.x,p.z-car.y)<150&&!behind39(p.x,p.z,32)
     if(!m.obj.visible)continue
+    m.body.color.setHex(p.color56)
+    m.front?.color.setHex(p.flags56&1?0xfff6df:0xbaceda)
+    if(m.brake){
+     m.brake.emissive.setHex(p.flags56&2?0xf82714:env.night>.45?0xb60d03:0x360000)
+     m.brake.emissiveIntensity=p.flags56&2?1.8:.42
+    }
     m.obj.position.set(p.x,height(p.x,p.z)+.017,p.z)
     m.obj.rotation.set(0,-p.a,0);roll(m.obj,p)
     nearby.push(p)

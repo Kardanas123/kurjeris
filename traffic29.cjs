@@ -3,7 +3,7 @@ const crossing=require('./yield304.cjs')
 const detour=require('./detour304.cjs')
 const pass=require('./pass301.cjs')
 const chain=require('./chain296.cjs')
-const {roads:routes,lights:stops,paths}=require('./roads29.json')
+const {sites,roads:routes,lights:stops,paths}=require('./build-roads.cjs')
 const clip=(x,a,b)=>Math.max(a,Math.min(x,b)),lights=new Map(stops)
 const roadSection18=[[-32,454.8,461.9,461.9,469],[26,455.7,462.8,462.8,469.9],[75,456.7,463.9,463.9,471.1],[84,456,462.8,464.3,471.3],[110,455.9,462.3,464.7,471.7],[127,455.6,463.4,465.1,472.1],[142,455.4,464.8,465.4,472.2],[207,455.4,464.8,465.4,472.2]]
 function centreProfile(o,z){
@@ -49,7 +49,13 @@ function approachKey(x,y,dx,dy){return x+','+y+':'+(Math.abs(dx)>.707?(dx>0?'E':
 function laneSet(o,d){const set=o.sets[d];return {...set,offset:i=>set.offsets[i]}}
 const passMoving331=require('./flow331.cjs')
 module.exports=function simulation(){const env={elapsed:0},from=new Map(),edges=[],cars=[];let serial=0,spawn=0,lastHorn=0
-function vehiclePhase(dx){const t=(env.elapsed+(Math.abs(dx)>.707?0:18))%36;return t<14?2:t<17?1:0}
+const controller=require('./public/game/phases56.js')(sites)
+function vehiclePhase(dx,e,track=0){
+ if(!e)return 0
+ const set=e.o.sets[e.dir],lane=set.offsets.indexOf(e.offsets[track]??e.offsets[0])
+ const a=controller.aspect(env.elapsed,...e.b,dx,e.dz,set.list[lane]==='left')
+ return a===4?2:a===3?0:a
+}
 
 function nextTurn(c){
  let e=c.e,d=e.len-c.s
@@ -63,7 +69,7 @@ function opposingRight(left,right){
  if(!left||!right||left.bend>=0||right.bend<=0)return false
  const a=left.e,b=right.e
  return a.dx*b.dx+a.dz*b.dz<-.65&&Math.hypot(a.b[0]-b.b[0],a.b[1]-b.b[1])<13&&
-  a.next.dx*b.next.dx+a.next.dz*b.next.dz>.6&&(!b.stop||vehiclePhase(b.dx)===2||right.d<b.stop+3)
+  a.next.dx*b.next.dx+a.next.dz*b.next.dz>.6&&(!b.stop||vehiclePhase(b.dx,b)===2||right.d<b.stop+3)
 }
 
  for(const o of routes){
@@ -195,10 +201,8 @@ const grid=new Map()
   }
   const activeWalkers=[]
   for(const [u,v,dx,dz,half,signal] of paths){
-   const seed=Math.abs(Math.floor(7*u+v)),phase=(time+(Math.abs(dx)>.707?0:18))%36
-   const t=signal?phase-18:(time+seed)%29-6,duration=Math.min(13.7,2*half/1.39)
+   const {time:t,side,duration}=controller.walk(time,u,v,half,signal)
    if(t<=0||t>=duration)continue
-   const side=(Math.floor((time-(signal?phase:t))/(signal?36:29))+seed)%2?1:-1
    const off=side*(t/duration*2-1)*half
    activeWalkers.push([u-dz*off,v+dx*off])
   }
@@ -233,8 +237,8 @@ const grid=new Map()
    let gap=e.len-c.s
    for(let n=e;n&&gap<55;n=n.next){
     if(n.next&&n.dx*n.next.dx+n.dz*n.next.dz<.8)target=Math.min(target,Math.sqrt(9+6*Math.max(0,gap-9)))
-    if(n.stop&&vehiclePhase(n.dx)!==2&&gap>n.stop+3.8){
-     red=true;room=Math.min(room,gap-n.stop-4.25)
+    if(n.stop&&vehiclePhase(n.dx,n,c.track)!==2&&gap>n.stop+3.8){
+     red=true;room=Math.min(room,gap-n.stop-(c.i===7?7.4:4.25))
      target=Math.min(target,Math.sqrt(5.2*Math.max(0,room)))
     }
     if(!n.next)break

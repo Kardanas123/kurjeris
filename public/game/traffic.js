@@ -48,8 +48,10 @@ for(const o of rings){
   group.push(r);r.ring=true;r.p.forEach(p=>nodes.add(p.join()))
  }
  const lanes=Math.max(1,...group.map(r=>r.lanes))
- for(const r of group){r.width=lanes===1?5.4:lanes*3.55;r.lanes=lanes}
+ for(const r of group){r.width=lanes*3.25;r.lanes=lanes}
 }
+RoadsBuilder.islands(rings)
+const roadGraph56=RoadsBuilder.graph(routes)
 for(const o of routes)if(o.k!=='s')for(const p of o.p){
  const j=crossings17.get(p.join())
  if(j.n<=2)continue
@@ -92,7 +94,6 @@ parkedBays.push(...ramygalos65ParkedBays,...autoservisasParkedBays)
 function lanePaint(g,o){
  const n=o.lanes,t=o.t
  if(o.k=='s'||n<2||t.lane_markings=='no'||t.junction=='roundabout'||(o.a>435&&o.d<485&&o.b<204&&o.e> -32))return
- if(n==2&&o.k!='m'&&!o.direction&&!t['lanes:forward']&&!t['turn:lanes']&&t.lane_markings!='yes')return
  const middle=o.direction?-1:laneSet(o,-1).count
  g.save();g.strokeStyle='#fffbeaef'
  for(let s of o.segs){
@@ -132,13 +133,13 @@ function lanePaint(g,o){
  }
  }
  a=begin
- if(n>=3||o.k=='m'&&o.direction)for(let side of [-1,1])mark(side*(o.width*.5-.24),.115,[])
+ if(n>=2)for(let side of [-1,1])mark(side*(o.width*.5-.24),.115,[])
  g.restore()
  }
  g.restore()
 }
 const lightSites=junctionSignals()
-function vehiclePhase(dx){const t=(env.elapsed+(Math.abs(dx)>.707?0:18))%36;return t<14?2:t<17?1:0}
+const controller56=signalController56(lightSites.map(({p,link:{s,o},single})=>[...p,s.dx,s.dy,laneSet(o,single).list.includes('left')]))
 function stopBars(g,x,y,w,h){
  g.save();g.fillStyle='#fffae9ed'
  for(let {p:[u,v],link:{o,s},single,gap} of lightSites){
@@ -154,8 +155,8 @@ function stopBars(g,x,y,w,h){
 function traffic17(T,scene,height){
  const signals=lightSites
  const matrix=new T.Object3D(),color=new T.Color()
- const posts=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),signals.length*6)
- const bulbs=new T.InstancedMesh(new T.SphereGeometry(.142,8,6),new T.MeshBasicMaterial(),signals.length*6)
+ const posts=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),signals.length*32)
+ const bulbs=new T.InstancedMesh(new T.SphereGeometry(.142,8,6),new T.MeshBasicMaterial(),signals.length*32)
  posts.castShadow=true;scene.add(posts,bulbs)
  posts.frustumCulled=bulbs.frustumCulled=false
  let oldX=Infinity,oldY=Infinity,prior=-1,groups=[]
@@ -173,12 +174,22 @@ function traffic17(T,scene,height){
  let a=Math.atan2(s.dy*dir,s.dx*dir),dx=Math.cos(a),dz=Math.sin(a),w=o.width*.5+.62
  let u=x-dx*gap-dz*w,v=z-dz*gap+dx*w,h=height(u,v)
  place(posts,u,h+2.7,v,.155,5.6,.155,a,0x535953)
- let arm=Math.min(w,2.4)
+ const set=laneSet(o,dir)
+ let arm=w-set.offset(0)
  place(posts,u+dz*arm/2,h+5.33,v-dx*arm/2,.13,.14,arm+.25,a,0x535953)
- u+=dz*arm;v-=dx*arm
+ for(let lane=0;lane<set.count;lane++){
+ const off=w-set.offset(lane)
+ let u=x-dx*gap-dz*(w-off),v=z-dz*gap+dx*(w-off)
  place(posts,u,h+4.77,v,.36,1.35,.55,a,0x202723)
- groups.push(dx)
+ const left=set.list[lane]==='left'
+ groups.push({x,z,dx,dz,left})
+ if(left||set.list[lane]==='right'){
+  const d=left?-1:1
+  place(posts,u-dz*d*.18,h+5.59,v+dx*d*.18,.12,.08,.54,a,0xf5f2df)
+  place(posts,u-dz*d*.45,h+5.59,v+dx*d*.45,.12,.21,.13,a,0xf5f2df)
+ }
  for(let j=0;j<3;j++)place(bulbs,u-dx*.205,h+5.17-j*.4,v-dz*.205,1,1,1,a,0)
+ }
  }
  }
  posts.instanceMatrix.needsUpdate=bulbs.instanceMatrix.needsUpdate=true
@@ -187,9 +198,9 @@ function traffic17(T,scene,height){
  hud296.data.signals=groups.length
  if(phase===prior||!groups.length)return
  prior=phase
- groups.forEach((offset,i)=>{
- let active=vehiclePhase(offset)
- for(let j=0;j<3;j++)bulbs.setColorAt(i*3+j,color.setHex(j===active?[0xff291c,0xffbe18,0x20ff82][j]:0x323734))
+ groups.forEach(({x,z,dx,dz,left},i)=>{
+ let active=controller56.aspect(env.elapsed,x,z,dx,dz,left)
+ for(let j=0;j<3;j++)bulbs.setColorAt(i*3+j,color.setHex(j===active||active===3&&j<2?[0xff291c,0xffbe18,0x20ff82][j]:0x323734))
  })
  bulbs.instanceColor.needsUpdate=true
  }

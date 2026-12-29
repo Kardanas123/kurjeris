@@ -4,7 +4,7 @@ function sidewalkLife(T,scene,height){
   const m=new T.InstancedMesh(geometry,material,n)
   m.count=0;m.frustumCulled=false;groups.push(m);scene.add(m);return m
  }
- const cube=new T.BoxGeometry(),solid=batch(cube,new T.MeshLambertMaterial(),1600),lenses=batch(cube,new T.MeshBasicMaterial(),360)
+ const cube=new T.BoxGeometry(),lenses=batch(cube,new T.MeshBasicMaterial(),360)
  const poles=batch(new T.CylinderGeometry(.39,.55,1,10),new T.MeshLambertMaterial(),600)
  const glass=batch(new T.SphereGeometry(.5,12,8),new T.MeshBasicMaterial(),520)
  const haloCanvas=document.createElement('canvas');haloCanvas.width=haloCanvas.height=96
@@ -35,8 +35,6 @@ function sidewalkLife(T,scene,height){
   }
   geo.setAttribute('stride33',new T.InstancedBufferAttribute(new Float32Array(64).fill(1),1));return batch(geo,mat,64)
  })
- const stops=stops331(T,batch)
- const yards=district32(T,scene,height,put)
  const cycle=cyclists303(T,batch,put,height)
  const stains=[],stain=batch(new T.CircleGeometry(1,21),new T.MeshBasicMaterial({transparent:true,opacity:.78,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}),96)
  const fade=new T.InstancedBufferAttribute(new Float32Array(96),1)
@@ -131,7 +129,6 @@ function sidewalkLife(T,scene,height){
  }
  return (focus,cars)=>{
   const x=focus.x,z=focus.y,night=tour?0:Math.min(1,env.night+.3*env.wet)
-  yards(x,z)
   if(detail36!==fx36.curbs||Math.hypot(x-ox,z-oz)>25){
    populate(x,z);curb36.instanceMatrix.needsUpdate=true
    if(curb36.instanceColor)curb36.instanceColor.needsUpdate=true
@@ -144,22 +141,10 @@ function sidewalkLife(T,scene,height){
   falls.begin(cars)
   roadImpact46.begin("props",car.x,car.y)
   signsAndPeople(focus,cars)
-  beams.material.opacity=.53*night;pools.material.opacity=.48*night
+  beams.material.opacity=.07+.27*night;pools.material.opacity=.48*night
   for(let {u,v,s,side,lit,seed} of sites){
    if(behind39(u,v,32)||Math.hypot(x-u,z-v)>104)continue
    const dx=s.dx*side,dz=s.dy*side,a=Math.atan2(dx,dz),h=height(u,v),steel=0x465059
-   if(seed%7===1&&lit&&!inJunction(u,v,6)){
-    const U=u-dz*1.78,V=v+dx*1.78
-    if([-2,0,2].every(q=>surface(U+dx*q,V+dz*q)===0))put(stops,U,height(U,V),V,1,1,1,a-Math.PI/2)
-   }else if(seed%4===0){
-    for(let i=-3;i<=3;i++){
-     const U=u+dx*i-dz*1.86,V=v+dz*i+dx*1.86
-     if(surface(U,V)!==0||inJunction(U,V,4))continue
-     const H=height(U,V)
-     put(solid,U,H+.51,V,.07,1.02,.08,a,0x444b48)
-     for(const k of [.35,.85])put(solid,U,H+k,V,.07,.07,1.03,a,0x536359)
-    }
-   }
    u+=dz*.57;v-=dx*.57
    if(lit&&clearance(u,v)){
    stats.lamps++
@@ -175,16 +160,6 @@ function sidewalkLife(T,scene,height){
    put(glass,u+dz*1.93,h+7.68,v-dx*1.93,.89,.16,.36,a,!fallen&&night>.18?0xffdda1:0x9b9b93)
    falling46=null
    if(!fallen&&night>.03)put(pools,u+dz*2,h+.11,v-dx*2,14,1,16,a,0xffaf55)
-   }
-   if(seed%3===0){
-    stats.props+=4
-    put(solid,u+dx,h+.44,v+dz,.55,.92,.54,a,0x334a45)
-    put(solid,u+dx,h+.96,v+dz,.6,.12,.58,a,0x181f23)
-    for(let j=0;j<3;j++)put(solid,u+dx*(1.6+j*.4),h+.04,v+dz*(1.6+j*.4),.15,.025,.22,j,0xc3b69a)
-   }else if(seed%3===1)for(let j of [1.5,3,4.5]){
-    stats.props++
-    put(solid,u+j*dx,h+.39,v+j*dz,.13,.8,.13,a,steel)
-    put(solid,u+j*dx,h+.69,v+j*dz,.14,.08,.14,a,0xf5c777)
    }
   }
   for(let {point,a,b,key,seed} of walks){
@@ -216,9 +191,18 @@ function sidewalkLife(T,scene,height){
    const dx=Math.cos(car.a),dz=Math.sin(car.a)
    for(const end of [-1,1])put(halo,car.x+dx*end*2-dz*car.indicator*.7,height(car.x,car.y)+.79,car.y+dz*end*2+dx*car.indicator*.7,1.15,1.15,1,0,undefined,Math.PI/2)
   }
+  function dipped(x,z,a){
+   const dx=Math.cos(a),dz=Math.sin(a),u=x+dx*6,v=z+dz*6
+   put(beams,u,height(u,v)+.08,v,5,1,9,Math.PI/2-a,0xffedd0,Math.atan((height(u+dx*4.5,v+dz*4.5)-height(u-dx*4.5,v-dz*4.5))/9))
+  }
+  if(!tour&&vehicle56.lit()&&!car.flip)dipped(car.x,car.y,car.a)
   for(const c of cars){
+   if(c.flags56!==undefined){
+    if(c.flags56&1)dipped(c.x,c.z,c.a)
+    if(!c.indicator)continue
+   }
    if(c.parking===2||Math.hypot(c.x-x,c.z-z)>85)continue
-   const lit=night>.03||c.parking===3||c.parking===4
+   const lit=c.flags56===undefined&&(night>.03||c.parking===3||c.parking===4)
    const signal=c.wreck?env.elapsed%.8<.4:!!c.indicator&&env.elapsed%.7<.35
    if(!signal&&!lit)continue
    const a=c.angle,dx=Math.sin(a),dz=Math.cos(a)
