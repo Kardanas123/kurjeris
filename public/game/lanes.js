@@ -31,20 +31,9 @@ function laneSet(o,dir){
  const through=list.map((v,i)=>!v||v.includes('through')||v==='none'?i:-1).filter(i=>i>=0).reverse()
  return {n,count,list,lane,through,offset:i=>n===1?0:o.width*(.5-(count-i-.5)/n)}
 }
-function centreProfile(o,z){
- if(!['J. Basanavičiaus g.','Smėlynės g.'].includes(o.n)||z< -32||z>207||o.a<440)return
- let i=roadSection18.findIndex(r=>r[0]>=z),b=roadSection18[Math.max(i,1)],a=roadSection18[Math.max(i,1)-1]
- return a.map((u,j)=>u+(b[j]-u)*(z-a[0])/(b[0]-a[0]))
-}
 function lanePoint(e,s,track=0){
- let {o,dx,dz}=e,off=e.offsets[track],x=e.a[0]+s*dx,z=e.a[1]+s*dz,r=centreProfile(o,z)
- if(r){
-  const n=dz>0?2+clip((z-116)/26,0,1):2
-  if(e.turnLane)track=e.turnLane>0?0:n-1
-  x=dz>0?r[1]+(r[2]-r[1])*(track+.5)/n:r[4]-(r[4]-r[3])*(track+.5)/2
-  return [x,z]
- }
- return [x-dz*off,z+dx*off]
+ let {o,dx,dz}=e,off=e.offsets[track],x=e.a[0]+s*dx,z=e.a[1]+s*dz
+ if(o.taper)off=e.dir*lateral309(o,e.station+(e.dir>0?s:e.len-s),e.dir*off,e.dir);return [x-dz*off,z+dx*off]
 }
 function approachKey(x,y,dx,dy){return x+','+y+':'+(Math.abs(dx)>.707?(dx>0?'E':'W'):(dy>0?'S':'N'))}
 const signalGaps=new Map()
@@ -79,12 +68,11 @@ function approachArrows(g,o){
    if(dist>o.length-4)continue
    let d=dir>0?o.length-dist:dist,s=o.segs.find(q=>q.start+q.l>=d)
    if(!s)continue
-   const x=s.x+s.dx*(d-s.start),y=s.y+s.dy*(d-s.start),r=centreProfile(o,y)
+   const x=s.x+s.dx*(d-s.start),y=s.y+s.dy*(d-s.start)
    for(let j=0;j<count;j++){
     let turns=list[j]||'through',dx=s.dx*dir,dz=s.dy*dir
     const off=dir*lateral309(o,d,dir*offset(j),dir);let u=x-dz*off,v=y+dx*off
     if(inJunction(u,v,1.5))continue
-    if(r)u=dz>0?r[2]-(j+.5)*(r[2]-r[1])/count:r[3]+(j+.5)*(r[4]-r[3])/count
     g.save();g.translate(u,v);g.rotate(Math.atan2(dz,dx))
     g.fillStyle=g.strokeStyle='#fff9e6e3';g.lineWidth=.21;g.setLineDash([])
     g.fillRect(-2,-.11,2.4,.22)

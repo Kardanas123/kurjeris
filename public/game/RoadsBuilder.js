@@ -39,6 +39,15 @@ const RoadsBuilder=(()=>{
   for(const v of nodes.values())if(v.arms.length>=3)v.arms.sort((a,b)=>a.angle-b.angle)
   return {nodes,edges}
  }
+ // Intersect adjacent parallel offsets at a bend. Limit the miter on hairpins.
+ function joinShift(a,b,offset){
+  if(!a||!b)return 0
+  const dot=a.dx*b.dx+a.dy*b.dy
+  if(dot<-.85)return 0
+  const shift=offset*(a.dx*b.dy-a.dy*b.dx)/(1+dot)
+  const limit=Math.min(a.l,b.l)*.45
+  return Math.max(-limit,Math.min(limit,shift))
+ }
  function junction(g,v){
   const [x,z]=v.p
   const p=new Path2D()
@@ -75,5 +84,5 @@ const RoadsBuilder=(()=>{
   }
   g.restore()
  }
- return {dimensions,graph,paint,islands}
+ return {dimensions,graph,paint,islands,joinShift}
 })()

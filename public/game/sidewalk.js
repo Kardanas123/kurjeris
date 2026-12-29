@@ -60,40 +60,25 @@ function sidewalkLife(T,scene,height){
   let geo=new T.PlaneGeometry();geo.rotateX(-Math.PI/2)
   return batch(geo,new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,blending:T.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),180)
  }
- const beams=glow(true),pools=glow(false)
- let falling46=null
+ const beams=glow(true)
  function put(m,x,y,z,w,h,d,a,c,pitch=0){
   if(m.count>=m.instanceMatrix.count)return
   tmp.position.set(x,y,z);tmp.scale.set(w,h,d);tmp.rotation.set(-pitch,a,0,'YXZ');tmp.updateMatrix()
-  if(falling46)tmp.matrix.premultiply(falling46)
   m.setMatrixAt(m.count,tmp.matrix)
   if(c!==undefined)m.setColorAt(m.count,color.setHex(c))
   m.count++
  }
- let ox=Infinity,oz=Infinity,sites=[],walks=[]
- function clearance(x,z){
-  for(const q of cells.get(cell(x,z))||[])if(q.segs){
-   detector.lineWidth=q.width+.28
-   if(detector.isPointInStroke(q.path,x,z))return false
-  }
-  return true
- }
- const fog36=batch(new T.ConeGeometry(3.4,7.6,12),streetVolume36(T),96)
- const curb36=new T.InstancedMesh(cube,new T.MeshLambertMaterial(),2100)
- curb36.frustumCulled=false;curb36.count=0;scene.add(curb36)
- let detail36=-1
+ let ox=Infinity,oz=Infinity,walks=[]
  function populate(x,z){
-  detail36=fx36.curbs;curb36.count=0
-  ox=x;oz=z;sites=[];walks=[]
+  ox=x;oz=z;walks=[]
   for(let o of routes){
    if(o.k==='s'||o.a>x+140||o.d<x-140||o.b>z+140||o.e<z-140||o.t.junction==='roundabout'||o.t.sidewalk==='no'||/_link$/.test(o.t.highway))continue
    for(let side of o.direction&&o.k==='m'?[o.direction]:[-1,1]){
     let offset=sidewalkOffset(o)*side
     function point(t){
      let s=o.segs.find(q=>q.start+q.l>=t)||o.segs.at(-1),d=t-s.start
-     let u=s.x+s.dx*d-s.dy*offset,v=s.y+s.dy*d+s.dx*offset,r=centreProfile(o,v)
+     let u=s.x+s.dx*d-s.dy*offset,v=s.y+s.dy*d+s.dx*offset
      if(side===1&&o.bays?.some(p=>Math.hypot(p.x-u,p.z-v)<3.8)){u-=s.dy*2.35;v+=s.dx*2.35}
-     if(r)u=s.dy*side>0?r[1]-1.12:r[4]+1.12
      return [u,v,s]
     }
     function clear(u,v){
@@ -104,19 +89,9 @@ function sidewalkLife(T,scene,height){
      }
      return true
     }
-    // Follow the entire sidewalk at a fixed metre spacing, skipping crossings and driveways.
-    if(fx36.curbs)for(let k=4;k<o.length-4;k+=1.55){
-     const [px,pz,s]=point(k)
-     if((px-x)**2+(pz-z)**2>94**2)continue
-     const edge=o.width*.5+.14
-     const u=s.x+s.dx*(k-s.start)-s.dy*edge*side,v=s.y+s.dy*(k-s.start)+s.dx*edge*side
-     if(!clear(px,pz)||surface(u,v,true)<0||inJunction(u,v,4)||o.bays?.some(b=>Math.hypot(b.x-u,b.z-v)<4))continue
-     put(curb36,u,height(u,v)+.048,v,.24,.135,1.53,Math.atan2(s.dx,s.dy),Math.floor(k)%3?0xb9b6aa:0xaba99f)
-    }
     for(let d=9;d<o.length-6;d+=o.k==='m'?26:36){
      let [u,v,s]=point(d)
      if(Math.hypot(u-x,v-z)>138)continue
-     if(clear(u,v)&&!sites.some(p=>Math.hypot(p.u-u,p.v-v)<7))sites.push({u,v,s,side,lit:o.width>=8||side===(o.direction||1),seed:Math.abs(Math.floor(u+v))})
      let a=Math.max(5,d-9),b=Math.min(o.length-5,d+14)
      for(let k=a;k<=b;k+=1.75){
       let [px,pz]=point(k)
@@ -129,39 +104,16 @@ function sidewalkLife(T,scene,height){
  }
  return (focus,cars)=>{
   const x=focus.x,z=focus.y,night=tour?0:Math.min(1,env.night+.3*env.wet)
-  if(detail36!==fx36.curbs||Math.hypot(x-ox,z-oz)>25){
-   populate(x,z);curb36.instanceMatrix.needsUpdate=true
-   if(curb36.instanceColor)curb36.instanceColor.needsUpdate=true
+  if(Math.hypot(x-ox,z-oz)>25){populate(x,z)
   }
   glass.material.color.setScalar(fx36.bloom?1+night*1.65:1)
-  fog36.material.uniforms.density.value=night*(.5+env.mist*1.35+env.wet*.72)
   clock.value=env.elapsed
   for(let m of groups)m.count=0
   const stats=hud296.data;stats.props=stats.lamps=stats.signs=0
   falls.begin(cars)
   roadImpact46.begin("props",car.x,car.y)
   signsAndPeople(focus,cars)
-  beams.material.opacity=.07+.27*night;pools.material.opacity=.48*night
-  for(let {u,v,s,side,lit,seed} of sites){
-   if(behind39(u,v,32)||Math.hypot(x-u,z-v)>104)continue
-   const dx=s.dx*side,dz=s.dy*side,a=Math.atan2(dx,dz),h=height(u,v),steel=0x465059
-   u+=dz*.57;v-=dx*.57
-   if(lit&&clearance(u,v)){
-   stats.lamps++
-   const fallen=roadImpact46.register("lamp",u,v)
-   if(fallen)falling46=roadImpact46.pose(T,fallen,h)
-   if(!fallen&&fx36.volume&&night>.08)put(fog36,u+dz*1.93,h+3.86,v-dx*1.93,1,1,1,0)
-   put(poles,u,h+3.39,v,.16,6.8,.16,0,steel)
-   for(let j=0;j<5;j++){
-    const t=(j+.5)*Math.PI/10
-    put(poles,u+dz*(1-Math.cos(t)),h+6.7+Math.sin(t),v-dx*(1-Math.cos(t)),.108,.35,.108,a+Math.PI/2,steel,-t)
-   }
-   put(poles,u+dz*1.41,h+7.7,v-dx*1.41,.1,.91,.1,a+Math.PI/2,steel,-Math.PI/2)
-   put(glass,u+dz*1.93,h+7.68,v-dx*1.93,.89,.16,.36,a,!fallen&&night>.18?0xffdda1:0x9b9b93)
-   falling46=null
-   if(!fallen&&night>.03)put(pools,u+dz*2,h+.11,v-dx*2,14,1,16,a,0xffaf55)
-   }
-  }
+  beams.material.opacity=.07+.27*night
   for(let {point,a,b,key,seed} of walks){
    const age=env.elapsed+seed,wait=seed%4===0?2.4:0
    let len=b-a,t=(Math.floor(age/19)*(19-wait)+Math.min(age%19,19-wait))*(.94+seed%7*.105)%(2*len)

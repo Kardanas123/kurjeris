@@ -62,7 +62,7 @@ const BuildingsBuilder=(()=>{
   const mat=new T.MeshStandardMaterial({color:0xeaeae7,roughness:.93,side:T.DoubleSide})
   const faded=mat.clone();faded.transparent=true;faded.opacity=.18;faded.depthWrite=false
   const line=new T.LineBasicMaterial({color:0xbabbb9})
-  const siteMaterial=new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.82})
+
   const group=new T.Group(),active=new Map(),cells=new Map()
   scene.add(group)
   let revision=0,lastX=Infinity,lastZ=Infinity,lastScale,loaded=false
@@ -72,7 +72,7 @@ const BuildingsBuilder=(()=>{
    cells.get(key).push(o)
   }
   for(const o of types.h)add(o)
-  for(const o of autoservisasScenery())add(o)
+
   fetch('/data/panevezys_city.json').then(r=>r.json()).then(data=>{
    const [lat,lon]=data.center
    const convert=([x,z])=>TerrainBuilder.register(TerrainBuilder.project(lon+x/(111570*Math.cos(lat*Math.PI/180)),lat-z/111336))
@@ -90,7 +90,7 @@ const BuildingsBuilder=(()=>{
     for(const ring of [p,...holes]){path.moveTo(...ring[0]);for(const pt of ring)path.lineTo(...pt);path.closePath()}
     const item={p,holes,path,a,b,d,e,id:rec.id,t:{...match?.t,...rec.t}}
     if(match){
-     if(!match.t?.building&&match.apartment)item.t.building='apartments'
+
      Object.assign(match,item)
      if(holes.length)match.collisionPath=path
     }
@@ -114,15 +114,15 @@ const BuildingsBuilder=(()=>{
      keep.add(o)
      let m=active.get(o)
      if(m&&m.rev!==revision){drop(o,m);m=null}
-     const site=autoservisasData[o.autoservisas||o.p[0].join(',')]
-     if(m&&site&&m.amp!==mult){drop(o,m);m=null}
+
+
      if(!m){
-      m=site?autoservisasModel(T,site,height,siteMaterial):build(T,o,mat,line)
-      if(site)m.userData=info(o.t)
+      m=build(T,o,mat,line)
+
       m.rev=revision;m.amp=mult;m.base=m.material
       active.set(o,m);group.add(m)
      }
-     if(!site)m.position.y=height((o.a+o.d)/2,(o.b+o.e)/2)
+     m.position.y=height((o.a+o.d)/2,(o.b+o.e)/2)
     }
     for(const [o,m] of active)if(!keep.has(o))drop(o,m)
    }

@@ -46,12 +46,8 @@ function roadside(T,batch,put,height,poles,people,lenses,falls){
   for(const p of signs){
    if(p.k!=='crossing'||!p.link)continue
    let [u,v]=p.p,{o,s}=p.link
-   if(Math.hypot(x-u,z-v)>138||o.k==='s'||u>445&&u<480&&v> -100&&v<275)continue
+   if(Math.hypot(x-u,z-v)>138||o.k==='s')continue
    paths.push({u,v,o,s})
-  }
-  for(let [u,v] of [[463.7,203.4],[461.7,-39]]){
-   const link=closest(u,v)
-   if(link&&Math.hypot(x-u,z-v)<138)paths.push({u,v,...link})
   }
   for(let p of paths){
    const {u,v,o,s}=p

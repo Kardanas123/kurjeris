@@ -9,7 +9,7 @@
 #boot35 progress::-webkit-progress-bar{background:#44464a}
 #boot35 progress::-webkit-progress-value{background:linear-gradient(90deg,#ff9269,#ffe0a6)}
 </style>
-<div id="boot35"><strong>PNVZ <i>RP</i></strong><section><output>0%</output><span>KRAUNAMAS MIESTAS</span><progress aria-label="Žaidimo įkėlimas" max="78" value="0"></progress></section></div>
+<div id="boot35"><strong>PNVZ <i>RP</i></strong><section><output>0%</output><span>KRAUNAMAS MIESTAS</span><progress aria-label="Žaidimo įkėlimas" max="61" value="0"></progress></section></div>
 <script>
 (()=>{
  const root=document.getElementById('boot35'),bar=root.querySelector('progress')
@@ -67,40 +67,40 @@
  <div class="left15"><div class="city15">PANEVĖŽYS</div><b id="street15"></b><div id="warning15"></div></div>
  <div class="right15"><span id="name331"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="5"/><path d="M2 22v-3q0-6 10-6t10 6v3Z"/></svg><span id="nick331"></span></span><span>◷ <button id="clock15" title="Miesto laikas">06:48</button></span><span><b id="icon331">☀</b><button id="weather15" title="Miesto oras">Giedra · Auto</button></span><span id="balance333" style="grid-column:span 2;justify-self:end" title="Balansas" hidden></span></div><div class="tools22"><button id="audio15" title="Garsas">Garsas įj.</button><button id="logoutBtn" type="button" hidden>Atsijungti</button><span id="logoutNote" role="alert"></span><button id="exit">Esc　Planas</button></div>
  <div class="speed15"><b id="speed15">0</b><strong id="gear331">P</strong><span>KM/H</span><i><em id="bar331"></em></i><span id="dash"></span></div>
- <div class="hints15">WASD　·　Tarpas – rankinis　·　P – telefonas · M – žemėlapis · F – grįžti · Q/E – posūkiai · R – radijas</div><div id="factor"></div></div><aside><small>LT &nbsp; / &nbsp; MIESTO PLANAS</small><h1>Panevėžys</h1><input type="search" list="streets" placeholder="Rasti gatvę…" id="search"><datalist id="streets"></datalist><div id="msg"></div><label style="font-weight:bold"><input id="tex" type="checkbox" checked>Tekstūros</label><button id="center">Centras</button> <button id="all">Visas miestas</button><label><input id="alt" type="checkbox">Reljefo spalvos</label><div id="legend" hidden><div></div>39 m　 49 m　 59 m　 69+ m</div><button id="takeTour">Laisvės aikštė · 3D ↗</button><button id="square8">Laisvės a.</button> <button id="bridge8">Tiltas</button><div style="height:5px"></div><button id="yards">Kiemai</button> <button id="ort">Ortofoto ↗</button><div id="spot" style="margin-top:8px">Aukštis po žymekliu</div><button id="drive">Vairuoti „Bolt Prius“</button><hr><button id="measure">Matuoti</button> <button id="save">↓ PNG</button></aside>
+ <div class="hints15">WASD　·　Tarpas – rankinis　·　P – telefonas · M – žemėlapis · F – grįžti · Q/E – posūkiai · R – radijas</div><div id="factor"></div></div><aside><small>LT &nbsp; / &nbsp; MIESTO PLANAS</small><h1>Panevėžys</h1><input type="search" list="streets" placeholder="Rasti gatvę…" id="search"><datalist id="streets"></datalist><div id="msg"></div><button id="center">Centras</button> <button id="all">Visas miestas</button><button id="takeTour">Laisvės aikštė · 3D ↗</button><button id="square8">Laisvės a.</button> <button id="bridge8">Tiltas</button><div style="height:5px"></div><button id="yards">Kiemai</button> <button id="ort">Ortofoto ↗</button><div id="spot" style="margin-top:8px">Aukštis po žymekliu</div><button id="drive">Vairuoti</button><hr><button id="measure">Matuoti</button> <button id="save">↓ PNG</button></aside>
 <nav><button id="plus">+</button><button id="minus">−</button><button id="home" title="Visas miestas">⌂</button></nav><div id="info"></div><div id="scale"></div><details id="mapCredits43" hidden style="grid-column:1/-1;font-size:12px;line-height:1.55;overflow-wrap:anywhere"><summary style="cursor:pointer">Žemėlapio šaltiniai</summary><details><summary>Copernicus DEM 30 m</summary>Produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Išlygintas paviršiaus modelis. Aukščiai ir nuolydžiai apytiksliai.</details> · TIIIS · HNIT-BALTIC / ORT10LT © NŽT, SSVA · Tekstūros · <a href="https://polyhaven.com/">Poly Haven</a> + procedūrinės &nbsp; / &nbsp; © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · ODbL · <a href="https://download.geofabrik.de/europe/lithuania.html">Geofabrik</a> · Regionų ribos pagal <a href="https://www.panevezys.lt/download/46383/seniunaitijoszemelapis.pdf">Panevėžio miesto savivaldybės seniūnaitijų žemėlapį</a></details>
 <script defer src="game/three.min.js"></script>
-<script defer data-optional src="game/city53.js?v=54"></script>
+<script defer data-optional src="game/carBatches.js"></script>
 <script defer src="game/city.js"></script>
 <script defer src="game/height.js"></script>
 <script defer src="game/roads.js"></script>
-<script defer src="game/surveyData.js"></script>
-<script defer src="game/apartmentData.js"></script>
-<script defer src="game/ramygalos65.js"></script>
-<script defer src="game/autoservisas-data.js"></script>
-<script defer src="game/autoservisas.js"></script>
+
+
+
+
+
 <script defer src="game/priusData.js"></script>
-<script defer src="game/textures/photos.js"></script>
+
 <script defer src="game/map.js?v=regions"></script>
-<script defer src="game/elevations.js"></script><script defer src="game/landscape.js"></script><script defer src="game/district34.js?v=autoservisas"></script><script defer src="game/residential56.js"></script>
+
 <script defer src="game/TerrainBuilder.js"></script>
 <script defer src="game/RoadsBuilder.js"></script>
 <script defer src="game/BuildingsBuilder.js"></script>
 <script defer src="game/ParkingBuilder.js"></script>
 <script defer src="game/streets.js?v=city56"></script>
-<script defer src="game/klaipedos92.js"></script><script defer src="game/maxima92.js"></script>
+
 <script defer src="game/glass301.js?v=302"></script><script defer src="game/tilt.js?v=mobile1"></script><script defer src="game/physics.js?v=city56"></script>
-<script defer src="game/landmarks.js"></script>
+
 
 <script defer src="game/square.js?v=city56"></script>
 <script defer src="game/weather.js?v=city56"></script>
 <script defer src="game/view295.js?v=mobile1"></script><script defer src="game/plan295.js"></script>
 <script defer src="game/camera.js?v=295"></script>
 <script defer src="game/streaming.js?v=340"></script>
-<script defer src="game/visual36.js"></script><script defer src="game/effects.js?v=337"></script><script defer src="game/fleet.js"></script><script defer src="game/lanes.js?v=330a"></script><script defer src="game/people.js"></script><script defer src="game/roadside.js?v=city56"></script><script defer src="game/motors.js"></script><script defer src="game/driveAudio.js?v=303"></script><script defer src="game/falls299.js?v=303"></script><script defer src="game/vehicles303.js"></script><script defer src="game/fleet303.js"></script><script defer src="game/sidewalk.js?v=city56"></script><script defer src="game/kit301.js"></script><script defer src="game/response297.js?v=304"></script><script defer src="game/moving.js?v=334"></script><script defer src="game/bays334.js?v=334"></script><script defer src="game/phases56.js"></script><script defer src="game/traffic.js?v=city56"></script><script defer src="game/dashboard.js?v=mobile1"></script><script defer src="game/hybrid29.js"></script><script defer src="game/sync29.js?v=340"></script>
+<script defer src="game/visual36.js"></script><script defer src="game/effects.js?v=337"></script><script defer src="game/fleet.js"></script><script defer src="game/lanes.js?v=330a"></script><script defer src="game/people.js"></script><script defer src="game/roadside.js?v=city56"></script><script defer src="game/motors.js"></script><script defer src="game/driveAudio.js?v=303"></script><script defer src="game/falls299.js?v=303"></script><script defer src="game/vehicles303.js"></script><script defer src="game/fleet303.js"></script><script defer src="game/sidewalk.js?v=city56"></script><script defer src="game/kit301.js"></script><script defer src="game/response297.js?v=304"></script><script defer src="game/moving.js?v=334"></script><script defer src="game/phases56.js"></script><script defer src="game/traffic.js?v=city56"></script><script defer src="game/dashboard.js?v=mobile1"></script><script defer src="game/hybrid29.js"></script><script defer src="game/sync29.js?v=340"></script>
 <script defer src="game/delta34.js?v=340"></script><script defer src="game/network.js?v=city56"></script>
-<script defer src="game/district32.js?v=city56"></script><link rel="stylesheet" href="game/city331.css?v=mobile1"><script defer src="game/audiData331.js"></script><script defer src="game/audi331.js"></script><script defer src="game/stop331.js"></script><script defer src="game/city331.js?v=340"></script><script defer src="game/garage33.js?v=city56"></script><script defer src="game/engine.js?v=city56"></script>
-<script defer src="game/join.js?v=334"></script><script defer src="game/materials.js"></script>
+<link rel="stylesheet" href="game/city331.css?v=mobile1"><script defer src="game/audiData331.js"></script><script defer src="game/audi331.js"></script><script defer src="game/city331.js?v=340"></script><script defer src="game/garage33.js?v=city56"></script><script defer src="game/engine.js?v=city56"></script>
+<script defer src="game/join.js?v=334"></script>
 <script defer src="game/touch.js?v=mobile1"></script>
 <link rel="stylesheet" href="game/panels29.css?v=mobile1">
 <link rel="stylesheet" href="game/hud296.css?v=mobile1">

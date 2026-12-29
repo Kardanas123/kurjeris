@@ -8,8 +8,8 @@ const cells=new Map(),cell=(x,y)=>Math.floor(x/50)*10000+Math.floor(y/50)
 for(const o of routes)for(let x=Math.floor((o.a-7)/50);x<=Math.floor((o.d+7)/50);x++)for(let y=Math.floor((o.b-7)/50);y<=Math.floor((o.e+7)/50);y++){
  const k=x*10000+y;if(!cells.has(k))cells.set(k,[]);cells.get(k).push(o)
 }
-function mainRoad18(){return false}
-`,part(base,'function closest','function streets('),lanes,part(traffic,'const crossings17','const parkedBays'),"const lightSites=junctionSignals()",read('roadside').split('\n')[1],`
+
+`,part(base,'function closest','function streets('),lanes,part(traffic,'const crossings17','function lanePaint'),"const lightSites=junctionSignals()",read('roadside').split('\n')[1],`
 const parking=[]
 const blocks=(types.h||[]).filter(h=>h.t.building==='apartments'||Number(h.t['building:levels'])>=4)
 for(const o of routes){
@@ -31,10 +31,9 @@ const paths=[]
 for(const p of signs){
  if(p.k!=='crossing'||!p.link)continue
  const [u,v]=p.p,{o,s}=p.link
- if(o.k==='s'||u>445&&u<480&&v> -100&&v<275)continue
+ if(o.k==='s')continue
  paths.push({u,v,o,s})
 }
-for(const [u,v] of [[463.7,203.4],[461.7,-39]]){const link=closest(u,v);if(link)paths.push({u,v,...link})}
 return {sites:lightSites.map(({p,link:{s,o},single})=>[...p,s.dx,s.dy,laneSet(o,single).list.includes('left')]),parking,roads:routes.filter(o=>o.k!=='s'&&o.width>=3&&!/^(private|no)$/.test(o.t.access)&&!/construction|pedestrian|steps|track/.test(o.t.highway)).map(o=>{
  const sets={}
  for(const d of o.direction?[o.direction]:[-1,1]){
