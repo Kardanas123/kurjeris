@@ -64,7 +64,7 @@
  <div class="right15"><span id="name331"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="5"/><path d="M2 22v-3q0-6 10-6t10 6v3Z"/></svg><span id="nick331"></span></span><span>◷ <button id="clock15" title="Miesto laikas">06:48</button></span><span><b id="icon331">☀</b><button id="weather15" title="Miesto oras">Giedra · Auto</button></span><span id="balance333" style="grid-column:span 2;justify-self:end" title="Balansas" hidden></span></div><div class="tools22"><button id="audio15" title="Garsas">Garsas įj.</button><button id="logoutBtn" type="button" hidden>Atsijungti</button><span id="logoutNote" role="alert"></span><button id="exit">Esc　Planas</button></div>
  <div class="speed15"><b id="speed15">0</b><strong id="gear331">P</strong><span>KM/H</span><i><em id="bar331"></em></i><span id="dash"></span></div>
  <div class="hints15">WASD　·　Tarpas – rankinis　·　P – telefonas · M – žemėlapis · F – grįžti · Q/E – posūkiai · R – radijas</div><div id="factor"></div></div><aside><small>LT &nbsp; / &nbsp; MIESTO PLANAS</small><h1>Panevėžys</h1><input type="search" list="streets" placeholder="Rasti gatvę…" id="search"><datalist id="streets"></datalist><div id="msg"></div><label style="font-weight:bold"><input id="tex" type="checkbox" checked>Tekstūros</label><button id="center">Centras</button> <button id="all">Visas miestas</button><label><input id="alt" type="checkbox">Reljefo spalvos</label><div id="legend" hidden><div></div>39 m　 49 m　 59 m　 69+ m</div><button id="takeTour">Laisvės aikštė · 3D ↗</button><button id="square8">Laisvės a.</button> <button id="bridge8">Tiltas</button><div style="height:5px"></div><button id="yards">Kiemai</button> <button id="ort">Ortofoto ↗</button><div id="spot" style="margin-top:8px">Aukštis po žymekliu</div><button id="drive">Vairuoti „Bolt Prius“</button><hr><button id="measure">Matuoti</button> <button id="save">↓ PNG</button></aside>
-<nav><button id="plus">+</button><button id="minus">−</button><button id="home" title="Visas miestas">⌂</button></nav><div id="info"></div><div id="scale"></div><details id="mapCredits43" hidden style="grid-column:1/-1;font-size:12px;line-height:1.55;overflow-wrap:anywhere"><summary style="cursor:pointer">Žemėlapio šaltiniai</summary><details><summary>Copernicus DEM 30 m</summary>Produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Išlygintas paviršiaus modelis. Aukščiai ir nuolydžiai apytiksliai.</details> · TIIIS · HNIT-BALTIC / ORT10LT © NŽT, SSVA · Tekstūros · <a href="https://polyhaven.com/">Poly Haven</a> + procedūrinės &nbsp; / &nbsp; © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · ODbL · <a href="https://download.geofabrik.de/europe/lithuania.html">Geofabrik</a></details>
+<nav><button id="plus">+</button><button id="minus">−</button><button id="home" title="Visas miestas">⌂</button></nav><div id="info"></div><div id="scale"></div><details id="mapCredits43" hidden style="grid-column:1/-1;font-size:12px;line-height:1.55;overflow-wrap:anywhere"><summary style="cursor:pointer">Žemėlapio šaltiniai</summary><details><summary>Copernicus DEM 30 m</summary>Produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Išlygintas paviršiaus modelis. Aukščiai ir nuolydžiai apytiksliai.</details> · TIIIS · HNIT-BALTIC / ORT10LT © NŽT, SSVA · Tekstūros · <a href="https://polyhaven.com/">Poly Haven</a> + procedūrinės &nbsp; / &nbsp; © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · ODbL · <a href="https://download.geofabrik.de/europe/lithuania.html">Geofabrik</a> · Regionų ribos pagal <a href="https://www.panevezys.lt/download/46383/seniunaitijoszemelapis.pdf">Panevėžio miesto savivaldybės seniūnaitijų žemėlapį</a></details>
 <script defer src="game/three.min.js"></script>
 <script defer src="game/city.js"></script>
 <script defer src="game/height.js"></script>
@@ -72,7 +72,7 @@
 <script defer src="game/surveyData.js"></script>
 <script defer src="game/priusData.js"></script>
 <script defer src="game/textures/photos.js"></script>
-<script defer src="game/map.js?v=295"></script>
+<script defer src="game/map.js?v=regions"></script>
 <script defer src="game/elevations.js"></script><script defer src="game/landscape.js"></script><script defer src="game/district34.js?v=340"></script><script defer src="game/streets.js?v=340"></script>
 <script defer src="game/klaipedos92.js"></script><script defer src="game/maxima92.js"></script>
 <script defer src="game/glass301.js?v=302"></script><script defer src="game/physics.js?v=310"></script>
@@ -90,8 +90,10 @@
 <script defer src="game/touch.js?v=336"></script>
 <link rel="stylesheet" href="game/panels29.css">
 <link rel="stylesheet" href="game/hud296.css">
-<script defer src="game/map296.js"></script>
-<script defer src="game/panels29.js?v=341"></script>
+<script defer src="game/map-regions-data.js"></script>
+<script defer src="game/map-regions.js"></script>
+<script defer src="game/map296.js?v=regions"></script>
+<script defer src="game/panels29.js?v=regions"></script>
 <script defer src="game/metrics297.js?v=331"></script>
 <script defer src="game/hud296.js?v=340"></script>
 <link rel="stylesheet" href="game/phone.css?v=337">

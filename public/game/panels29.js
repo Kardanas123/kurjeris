@@ -18,7 +18,7 @@ const panels=(()=>{
  for(const name of ['tex','alt'])$('options29').append($(name).parentElement)
  $('options29').onchange=()=>world?.invalidate()
  for(const p of places)$('views29').add(new Option(p[0]))
- let view,dragging,dirty=false
+ let view,hovered,dirty=false
  function pause(){
   keys={};hornEnd?.();car.v=car.side=car.yaw=car.steer=0
  }
@@ -112,6 +112,7 @@ const panels=(()=>{
   try{
    X=view.x;Y=view.y;z=view.z
    cityPlan295.paint()
+   mapRegions.paint(g,view,W,H,hovered)
    g.save();g.translate(W/2,H/2);g.scale(z,z);g.translate(-X,-Y)
    ordersClient.drawRoute(g,car,z)
    g.restore()
@@ -122,19 +123,26 @@ const panels=(()=>{
   }finally{[X,Y,z]=old}
  }
  function refresh(){if(!dirty&&!map.hidden){dirty=true;requestAnimationFrame(paint)}}
+ function hover(x,y){
+  const next=x===undefined?undefined:mapRegions.at(g,view.x+(x-W/2)/view.z,view.y+(y-H/2)/view.z)
+  if(hovered===next)return
+  hovered=next;refresh()
+ }
  function toggle(){
   if(!driving||tour||entry.flying)return
   if(!map.hidden){
-   stopMap();cityPlan295.clear();map.hidden=true;dragging=null;document.body.classList.remove('view29');keys={};last=performance.now();return
+   map.hidden=true;stopMap();cityPlan295.clear();document.body.classList.remove('view29');keys={};last=performance.now();return
   }
   if(panel.open)panel.close()
-  hud296.hide();pause();view={x:car.x,y:car.y,z:Math.max(.35,Math.min(W,H)/950)}
+  hud296.hide();pause()
+  const {a,b,d,e}=boundary
+  view={x:(a+d)/2,y:(b+e)/2,z:Math.min((W-48)/(d-a),(H-96)/(e-b))}
   map.hidden=false;document.body.classList.add('view29');refresh()
  }
  $('open29').onclick=radar.onclick=map.querySelector('.close29').onclick=toggle
  radar.title='Žemėlapis (M)'
- const stopMap=mapControls296(map,()=>view,refresh,toggle)
- addEventListener('resize',refresh)
+ const stopMap=mapControls296(map,()=>view,refresh,toggle,hover)
+ addEventListener('resize',()=>{hover();refresh()})
  addEventListener('keydown',e=>{
   if(!driving||!entry.active)return
   if(panel.open){e.stopImmediatePropagation();return}

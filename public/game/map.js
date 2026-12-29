@@ -41,7 +41,9 @@ function render(full=false,g=c.getContext('2d'),W=innerWidth,H=innerHeight,pixel
  g.restore()
  let sx=x=>(x-X)*z+W/2,sy=y=>(y-Y)*z+H/2
  g.textAlign='center';g.textBaseline='middle';g.font='600 12px Arial';g.lineWidth=3.5;g.strokeStyle='#fffef6';g.fillStyle='#19394b'
+ const streetOpacity=full===true?clip((z-.045)/.17,.23,1):1
  if(on.l&&(!driving||full===true)){let used=[],seen=new Set()
+ g.save();g.globalAlpha=streetOpacity
  for(let k of ['m','r','s'])if(on[k])for(let o of types[k]||[]){
  if(!visible(o)||!o.n||seen.has(o.n))continue
  let w=g.measureText(o.n).width/2+8
@@ -49,7 +51,7 @@ function render(full=false,g=c.getContext('2d'),W=innerWidth,H=innerHeight,pixel
  for(let i of [.5,.25,.75,0]){let [a,b]=o.p[Math.floor(o.p.length*i)],x=sx(a),y=sy(b)
  if(x<w||x>W-w||y<18||y>H-25||used.some(([u,v,t])=>Math.abs(u-x)<w+t&&Math.abs(v-y)<23))continue
  g.strokeText(o.n,x,y);g.fillText(o.n,x,y);used.push([x,y,w]);seen.add(o.n);break}
- }}
+ }g.restore()}
  g.strokeStyle=g.fillStyle='#d21d68';g.lineWidth=3;g.beginPath();for(let [x,y] of pts)g.lineTo(sx(x),sy(y));g.stroke();for(let [x,y] of pts){g.beginPath();g.arc(sx(x),sy(y),5,0,7);g.fill()}
  if(full!==true)van();let m=[.5,1,2,5,10,20,50,100,200,500,1000,2000,5000].filter(v=>v*z<140).pop()||1
  $('scale').style.width=m*z+'px';$('scale').textContent=m>=1000?m/1000+' km':m+' m'

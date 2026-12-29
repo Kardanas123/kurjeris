@@ -19,18 +19,19 @@ function blips296(map,getView){
   for(const [id,dot] of markers)if(!seen.has(id)){dot.remove();markers.delete(id)}
  }
 }
-function mapControls296(map,getView,refresh,close){
+function mapControls296(map,getView,refresh,close,hover){
  const popup=document.createElement('button')
  popup.id='jump296';popup.hidden=true
  map.append(popup)
  let drag=null,target=null
  function stop(){
-  if(drag&&c.hasPointerCapture(drag.id))c.releasePointerCapture(drag.id)
-  drag=null;popup.hidden=true
+  const id=drag?.id
+  drag=null;popup.hidden=true;hover()
+  if(id!==undefined&&c.hasPointerCapture(id))c.releasePointerCapture(id)
  }
  function scale(k,x=W/2,y=H/2){
   stop()
-  const v=getView(),next=clip(v.z*k,.045,12)
+  const v=getView(),next=clip(v.z*k,.012,12)
   v.x+=(x-W/2)*(1/v.z-1/next);v.y+=(y-H/2)*(1/v.z-1/next)
   v.z=next;cityPlan295.zoom(refresh);refresh()
  }
@@ -39,7 +40,7 @@ function mapControls296(map,getView,refresh,close){
   e.stopImmediatePropagation()
   const v=getView(),x=e.clientX,y=e.clientY
   if(e.type==='wheel'){
-   e.preventDefault();scale(Math.exp(-e.deltaY*.0017),x,y);return
+   e.preventDefault();scale(Math.exp(-e.deltaY*.0017),x,y);hover(x,y);return
   }
   if(e.type==='contextmenu'){
    e.preventDefault();stop()
@@ -54,10 +55,19 @@ function mapControls296(map,getView,refresh,close){
    stop();e.preventDefault();c.setPointerCapture(e.pointerId)
    drag={id:e.pointerId,x,y,u:v.x,w:v.y};return
   }
-  if(e.pointerId!==drag?.id)return
-  if(e.type!=='pointermove'||!(e.buttons&1)){stop();return}
+  if(!drag){
+   if(e.type==='pointermove'&&e.pointerType==='mouse')hover(x,y)
+   return
+  }
+  if(e.pointerId!==drag.id)return
+  if(e.type!=='pointermove'||!(e.buttons&1)){
+   stop()
+   if(e.type==='pointerup'&&e.pointerType==='mouse'&&document.elementFromPoint(x,y)===c)hover(x,y)
+   return
+  }
   v.x=drag.u+(drag.x-x)/v.z;v.y=drag.w+(drag.y-y)/v.z;refresh()
  }
+ c.addEventListener('pointerleave',()=>{if(!map.hidden)hover()})
  for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture','wheel','contextmenu']){
   c.addEventListener(type,handle,{capture:true,passive:false})
  }
