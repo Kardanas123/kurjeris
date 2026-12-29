@@ -1,10 +1,10 @@
 #ride{--dial:clamp(104px,19vh,166px);--edge:17px}
-#grade331,#bolt331,#shafts331{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#grade331,#shafts331{display:none}
+#bolt331{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #bolt331{background:#edf6ff;opacity:0}
-#shafts331{opacity:0;background:repeating-conic-gradient(from 120deg at -5% -30%,transparent 0deg 3deg,#ffecc1 4deg,transparent 6deg 9deg,#fff1ce99 9.6deg,transparent 10deg 13deg);mask-image:linear-gradient(145deg,black,transparent 75%);filter:blur(5px)}
 #ride #radar{z-index:5}
 #ride #now29,#ride .right15>*:not([hidden]),#ride .speed15,#ride .tools22,#ride #mixer296:not([hidden]){
- background:linear-gradient(135deg,#f6ffff99,#c2dde778);backdrop-filter:blur(10px) saturate(135%);border:1px solid #ffffff3b;box-shadow:0 3px 12px #0e17241f,inset 0 1px #ffffff18;color:#102d38;text-shadow:0 1px 2px #ffffff66;font:650 15px/1.1 'Segoe UI',sans-serif}
+ background:linear-gradient(135deg,#f6ffffce,#c2dde7bc);border:1px solid #ffffff3b;box-shadow:0 3px 12px #0e17241f,inset 0 1px #ffffff18;color:#102d38;text-shadow:0 1px 2px #ffffff66;font:650 15px/1.1 'Segoe UI',sans-serif}
 #ride #now29{transform:translateX(-50%);border-radius:13px;font-size:13px;padding:5px 10px 5px 6px;gap:8px;white-space:nowrap}
 #ride #now29 img{border-radius:8px}
 #ride .right15{background:none;box-shadow:none;padding:0;display:grid;grid-template-columns:auto auto;gap:6px;pointer-events:none}

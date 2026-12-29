@@ -67,20 +67,20 @@ function atmosphere(T,scene,van,key,sky,renderer,body,lens){
  const attr=new T.BufferAttribute(pos,3).setUsage(T.DynamicDrawUsage);geo.setAttribute('position',attr)
  const rain=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xeeeeeb,transparent:true,opacity:.38,depthWrite:false}))
  rain.layers.set(1);rain.frustumCulled=false;scene.add(rain)
- let sun=new T.Color(),up=new T.Color(),low=new T.Color(),dark=new T.Color(0x7797d9),warm=new T.Color(0xff9446),noon=new T.Color(0xfff6e5)
+ let sun=new T.Color(),up=new T.Color(),low=new T.Color(),dark=new T.Color(0x7797d9),warm=new T.Color(0xff9446),noon=new T.Color(0xffedcd)
  let lightPos=new T.Vector3(),glow=new T.Color(0x5577a1),haze=new T.Color(0xc9dcd9)
  return (x,h,y)=>{
  const e=env,day=tour?1:e.day,night=1-day,wet=tour?0:e.wet,storm=tour?0:e.storm,flash=tour?0:e.flash
  const sunPhase=tour?1:Math.sin((e.minutes-360)*Math.PI/720)
- const twilight=Math.max(0,1-Math.abs(sunPhase-.17)*2.65)*(1-wet*.8)
+ const twilight=Math.max(0,1-Math.abs(sunPhase-.17)*2.65)*(1-wet*.16)
  warm.set(e.minutes<720?0xffad59:0xff9446);key.color.copy(dark).lerp(noon,day).lerp(warm,twilight)
  light331(day,wet,twilight,flash)
- key.color.lerp(glow,wet*.15)
- key.intensity=(.27+2.45*day+twilight*1.15)*(1-.18*e.cloud)*(1-.68*wet)+flash*5.2
+ key.color.lerp(glow,wet*.12*(1-twilight))
+ key.intensity=(.27+3.15*day+twilight*1.28)*(1-.18*e.cloud)*(1-wet*(.62-.26*twilight))+flash*5.2
  sky.color.set(0xe5f0ff).lerp(dark,night*.78).lerp(glow,wet*.15)
- sky.color.lerp(warm,twilight*.36);sky.groundColor.set(0xb6a79b).lerp(dark,night*.67)
- sky.intensity=.42+1.04*day+flash*3.1-.25*twilight
- scene.fog.color.copy(haze).lerp(warm,twilight*(e.minutes<720?.26:.68)).lerp(glow,wet*.15).multiplyScalar(.11+.89*day+.16*e.mist)
+ sky.color.lerp(warm,twilight*.48);sky.groundColor.set(0xb6a79b).lerp(dark,night*.67)
+ sky.intensity=.42+1.14*day+flash*3.1-.25*twilight
+ scene.fog.color.copy(haze).lerp(warm,twilight*(e.minutes<720?.48:.73)).lerp(glow,wet*.15).multiplyScalar(.11+.89*day+.16*e.mist)
  for(let beam of beams)beam.intensity=(night+wet*.23)*67;lens.color.set(day>.75&&wet<.5?0xc1d4df:0xfff9dd)
  rain.visible=wet>.025
  if(rain.visible){

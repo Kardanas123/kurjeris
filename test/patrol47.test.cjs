@@ -74,3 +74,14 @@ test('siren pulses with half-second gaps and stops after parking',async()=>{
  list[0][7]=true;siren(list);assert.deepEqual(starts.at(-1),[2,0,false])
  list[0][4]=false;siren(list);assert.equal(stops,4);assert.equal(gain,0);assert.equal(loads,1)
 })
+
+test('rolling queue triggers siren pulses only in front of the patrol',()=>{
+ for(const x of [0,3.5]){
+  const {run,rows}=fixture()
+  run(7,[{x,z:-88,v:3,i:0,angle:0}])
+  assert.ok(rows.at(-1)[6]>0)
+  assert.equal(rows.at(-1)[7],x===0)
+  run(1)
+  assert.equal(rows.at(-1)[7],false)
+ }
+})

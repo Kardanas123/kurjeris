@@ -1,6 +1,6 @@
 const grove=[[331,351,16],[358,365,18],[329,394,19],[349,443,15],[325,477,22],[414,346,26],[439,357,16],[411,392,18],[423,422,13],[351,530,24],[369,551,22],[340,583,17],[399,585,22],[428,514,12],[388,501,13],[522,318,19],[562,318,19],[275,132,11],[308,143,11],[331,157,8],[425,113,13],[501,42,11],[459,44,12],[370,51,13],[318,47,19],[302,6,16],[262,65,10],[410,54,10],[473,91,9],[137,209,10],[163,224,12],[154,249,13],[68,230,8],[662,215,13],[716,221,17],[763,218,16],[764,158,9],[826,168,10],[875,211,12],[530,407,13],[523,473,12],[632,486,9]].map(([x,y,r])=>[x*.401,y*.401,r*.28])
 function treesFor(scene,T,height){
- const {trunk,canopy,draw}=treeModel18(T,scene)
+ const {trunk,canopy,draw,shrub}=treeModel18(T,scene)
  let previousAngle=Infinity,treeRevision=-1
  const parts46=[],temp46=new T.Matrix4()
  function animate46(){
@@ -40,7 +40,7 @@ function treesFor(scene,T,height){
    #include <opaque_fragment>`)
  }
  for(let i=0;i<13;i++)grove.push([122+i*5,42+Math.sin(i*.27)*6,3.8+.7*Math.sin(i)])
- let ox=Infinity,oy=Infinity,wasTour,tx=Infinity,ty=Infinity,extras17=[]
+ let ox=Infinity,oy=Infinity,wasTour,tx=Infinity,ty=Infinity,extras17=[],shrubs=[]
  return (dist,b)=>{
  wind38.value.set(env.elapsed,fx36.wind?1.05+env.wet*.55+env.storm*.83:0)
  rim40.value=fx36.rim ? .075*env.day*(1-env.cloud*.8):0
@@ -52,7 +52,7 @@ function treesFor(scene,T,height){
  treeRevision=roadImpact46.version;parts46.length=0;roadImpact46.begin('tree')
  previousAngle=azimuth;ox=b.x;oy=b.y;wasTour=tour;trunk.count=canopy.count=0
  if(!tour&&Math.hypot(tx-ox,ty-oy)>22){
- tx=ox;ty=oy;extras17=[]
+ tx=ox;ty=oy;extras17=[];shrubs=[]
  let nearby=new Set()
  for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)for(let o of cells.get(cell(ox+i*50,oy+j*50))||[])if(o.k=='m'||o.k=='r')nearby.add(o)
  for(let o of nearby)for(let s of o.segs){
@@ -62,6 +62,12 @@ function treesFor(scene,T,height){
  if(Math.hypot(x-ox,z-oy)>120||x>85&&x<254&&z>42&&z<312||extras17.length>=140)continue
  if(survey(x,z)!==4||surface(x,z)!==0||extras17.some(t=>(t[0]-x)**2+(t[1]-z)**2<32))continue
  extras17.push([x,z,2.7+.65*Math.sin(x*5+z)])
+ if(Math.sin(x*3+z)>.18&&d+5<s.l&&shrubs.length<96){
+  for(const gap of [2.7,4.1]){
+   const u=x+gap*s.dx,v=z+gap*s.dy
+   if(survey(u,v)===4&&surface(u,v)===0)shrubs.push([u,v,height(u,v),1.45+.32*Math.sin(u+v)])
+  }
+ }
  }
  }}
  for(let [x,z,r] of tour?grove:grove.concat(extras17)){
@@ -78,6 +84,9 @@ function treesFor(scene,T,height){
   }
   parts46.push({p,h,pieces})
  }
+ }
+ if(!tour)for(const [x,z,h,size] of shrubs){
+  if((x-ox)**2+(z-oy)**2<85**2&&!behind39(x,z,24))shrub(x,z,h,size)
  }
  animate46()
  for(let t of [trunk,canopy]){t.instanceMatrix.needsUpdate=true;if(t.instanceColor)t.instanceColor.needsUpdate=true}

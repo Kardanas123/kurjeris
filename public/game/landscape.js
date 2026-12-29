@@ -52,7 +52,17 @@ function treeModel18(T,scene){
  canopy.setMatrixAt(canopy.count,dummy.matrix);canopy.setColorAt(canopy.count++,col.setHex(c).multiplyScalar(.69+b*.58))
  }
  }}
- return {trunk,canopy,draw}
+ function shrub(x,z,h,size){
+  if(canopy.count+3>canopy.instanceMatrix.count)return
+  for(let i=0;i<3;i++){
+   dummy.position.set(x,h+size*.28,z)
+   dummy.rotation.set(i===2?-1.27:-.18,x+i*1.57,0,'YXZ')
+   dummy.scale.set(size*1.45,size*(i===2?1.26:.78),1);dummy.updateMatrix()
+   canopy.setMatrixAt(canopy.count,dummy.matrix)
+   canopy.setColorAt(canopy.count++,col.setHex(i===2?0xaac774:0x799654))
+  }
+ }
+ return {trunk,canopy,draw,shrub}
 }
 function grass18(ctx,source){
  const rand=seed18(170)

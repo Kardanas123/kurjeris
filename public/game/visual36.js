@@ -90,20 +90,22 @@ function visual36(T,renderer,scene,camera,shared,key){
  sm.type=T.PCFSoftShadowMap;sm.autoUpdate=false
  sun.bias=-.00022;sun.normalBias=.055
  const basis=new T.Matrix4(),offset=new T.Vector3(),up=new T.Vector3(0,1,0)
- let lastSize=0
+ let lastSize=0,lastShadow=-Infinity,lastMirror=-Infinity
  function localShadow(day){
   const active=fx36.shadows&&day>.06&&!tour&&!entry.flying
   key.castShadow=sm.enabled=active
-  sm.needsUpdate=active
+  const stamp=performance.now()
+  sm.needsUpdate=active&&(!sun.map||stamp-lastShadow>=14)
   if(!active)return
   const size=graphics34===2?1024:768,extent=graphics34===2?44:35
   if(lastSize!==size){
-   lastSize=size
+   lastSize=size;sm.needsUpdate=true
    sun.map?.dispose();sun.map=null
    sun.mapSize.set(size,size)
    Object.assign(sun.camera,{left:-extent,right:extent,bottom:-extent,top:extent,near:1,far:320})
    sun.camera.updateProjectionMatrix()
   }
+  if(sm.needsUpdate)lastShadow=stamp
   const pos=key.target.position,step=2*extent/size
   basis.lookAt(key.position,pos,up)
   offset.copy(pos).applyMatrix4(basis.transpose())
@@ -149,6 +151,7 @@ function visual36(T,renderer,scene,camera,shared,key){
    vec2 velocity=old.xy/max(.01,old.w)*.5+.5-coord;
    float edge=smoothstep(.15,.55,length(coord-vec2(.5,.46)));
    vec2 shift=clamp(velocity*blur37,-pixel*5.,pixel*5.)*edge;
+   if(dot(shift/pixel,shift/pixel)>.04){
    vec3 base=c;
    float count=1.;
    for(int i=-2;i<=2;i++){
@@ -160,6 +163,7 @@ function visual36(T,renderer,scene,camera,shared,key){
     c+=tap*weight;count+=weight;
    }
    c/=count;
+   }
   }
   if(ao37 && depth<1. && distance37<70.){
    float occ=0.;
@@ -180,22 +184,21 @@ function visual36(T,renderer,scene,camera,shared,key){
    float a=clamp(origin40.z*.095,-1.,8.), b=clamp(y*.095,-1.,8.);
    float layer=abs(a-b)<.001?exp(-a):(exp(-a)-exp(-b))/(b-a);
    float haze=min(.32,1.-exp(-layer*(distance37-14.)*mist40));
-   c=mix(c,mix(vec3(.84,.59,.39),vec3(.36,.44,.49),weather.y)*(1.-.94*weather.x),haze);
+   c=mix(c,mix(vec3(.84,.59,.39),vec3(.36,.44,.49),weather.y*(1.-.75*weather.z))*(1.-.94*weather.x),haze);
   }
   if(useBloom){
-  vec3 bloom=vec3(0.);
-  for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
-   vec2 d=vec2(float(x),float(y));
-   bloom+=texture2D(halo,coord+d*pixel*4.3).rgb*(2.-abs(d.x))*(2.-abs(d.y));
-  }
-  bloom+=4.*texture2D(halo,coord).rgb;
-  c+=bloom*vec3(1.,.94,.83)*(.09+.46*weather.x+.09*weather.y)/20.;
+  // Four bilinear taps reconstruct the tent kernel on the quarter-size halo.
+  vec2 d=pixel*2.;
+  vec3 bloom=texture2D(halo,coord+d).rgb+texture2D(halo,coord-d).rgb
+            +texture2D(halo,coord+vec2(d.x,-d.y)).rgb+texture2D(halo,coord+vec2(-d.x,d.y)).rgb;
+  bloom+=texture2D(halo,coord).rgb;
+  c+=bloom*vec3(1.,.94,.83)*(.09+.46*weather.x+.09*weather.y)/5.;
   }
   if(useGrade){
    float l=dot(c,vec3(.2126,.7152,.0722));
-   float warm=(.58+.42*coord.y+.55*weather.z)*(1.-.48*weather.y);
+   float warm=(.58+.42*coord.y+.55*weather.z)*(1.-.32*weather.y*(1.-weather.z));
    c*=mix(vec3(1.),vec3(1.115,1.012,.865),warm*smoothstep(.014,.42,l));
-   c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.04-.08*weather.y);
+   c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.10-.06*weather.x-.08*weather.y);
    c=max(c,vec3(0.))+vec3(.003,.002,.0035)*(1.-smoothstep(.0,.17,l));
   }
   if(film40)c=ACESFilmicToneMapping(c);
@@ -217,7 +220,8 @@ function visual36(T,renderer,scene,camera,shared,key){
   const w=size.x,hgt=size.y
   const now=performance.now(),delta=now-lastTime;lastTime=now
   if(reflectRoad){
-   {
+   if(!target||now-lastMirror>=14){
+    lastMirror=now
     target??=new T.WebGLRenderTarget(1,1)
     target.setSize(Math.max(1,Math.min(512,Math.round(208*w/hgt))),208)
     mirror.copy(camera);mirror.layers.set(0);mirror.far=Math.min(108,camera.far);mirror.updateProjectionMatrix()
@@ -258,7 +262,7 @@ function visual36(T,renderer,scene,camera,shared,key){
   renderer.setRenderTarget(frame);renderer.render(scene,camera)
   const stats={...renderer.info.render}
   uniforms.source.value=frame.texture;uniforms.pixel.value.set(1/w,1/hgt)
-  uniforms.weather.value.set(night,wet,4*day*(1-day)*(1-wet))
+  uniforms.weather.value.set(night,wet,Math.max(0,1-Math.abs(Math.sin((env.minutes-360)*Math.PI/720)-.17)*2.65))
   if(fx36.bloom){
   glow??=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
   glow.setSize(Math.ceil(w/4),Math.ceil(hgt/4))
