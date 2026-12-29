@@ -37,6 +37,7 @@ const hud296=(()=>{
  mixer.id='mixer296';mixer.hidden=true
  mixer.innerHTML='<strong>Nustatymai</strong><span>Garsumas</span><input aria-label="Garsumas" type="range" min="0" max="100"><output></output><span>Radijas</span><input aria-label="Radijo garsumas" type="range" min="0" max="100"><output></output>'
  const radioValue=mixer.lastChild
+ radioValue.id='phoneRadioLevel'
  mixer.insertAdjacentHTML('beforeend',`
   <label for="preset36">Grafikos profilis</label>
   <select id="preset36"><option>Žema</option><option>Vidutinės</option><option>Aukštas</option><option disabled>Individualus</option></select>
@@ -123,12 +124,17 @@ const hud296=(()=>{
   if(station)station.volume=radio.value/100*level
  }
  slider.oninput=()=>{apply();try{localStorage.setItem('gain296',slider.value)}catch{}}
- function hide(){hint.hidden=true;mixer.hidden=true;icon.setAttribute('aria-expanded','false')}
+ function hide(){
+  hint.hidden=true
+  if(mixer.closest('#phone'))return
+  mixer.hidden=true
+  icon.setAttribute('aria-expanded','false')
+ }
  icon.onclick=()=>{hint.hidden=true;allowSound();mixer.hidden=!mixer.hidden;icon.setAttribute('aria-expanded',String(!mixer.hidden))}
  document.addEventListener('pointerdown',e=>{if(!icon.contains(e.target)&&!mixer.contains(e.target))hide()},true)
  slider.onkeydown=e=>e.stopPropagation()
  document.addEventListener('keydown',e=>{
-  if(!mixer.hidden&&e.key==='Escape'){e.stopPropagation();hide();icon.focus()}
+  if(!mixer.closest('#phone')&&!mixer.hidden&&e.key==='Escape'){e.stopPropagation();hide();icon.focus()}
  },true)
  const check=document.createElement('label')
  check.innerHTML='<input type="checkbox" id="metrics296"> Debug · diagnostika'

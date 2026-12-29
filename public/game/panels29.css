@@ -29,13 +29,3 @@ body #ride #exit,body.view29 #ride,body.view29 #scene,body.view29 #adminMenu29,.
 #now29 #radioLogo{position:static;transform:none;width:36px;height:36px;object-fit:contain}
 @media(any-pointer:coarse){#adminMenu29{left:50%;transform:translateX(-50%);top:98px;padding:7px 10px}}
 @media(max-width:540px){#adminMenu29{left:auto;right:8px;transform:none;top:100px}}
-#ride.touch29.radioOn #radar{top:58px}
-#ride.touch29 #now29{font-size:11px;padding:4px 6px;gap:4px}
-#ride.touch29 #now29 #radioLogo{width:28px;height:28px}
-@media(max-width:540px){
- #ride.touch29.radioOn .tools22{top:calc(clamp(78px,23vh,114px) + 67px)}
- #ride.touch29.radioOn>span:not([id]){top:calc(clamp(78px,23vh,114px) + 114px)!important}
-}
-@media(max-height:350px){
- #ride.touch29.radioOn #radar{width:66px;height:66px;top:46px}
-}

@@ -19,13 +19,6 @@
 #ride .speed15 i{grid-column:span 2;width:100%;height:4px;background:#17394f44;border-radius:4px;overflow:hidden}
 #bar331{display:block;width:100%;height:100%;transform-origin:left;background:#00796d}
 #ride #dash{display:none}
-#ride.touch29{--dial:clamp(78px,23vh,114px)}
-#ride.touch29 .speed15{inset:calc(10px + var(--dial) - 44px) auto auto calc(12px + var(--dial)/2);padding:5px 10px 6px calc(var(--dial)/2 + 5px);font-size:8px}
-#ride.touch29.radioOn .speed15{top:calc(58px + var(--dial) - 44px)}
-#ride.touch29 #speed15{font-size:21px}
-#ride.touch29 .right15>*:not([hidden]){font-size:11px;padding:6px 8px;gap:5px}
-#ride.touch29 #now29{font-size:10px;gap:4px;padding:3px 5px}
-@media(max-height:350px){#ride.touch29.radioOn .speed15{top:68px;left:45px;padding-left:38px;bottom:auto}}
 @media(prefers-reduced-motion:reduce){#bolt331,#shafts331{display:none}}
 #ride .tools22{border-radius:14px;padding:3px;gap:3px}
 #ride .tools22 button{background:#ffffff42;color:inherit;border:0;border-radius:10px;box-shadow:none}

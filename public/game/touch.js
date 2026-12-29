@@ -2,7 +2,7 @@
  if(!navigator.maxTouchPoints&&!matchMedia('(any-pointer: coarse)').matches)return
  const ride=document.getElementById('ride');ride.classList.add('touch29')
  const css=document.createElement('link')
- css.rel='stylesheet';css.href='game/touch.css?v=336';document.head.append(css)
+ css.rel='stylesheet';css.href='game/touch.css?v=mobile1';document.head.append(css)
  const root=document.documentElement
  const installed=()=>navigator.standalone||matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches
  const full=()=>document.fullscreenElement||document.webkitFullscreenElement
@@ -31,7 +31,7 @@
  },true)
  // Restored sessions skip the sign-in form. Touch activation starts on release.
  document.addEventListener('pointerup',e=>{
-  if(tried||!driving||tour||!e.isTrusted||e.target.closest('.tools22,input,dialog'))return
+  if(tried||!driving||tour||!e.isTrusted||e.target.closest('.tools22,#phone,#phoneLaunch,input,dialog'))return
   tried=true
   enterScreen()
  },true)
@@ -56,21 +56,37 @@
    b.type='button';b.dataset.code=code;b.textContent=label
    b.setAttribute('aria-label',title||label);row.append(b)
    b.onpointerdown=e=>{
-    if(!driving||tour||e.button!==0)return
+    if(!driving||panels.paused||$('phone')?.hidden===false||e.button!==0)return
     e.preventDefault();e.stopPropagation()
     b.setPointerCapture(e.pointerId)
     const held=b.classList.contains('held')
     active.set(e.pointerId,b);b.classList.add('held')
-    if(!held&&code!=='KeyR')window.dispatchEvent(new KeyboardEvent('keydown',{code}))
+    if(!held)window.dispatchEvent(new KeyboardEvent('keydown',{code}))
    }
-   b.onpointerup=e=>{if(code==='KeyR'&&active.has(e.pointerId))window.dispatchEvent(new KeyboardEvent('keydown',{code}));release(e.pointerId)}
+   b.onpointerup=e=>release(e.pointerId)
    b.onlostpointercapture=b.onpointercancel=e=>release(e.pointerId)
    b.oncontextmenu=e=>e.preventDefault()
   }
  }
  group('steer',[['KeyQ','↰','Kairysis posūkis'],['KeyE','↱','Dešinysis posūkis'],['KeyA','◀','Vairuoti kairėn'],['KeyD','▶','Vairuoti dešinėn']])
  group('pedals',[['Space','Rankinis'],['KeyS','STOP','Stabdis ir atbulinė eiga'],['KeyW','GAS','Akceleratorius']])
- group('extra',[['KeyR','FM','Radijas'],['KeyH','H','Garso signalas'],['KeyF','↻','Grąžinti automobilį']])
+ group('extra',[['KeyH','♬','Garso signalas']])
+ const tilt = document.createElement('button')
+ tilt.type = 'button'
+ tilt.id = 'tiltIndicator'
+ tilt.hidden = true
+ tilt.title = 'Grįžti prie ekrano mygtukų'
+ tilt.innerHTML = '<span aria-hidden="true">↑</span> Mygtukai'
+ tilt.onclick = () => tiltSteering.buttons()
+ pad.querySelector('.steer').append(tilt)
+ ride.addEventListener('steeringchange',()=>{
+  resetPad()
+  tilt.hidden = tiltSteering.state !== 'active'
+ })
+ ride.addEventListener('steeringpreview',()=>{
+  if (!tilt.hidden) tilt.style.setProperty('--tilt', tiltSteering.preview * 60 + 'deg')
+ })
+ ride.addEventListener('releasecontrols',resetPad)
  for(const event of ['blur','pagehide','orientationchange'])window.addEventListener(event,resetPad)
  document.addEventListener('visibilitychange',resetPad)
  new MutationObserver(()=>{if(!driving||tour)resetPad()}).observe(document.body,{attributes:true,attributeFilter:['class']})

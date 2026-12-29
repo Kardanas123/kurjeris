@@ -106,4 +106,6 @@ function dashboard(cars,dt){
  }
  const flash=car.indicator&&car.clickPhase%2===0
  indicators.textContent=flash?(car.indicator<0?'◀':'▶'):''
+ const signal=flash ? (car.indicator<0 ? 'left' : 'right') : ''
+ if($('ride').dataset.signal!==signal)$('ride').dataset.signal=signal
 }

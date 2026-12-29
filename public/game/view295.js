@@ -22,7 +22,9 @@ const look295=(()=>{
   azimuth+=yaw
   forward+=(Math.max(0,car.v)-forward)*(1-Math.exp(-dt*2.2))
   tilt=clip(42+18*(1-Math.exp(-forward/9))+pitch,20,59)
-  range=36+fast*2
+  const narrowTouch=$('ride')?.classList?.contains('touch29')
+   ? clip((.58-window.innerWidth/Math.max(1,window.innerHeight))*26,0,6) : 0
+  range=36+fast*2+narrowTouch
   const lead=6.7+fast*7.7+loadShift*.7
   X=car.x+Math.cos(follow-yaw)*lead
   Y=car.y+Math.sin(follow-yaw)*lead

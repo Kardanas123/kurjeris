@@ -1,40 +1,89 @@
-#ride{--btn:clamp(56px,min(19vw,17vh),86px);--base:max(30px,env(safe-area-inset-bottom));user-select:none;-webkit-user-select:none}
-#touchPad>div{position:absolute;display:grid;grid-template-columns:repeat(2,var(--btn));gap:7px;bottom:var(--base)}
-#touchPad .steer{left:max(12px,env(safe-area-inset-left))}
-#touchPad .pedals{right:max(12px,env(safe-area-inset-right))}
-#ride #touchPad button{display:grid;place-items:center;pointer-events:auto;touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;margin:0;padding:0;height:var(--btn);width:100%;border:1px solid #ffffff65;border-radius:18px;background:#0a1926c9;color:white;font:800 22px system-ui;box-shadow:0 3px 8px #0004}
-#ride #touchPad .pedals button{font-size:14px}
-#ride #touchPad button[data-code=KeyW]{background:#08775dda}
-#ride #touchPad button[data-code=KeyS]{background:#a33832d9}
-#ride #touchPad button[data-code=Space]{grid-column:span 2;height:44px}
-#ride #touchPad .steer button:nth-child(-n+2){height:44px;color:#ffca68}
-#ride #touchPad button.held{background:#ffcf77;color:#15232c;transform:scale(.94)}
-#touchPad .extra{grid-template-columns:repeat(3,44px);left:50%;transform:translateX(-50%);gap:5px}
-#ride #touchPad .extra button{height:44px;font-size:16px;border-radius:50%}
-#ride #radar{inset:10px auto auto 12px;width:clamp(78px,23vh,114px);height:clamp(78px,23vh,114px)}
-#ride .tools22{left:clamp(100px,calc(23vh + 22px),136px);top:9px;display:flex}
-#ride .tools22 button,#ride .right15 button{padding:6px;min-height:34px;font-size:11px}
-#ride .right15{top:9px;right:9px;padding:2px}
-#ride #clock15{font-size:16px}
-#ride .speed15{top:53px;padding:2px 8px}
-#ride #speed15{font-size:22px}
-#ride>span:not([id]){left:clamp(100px,calc(23vh + 22px),136px)!important;top:54px!important;font-size:11px!important}
-#ride .left15{bottom:calc(var(--base) + var(--btn) + 60px);right:12px;max-width:45%}
-#ride #indicators{bottom:calc(var(--base) + 46px)}
-#ride .city15{display:none}
-#ride #fps{top:10px;font-size:10px}
-@media(max-width:700px){#ride #fps{display:none}}
-@media(max-width:540px){
- #touchPad .extra{bottom:calc(var(--base) + var(--btn) + 66px)}
- #ride .left15{bottom:calc(var(--base) + var(--btn) + 120px);max-width:85%}
- #ride .tools22{top:calc(clamp(78px,23vh,114px) + 18px);left:10px}
- #ride>span:not([id]){left:12px!important;top:calc(clamp(78px,23vh,114px) + 66px)!important}
- #ride #indicators{bottom:calc(var(--base) + 6px)}
+#ride.touch29 {
+ --edge:12px;
+ --dial:88px;
+ --btn:clamp(54px,18vw,76px);
+ --base:26px;
+ --pad-gap:8px;
+ user-select:none;
+ -webkit-user-select:none;
 }
+body.driving #ride.touch29 {
+ inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+#ride.touch29 #touchPad>div {position:absolute;display:grid;grid-template-columns:repeat(2,var(--btn));gap:var(--pad-gap);bottom:var(--base)}
+#ride.touch29 .steer {left:var(--edge)}
+#ride.touch29 .pedals {right:var(--edge)}
+#ride.touch29 #touchPad button {
+ display:grid;place-items:center;pointer-events:auto;touch-action:none;
+ -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+ margin:0;padding:0;height:var(--btn);width:100%;border:1px solid #ffffff65;
+ border-radius:17px;background:#0a1926eb;color:white;font:800 21px system-ui;
+ box-shadow:0 3px 8px #0004;
+}
+#ride.touch29 #touchPad .pedals button {font-size:14px}
+#ride.touch29 #touchPad button[data-code=KeyW] {background:#00775f}
+#ride.touch29 #touchPad button[data-code=KeyS] {background:#a73336}
+#ride.touch29 #touchPad button[data-code=Space] {grid-column:span 2;height:48px}
+#ride.touch29 #touchPad .steer button:nth-child(-n+2) {height:48px;color:#ffd483}
+#ride.touch29 #touchPad button.held,
+#ride.touch29[data-signal="left"] #touchPad [data-code="KeyQ"],
+#ride.touch29[data-signal="right"] #touchPad [data-code="KeyE"] {background:#ffcf77;color:#15232c}
+#ride.touch29 #touchPad button.held {transform:scale(.94)}
+#ride.touch29 #touchPad .extra {
+ grid-template-columns:48px;left:var(--edge);
+ bottom:calc(var(--base) + var(--btn) + 48px + 2 * var(--pad-gap));
+}
+#ride.touch29 #touchPad .extra button {height:48px;font-size:19px}
+#ride.touch29 #touchPad #tiltIndicator {
+ grid-column:span 2;display:flex;justify-content:center;align-items:center;gap:8px;font-size:13px;
+}
+#tiltIndicator span {display:inline-block;transform:rotate(var(--tilt,0deg));color:#83f2d1}
+#ride.touch29 #touchPad #tiltIndicator[hidden],
+#ride.touch29.tilt-driving #touchPad :is([data-code=KeyA],[data-code=KeyD]) {display:none}
 
-body.driving{overscroll-behavior:none}
-body.driving #ride.touch29{top:env(safe-area-inset-top);left:env(safe-area-inset-left);right:env(safe-area-inset-right);width:auto;height:auto}
-#ride.touch29 .steer{left:12px}
-#ride.touch29 .pedals{right:12px}
-#ride.touch29 #expand336{font:22px/1 system-ui;min-width:36px;touch-action:manipulation}
-#ride.touch29 #expand336[hidden]{display:none}
+body #ride.touch29 #radar {
+ inset:var(--edge) auto auto var(--edge);
+ width:var(--dial);height:var(--dial);
+}
+#ride.touch29 #phoneLaunch {
+ position:absolute;inset:calc(var(--edge) + 70px) var(--edge) auto auto;
+ box-sizing:border-box;width:48px;height:48px;justify-content:center;padding:0;
+}
+body #ride.touch29 .speed15 {
+ inset:calc(var(--edge) + var(--dial) + 12px) auto auto var(--edge);
+ background:#091c28ed;color:#d9ecef;text-shadow:none;
+ padding:6px 10px;border-radius:14px;min-width:66px;min-height:34px;
+}
+#ride.touch29 #speed15 {font-size:24px;color:white}
+#ride.touch29 #gear331 {color:#81f1cc}
+#ride.touch29 #driveNav {
+ top:var(--edge);left:calc(var(--edge) + var(--dial) + 10px);right:var(--edge);
+ max-width:295px;
+}
+#ride.touch29 #driveStage {display:none}
+#ride.touch29 #status35 {inset:auto 10px calc(var(--base) + var(--btn) + 62px);align-items:center}
+#ride.touch29 #status35 :is(#user35,.right15,#street15,.left15 svg),
+#ride.touch29 #status35 .left15:has(#warning15:empty),
+#ride.touch29 :is(#fps,#now29,#indicators,#radioNote),
+#ride.touch29 > span:not([id]) {display:none}
+#ride.touch29 #driveOffer {top:calc(var(--edge) + var(--dial) + 70px);left:var(--edge)}
+
+@media(orientation:landscape) {
+ #ride.touch29 {--dial:clamp(70px,21dvh,96px);--btn:clamp(54px,17dvh,76px)}
+ #ride.touch29 #driveNav {right:calc(var(--edge) + 58px)}
+ #ride.touch29 #phoneLaunch {top:var(--edge)}
+ body #ride.touch29 .speed15 {inset:calc(var(--edge) + 58px) var(--edge) auto auto}
+ #ride.touch29 #touchPad .extra {left:calc(var(--edge) + 2 * (var(--btn) + var(--pad-gap)));bottom:var(--base)}
+ #ride.touch29 #driveOffer {top:calc(var(--edge) + var(--dial) + 12px)}
+}
+@media(min-width:700px) and (min-height:600px) {
+ #ride.touch29 {--edge:24px;--dial:126px;--btn:84px;--base:52px;--pad-gap:12px}
+ #ride.touch29 #phoneLaunch {top:var(--edge)}
+ body #ride.touch29 .speed15 {inset:calc(var(--edge) + 58px) var(--edge) auto auto}
+ #ride.touch29 #driveStage:not(:empty) {display:block}
+ #ride.touch29 #driveNav {flex-wrap:wrap}
+}
+@media(min-width:1000px) and (min-height:600px) and (orientation:landscape) {
+ body #ride.touch29 .speed15 {inset:auto auto var(--base) 50%;transform:translateX(-50%);min-width:94px}
+ #ride.touch29 #driveStage:not(:empty) {position:fixed;top:calc(var(--edge) + env(safe-area-inset-top));right:calc(var(--edge) + 62px + env(safe-area-inset-right));padding:12px;background:#091c28ed;border-radius:12px}
+}

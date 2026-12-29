@@ -23,8 +23,82 @@
 @keyframes phoneIn{from{transform:translateY(35px);opacity:0}}
 #ride #phoneLaunch{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(28px,env(safe-area-inset-bottom));z-index:50;padding:12px;border-radius:16px;background:#10293eeb;color:#fff;box-shadow:0 4px 14px #0004}
 #ride #phoneLaunch[aria-expanded=true]{visibility:hidden}
-#ride.touch29 #phoneLaunch,#ride.touch29 #phone{bottom:calc(var(--base) + var(--btn) + 60px)}
-#ride.touch29 #phone{height:min(562px,calc(100dvh - var(--base) - var(--btn) - 72px))}
-@media(max-width:540px) and (min-height:601px){
- #ride.touch29 #phone{bottom:calc(var(--base) + var(--btn) + 118px);height:min(562px,calc(100dvh - var(--base) - var(--btn) - 130px))}
+#phoneShade:not([hidden]) {
+ position:fixed;inset:0;pointer-events:auto;z-index:50;background:#05111c66;touch-action:none;
+}
+#ride #phone {touch-action:pan-y;scrollbar-width:thin}
+#ride #phone > button:first-child {position:sticky;top:0;float:right;z-index:2;min-width:48px;min-height:48px;background:#18384c}
+#phone::before,#phone::after {display:none}
+#ride #phone #ordHome {clear:both;display:flex;height:auto;gap:10px;padding:0 0 12px}
+#ride #phone #ordHome[hidden],
+#ride #phone button[hidden] {display:none}
+#ride #phone .ordDock {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#ride #phone .ordDock button {font-size:12px}
+#ride #phone .ordDock b {width:44px;height:44px;background:linear-gradient(145deg,#377092,#134c65)}
+#ride #phone #ordSound {align-self:start;width:auto}
+#ride #phone #ordSound svg {vertical-align:middle;margin-right:6px}
+#ride #phone .phoneApp {padding:8px 0 16px}
+#ride #phone .phoneApp p {margin:0;padding:8px 0}
+#ride #phone .ordScreen button {min-height:44px}
+#phoneTiltSetup:not([hidden]) {display:grid;gap:8px;margin-top:12px}
+#phoneTiltMeter {width:100%;height:20px;accent-color:#70e8c1}
+#phoneSteering {border:1px solid #ffffff40;border-radius:12px;min-width:0}
+#phoneSteering label {display:flex;align-items:center;gap:8px;min-height:36px}
+#phoneSteering select {width:100%;min-height:40px}
+#phoneTiltStatus:empty {display:none}
+#phoneRadioVolume {display:grid;gap:8px}
+#phoneRadioVolume input {width:100%}
+#phoneReturnConfirm:not([hidden]) {display:grid;gap:8px}
+#ride #phone #mixer296 {
+ position:static;inset:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;
+ width:auto;max-height:none;overflow:visible;gap:9px;font:600 13px/1.35 system-ui;
+}
+#ride #phone #mixer296 > strong,
+#ride #phone #mapCredits43,
+#ride #phone #mixer296 select {grid-column:1/-1}
+#ride #phone #mixer296 > input {width:100%}
+#ride #phone #mixer296 output {color:inherit}
+#ride #phone #options29 {grid-column:1/-1}
+#ride #phone #ordSound[aria-pressed=false] {background:#435a71}
+#ride #phone #logoutBtn {background:#713543}
+
+#ride #driveNav {
+ display:flex;align-items:center;gap:9px;position:absolute;top:48px;left:50%;transform:translateX(-50%);
+ padding:8px 10px;border-radius:14px;background:#091c28ed;border:1px solid #ffffff40;
+ color:white;font:650 14px/1.3 system-ui;min-width:0;z-index:6;
+}
+#ride.touch29 #driveNav {transform:none}
+#ride:not(.touch29) #driveNav:has(#driveArrow:empty) {display:none}
+#driveNav > span {min-width:0;flex:1}
+#driveNav :is(strong,small) {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#driveNav small {color:#c6dce7;font-size:12px}
+#driveArrow {color:#83f2d1;font:700 26px/1 system-ui}
+#driveNav :is(small,b):empty {display:none}
+#ride #driveOffer:not([hidden]),#ride #driveArrival:not([hidden]) {
+ pointer-events:auto;min-height:44px;background:#146853;color:white;
+}
+#ride #driveOffer {position:absolute;right:18px;bottom:90px;z-index:9}
+#ride.touch29 #driveOffer {right:auto;bottom:auto}
+
+@media(orientation:portrait) and (max-width:699px) {
+ #ride.touch29 #phone {
+  inset:auto max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));
+  width:auto;height:min(640px,calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 14px));
+  border-radius:24px;
+ }
+}
+@media(orientation:landscape) and (max-height:599px) {
+ #ride.touch29 #phone {
+  inset:max(5px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) auto;
+  width:min(440px,calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 12px));
+  height:auto;
+ }
+ #ride #phone .ordDock {grid-template-columns:repeat(4,minmax(0,1fr))}
+ #ride #phone #ordHome .ordWallet {margin:0}
+}
+@media(min-width:700px) and (min-height:600px) {
+ #ride.touch29 #phone {
+  inset:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) auto auto;
+  width:min(380px,48vw);height:min(565px,calc(100dvh - env(safe-area-inset-top) - 24px));
+ }
 }

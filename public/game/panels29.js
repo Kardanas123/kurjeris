@@ -20,6 +20,7 @@ const panels=(()=>{
  for(const p of places)$('views29').add(new Option(p[0]))
  let view,hovered,dirty=false
  function pause(){
+  $('ride').dispatchEvent(new Event('releasecontrols'))
   keys={};hornEnd?.();car.v=car.side=car.yaw=car.steer=0
  }
  function showAdmin(){

@@ -1,9 +1,10 @@
 const handling297={mass:1390,power:153000,force:6030,maxSpeed:220/3.6,wheelbase:2.7}
-function step(dt){
+function step(dt, tiltTurn=0){
  let b=car,{x,y,a,v}=b,dx=Math.cos(a),dy=Math.sin(a),road=surface(x,y)==1
  let grade=(elev(x+dx*10,y+dy*10)-elev(x-dx*10,y-dy*10))/20
  let gas=+(keys.KeyW||keys.ArrowUp||0)- +(keys.KeyS||keys.ArrowDown||0)
- let turn=+(keys.KeyD||keys.ArrowRight||0)- +(keys.KeyA||keys.ArrowLeft||0)
+ const left=keys.KeyA||keys.ArrowLeft, right=keys.KeyD||keys.ArrowRight
+ const turn=left||right ? Number(!!right)-Number(!!left) : tiltTurn
  // Yield warnings are advisory. Pedals always belong to the driver.
  const wet=clip(Math.max(env.wet,env.water*.8),0,1)
  let grip=(road?.9:.46)*(1-wet*.36),brake=gas*v<-.12,hand=keys.Space

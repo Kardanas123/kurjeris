@@ -22,15 +22,6 @@ body #adminMenu29{top:12px;left:auto;right:max(12px,env(safe-area-inset-right));
  #user35{gap:3px}
  body #adminMenu29{font-size:10px;padding:6px}
 }
-@media(any-pointer:coarse) and (orientation:landscape){
- #ride.touch29 #status35{left:calc(clamp(78px,23vh,114px) + 22px + env(safe-area-inset-left))}
-}
-@media(any-pointer:coarse) and (orientation:portrait){
- #ride.touch29 #status35{top:calc(clamp(78px,23vh,114px) + 18px + env(safe-area-inset-top))}
- #ride.touch29.radioOn #status35{margin-top:49px}
- #ride #status35 #mixer296{max-height:50dvh}
-}
-
 #ride #street15:empty::after{content:"Panevėžys"}
 
 #ride #status35 #mixer296{width:min(310px,calc(100vw - 32px));box-sizing:border-box;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}

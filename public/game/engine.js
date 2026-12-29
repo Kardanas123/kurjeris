@@ -171,7 +171,11 @@ function tick(t){
  if(document.hidden){last=t;frame=requestAnimationFrame(tick);return}
  hud296.frame(t,t-last)
  let dt=clip((t-last)/1000,0,.1);last=t
- let n=Math.max(1,Math.ceil(dt*90));if(!panels.paused)for(let i=0;i<n;i++)step(dt/n);else if(tour||panels.free)citySync.clock(dt)
+ const n=Math.max(1,Math.ceil(dt*90))
+ if(!panels.paused){
+  const tiltTurn=tiltSteering.turn
+  for(let i=0;i<n;i++)step(dt/n,tiltTurn)
+ }else if(tour||panels.free)citySync.clock(dt)
  if(!tour){
  frameRate(t);updateWeather(dt);if(panels.free)panels.fly(dt);else{trail(dt);entry.camera(dt)}if(t-radarTime>32){radarTime=t;updateRadar()}
  let b=car,link=closest(b.x,b.y)
@@ -220,11 +224,12 @@ function toggleDrive(){if(driving)return;stopTour();
 $('drive').onclick=$('exit').onclick=toggleDrive
 $('alt').onchange=()=>{$('legend').hidden=!$('alt').checked;draw()}
 c.addEventListener('pointermove',e=>{if(!driving){let x=X+(e.clientX-W/2)/z,y=Y+(e.clientY-H/2)/z;$('spot').textContent=x>=-8400&&x<=4800&&y>=-5100&&y<=5100?'≈ '+surveyElevation43(x,y).toFixed(1)+' m · '+(['OSM / papildyta', 'Asfaltas','Kieta danga','Kita danga','Želdynai'][survey(x,y)]):'Už modelio ribų'}})
-addEventListener('keydown',e=>{if(!driving||!entry.active)return;e.preventDefault();if(tour&&['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown'].includes(e.code))stopTour();if(tour&&e.code=='ArrowRight')viewPlace(spotIndex+1);if(tour&&e.code=='ArrowLeft')viewPlace(spotIndex-1);if(e.code==='KeyH'&&!e.repeat&&!tour){allowSound();liveDrivers.send({horn:true});horn(true)};if(e.code=='Escape'){if(tour)stopTour()}
+addEventListener('keydown',e=>{if(!driving||!entry.active||$('phone')?.hidden===false)return;e.preventDefault();if(tour&&['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown'].includes(e.code))stopTour();if(tour&&e.code=='ArrowRight')viewPlace(spotIndex+1);if(tour&&e.code=='ArrowLeft')viewPlace(spotIndex-1);if(e.code==='KeyH'&&!e.repeat&&!tour){allowSound();liveDrivers.send({horn:true});horn(true)};if(e.code=='Escape'){if(tour)stopTour()}
  else if(!tour&&!e.repeat&&e.code==='KeyR'){allowSound();radioToggle()}
  else if(!tour&&!e.repeat&&(e.code==='KeyQ'||e.code==='KeyE')){allowSound();setIndicator(e.code==='KeyQ'?-1:1)}
  else if(!tour&&!e.repeat&&e.code==='KeyF'){spawn();resetCam()}else keys[e.code]=1})
 addEventListener('keyup',e=>{keys[e.code]=0});addEventListener('blur',()=>keys={})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)keys={}})
 
 
 onresize=()=>{let view=[X,Y,z];resize();[X,Y,z]=view;draw()};resize()
