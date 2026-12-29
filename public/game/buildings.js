@@ -46,6 +46,9 @@ function cityObjects(T,scene,height,osmCity){
  }
  const see=[wallMat.clone(),roofMat.clone()]
  see.forEach(m=>{m.transparent=true;m.opacity=.14;m.depthWrite=false})
+ const ramygalosSolid=new T.MeshStandardMaterial({vertexColors:true,roughness:.8})
+ const ramygalosFaded=ramygalosSolid.clone()
+ ramygalosFaded.transparent=true;ramygalosFaded.opacity=.14;ramygalosFaded.depthWrite=false
  function rebuild(cx,cy,mult){
  prevX=cx;prevY=cy;oldAmp=mult;mode=buildingsOn
  let needed=new Set(),radius=tour?228:Math.max(87,range*W/H*1.14+26),lead=tour?0:clip(20+car.v*.88,-10,52)
@@ -64,10 +67,20 @@ function cityObjects(T,scene,height,osmCity){
   residents.set(o,obj);block.add(obj)
   continue
  }
- if(mode==2&&!high&&!level)continue
  let p=o.p.slice(0,-1).filter(([x,y],i)=>!i||x!=o.p[i-1][0]||y!=o.p[i-1][1])
  if(p.length<3)continue
- const profile=profile34(o,p,t),kind=profile?.[0]
+ const footprint=p[0].join(',')
+ if(footprint===ramygalos65Footprint){
+  const obj=ramygalos65Model(T,o.p,height,ramygalosSolid)
+  if(obj){
+   obj.userData={o,solid:ramygalosSolid,faded:ramygalosFaded}
+   residents.set(o,obj);block.add(obj)
+   continue
+  }
+ }
+ const neighbour=ramygalos65Neighbours.has(footprint)
+ if(mode==2&&!high&&!level&&!neighbour)continue
+ const profile=neighbour?['block',5,15.2]:profile34(o,p,t),kind=profile?.[0]
  const seed=Math.abs(Math.floor(o.a*12+o.e*32)),ap=t.building=='apartments'||kind==='block'||kind==='tower',garage=/garage|shed|roof/.test(t.building),north=o.a>104&&o.a<215&&o.b>43&&o.b<58,west=o.a>103&&o.a<108&&o.b>138&&o.b<202,pitch=kind==='house'||north||west||/gabled|hipped/.test(t['roof:shape']||'')
  level=clip(north?3:level||Math.round(high/3.3)||(garage?1:ap?5:Math.min(o.d-o.a,o.e-o.b)<9?1:2),1,22)
  if(profile){
@@ -218,10 +231,10 @@ if(ref){dx=Math.cos(ref[4]);dy=Math.sin(ref[4])}
  if(!Number.isFinite(prevX)||wasTour!==tour||Math.abs(azimuth-prevAngle)>.24||Math.hypot(prevX-car.x,prevY-car.y)>12||mult!=oldAmp||mode!=buildingsOn)rebuild(car.x,car.y,mult)
  let dx=camera.position.x-car.x,dy=camera.position.z-car.y
  for(let child of block.children){
- let {o,solid}=child.userData,hide=false
+ let {o,solid,faded}=child.userData,hide=false
  if(!tour&&dist<95&&o.a<Math.max(car.x,camera.position.x)+2&&o.d>Math.min(car.x,camera.position.x)-2&&o.b<Math.max(car.y,camera.position.z)+2&&o.e>Math.min(car.y,camera.position.z)-2)
  for(let s=.04;s<1&&!hide;s+=.055)hide=detector.isPointInPath(o.path,car.x+dx*s,car.y+dy*s)
- child.material=hide?(o.site92?model92.faded:see):solid
+ child.material=hide?(faded||(o.site92?model92.faded:see)):solid
  }
  }
 }
