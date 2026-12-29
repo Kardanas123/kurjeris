@@ -121,6 +121,14 @@ function makeWorld(){
  camera.fov=tour?48:40;camera.near=dist/160;camera.far=dist*5+500;camera.updateProjectionMatrix()
  const a=tilt*Math.PI/180,x=tour?places[spotIndex][1]:X,y=tour?places[spotIndex][2]:Y,h=height(x,y),r=dist*Math.sin(a)
  camera.position.set(x+r*Math.sin(azimuth),h+dist*Math.cos(a),y+r*Math.cos(azimuth));camera.lookAt(x,h+(tour?(spotIndex===1?10:spotIndex>=4?5:0):0),y)
+ if(!tour&&!panels.free&&!entry.flying&&orbit38>0){
+  const radius=dist*Math.sin(Math.min(a,Math.PI/2))
+  const cx=x+radius*Math.sin(azimuth),cz=y+radius*Math.cos(azimuth)
+  const lift=Math.max(0,Math.cos(a))*dist
+  const cy=Math.max(height(cx,cz)+1.55,h+lift+.92*orbit38)
+  camera.position.set(cx,cy,cz)
+  camera.lookAt(cx-dist*Math.sin(a)*Math.sin(azimuth),cy-dist*Math.cos(a),cz-dist*Math.sin(a)*Math.cos(azimuth))
+ }
  glass301.update(camera)
  const b=car,front=new T.Vector3(Math.cos(b.a),0,Math.sin(b.a)),up=new T.Vector3(height(b.x-1,b.y)-height(b.x+1,b.y),2,height(b.x,b.y-1)-height(b.x,b.y+1)).normalize()
  const right=new T.Vector3().crossVectors(front,up).normalize();front.crossVectors(up,right)
@@ -144,8 +152,9 @@ function makeWorld(){
  squareSet(mult,dist,focus);houses(camera,focus,dist,mult);updateTrees(dist,focus);signals(focus);moving(focus,onlineCars())
  const mist=tour?0:env.mist,now=env.elapsed,day=tour?1:env.day
  const phase=tour?.85:(env.minutes-360)*Math.PI/720
- scene.fog.near=tour?dist+45:dist*(1.74-.85*mist-.22*env.wet)
- scene.fog.far=tour?dist+195:dist*(3.48-1.59*mist-.33*env.wet)
+ const fogRange=!tour&&!panels.free?Math.max(dist,28*orbit38):dist
+ scene.fog.near=tour?dist+45:fogRange*(1.74-.85*mist-.22*env.wet)
+ scene.fog.far=tour?dist+195:fogRange*(3.48-1.59*mist-.33*env.wet)
  if(scene.background.isColor)scene.background.copy(scene.fog.color)
  shared.climate17.value.set(now,env.cloud,env.water,day)
  shared.skyTint.value.copy(scene.fog.color)

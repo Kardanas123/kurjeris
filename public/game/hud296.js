@@ -5,10 +5,10 @@ const options36={
  reflections:'Atspindžiai ant kelio',bloom:'Šviesų švytėjimas',volume:'Tūrinė žibintų šviesa',grade:'Spalvų korekcija',
  detail:'Detalūs gatvės modeliai',noise:'Paviršių netolygumai',normals:'Grunto normalės',rough:'Paviršių šiurkštumas',
  ao:'Kontaktų šešėliai (AO)',sky:'HDR dangus',shadows:'Minkšti šešėliai',spray:'Vandens ir dulkių dalelės',
- leaves:'Šviesos sklaida lapuose',blur:'Judesio suliejimas'
+ leaves:'Šviesos sklaida lapuose',blur:'Judesio suliejimas',grass:'Erdvinė žolė',wind:'Augalijos judėjimas'
 }
 function preset36(level){
- return Object.fromEntries(Object.keys(options36).map(k=>[k,level===2||level===1&&['curbs','stucco','paint'].includes(k)]))
+ return Object.fromEntries(Object.keys(options36).map(k=>[k,level===2||level===1&&['curbs','stucco','paint','grass','wind'].includes(k)]))
 }
 const fx36=preset36(graphics34)
 try{
@@ -35,7 +35,7 @@ const hud296=(()=>{
   for(const k in checks)checks[k].checked=fx36[k]
  }
  function change(level,changes){
-  const rebuild=level!==graphics34||['noise','normals','rough'].some(k=>k in changes&&changes[k]!==fx36[k])||('road' in changes&&changes.road!==fx36.road)
+  const rebuild=level!==graphics34||['noise','normals','rough','grass'].some(k=>k in changes&&changes[k]!==fx36[k])||('road' in changes&&changes.road!==fx36.road)
   graphics34=level
   Object.assign(fx36,changes)
   syncOptions()

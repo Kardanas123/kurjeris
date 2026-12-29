@@ -58,7 +58,7 @@ function atmosphere(T,scene,van,key,sky,renderer,body,lens){
  const rainCount=compact32?480:840,pos=new Float32Array(rainCount*6),geo=new T.BufferGeometry()
  const attr=new T.BufferAttribute(pos,3).setUsage(T.DynamicDrawUsage);geo.setAttribute('position',attr)
  const rain=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xeeeeeb,transparent:true,opacity:.38,depthWrite:false}))
- rain.frustumCulled=false;scene.add(rain)
+ rain.layers.set(1);rain.frustumCulled=false;scene.add(rain)
  let sun=new T.Color(),up=new T.Color(),low=new T.Color(),dark=new T.Color(0x7797d9),warm=new T.Color(0xff9446),noon=new T.Color(0xfff6e5)
  let lightPos=new T.Vector3(),glow=new T.Color(0x5577a1),haze=new T.Color(0xc9dcd9)
  return (x,h,y)=>{
