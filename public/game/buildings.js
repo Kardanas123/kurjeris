@@ -1,4 +1,5 @@
-function cityObjects(T,scene,height){
+function cityObjects(T,scene,height,osmCity){
+ let osmActive=false
  const model92=maxima92(T,height)
  const skins34=new Map()
  const signMaterial=buildingSigns(T)
@@ -50,7 +51,7 @@ function cityObjects(T,scene,height){
  let needed=new Set(),radius=tour?228:Math.max(87,range*W/H*1.14+26),lead=tour?0:clip(20+car.v*.88,-10,52)
  const angle=-Math.PI/2-azimuth,fx=cx+Math.cos(angle)*lead,fy=cy+Math.sin(angle)*lead
  if(car)for(let i=Math.floor((fx-radius)/60);i<=Math.floor((fx+radius)/60);i++)for(let j=Math.floor((fy-radius)/60);j<=Math.floor((fy+radius)/60);j++){
- for(let o of byZone.get(i*10000+j)||[])if(o.a<fx+radius&&o.d>fx-radius&&o.b<fy+radius&&o.e>fy-radius&&!behind39((o.a+o.d)/2,(o.b+o.e)/2,48+Math.hypot(o.d-o.a,o.e-o.b)/2))needed.add(o)
+ for(let o of byZone.get(i*10000+j)||[])if(o.a<fx+radius&&o.d>fx-radius&&o.b<fy+radius&&o.e>fy-radius&&!behind39((o.a+o.d)/2,(o.b+o.e)/2,48+Math.hypot(o.d-o.a,o.e-o.b)/2))if(!osmActive||!osmCity.contains((o.a+o.d)/2,(o.b+o.e)/2))needed.add(o)
  }
  for(let [o,child] of residents)if(!needed.has(o)){block.remove(child);child.geometry.dispose();residents.delete(o)}
  prevAngle=azimuth;wasTour=tour
@@ -208,7 +209,8 @@ if(ref){dx=Math.cos(ref[4]);dy=Math.sin(ref[4])}
  geo.computeVertexNormals()
  let obj=new T.Mesh(geo,materials);obj.castShadow=true;obj.receiveShadow=true;obj.userData={o,solid:obj.material};residents.set(o,obj);block.add(obj)
  }}
- return function(camera,car,dist,mult){
+ return function(camera,car,dist,mult,active=false){
+ if(active!==osmActive){osmActive=active;prevX=Infinity}
  if(!camera){for(let child of block.children)child.geometry.dispose();block.clear();residents.clear();prevX=Infinity;return}
  windowPower.value=tour?0:env.night
  block.visible=!!buildingsOn&&(tour||dist<260)

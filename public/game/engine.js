@@ -75,6 +75,8 @@ function makeWorld(){
  const beacon=new T.Mesh(new T.RingGeometry(.72,1,40),new T.MeshBasicMaterial({color:0xff9a0b,side:T.DoubleSide,depthTest:false}));beacon.rotation.x=-Math.PI/2;beacon.renderOrder=10;scene.add(beacon)
  let cx=Infinity,cy=Infinity,size=0,mult=1,oldReady=false
  function height(x,y){return (elev(x,y)-52)*mult}
+ cityCarBatches(T,body,tires)
+ const osmCity=PanevezysBuilder(T,scene,height)
  const skin33=garage33.mount(T,van)
 
 
@@ -83,7 +85,7 @@ function makeWorld(){
  const environment37=lighting37(T,renderer,scene,key,height)
  const draw36=visual36(T,renderer,scene,camera,shared,key)
  let mainStats
- const climate=atmosphere(T,scene,van,key,sky,renderer,body,front299),stream=streamGround(T,scene,height,renderer,shared);let switching=false;const squareSet=squareFabric(T,scene,height);const updateTrees=treesFor(scene,T,height);const houses=cityObjects(T,scene,height);function bake(side,amp){
+ const climate=atmosphere(T,scene,van,key,sky,renderer,body,front299),stream=streamGround(T,scene,height,renderer,shared);let switching=false;const squareSet=squareFabric(T,scene,height);const updateTrees=treesFor(scene,T,height);const houses=cityObjects(T,scene,height,osmCity);function bake(side,amp){
  if(ground.width===1)ground.width=ground.height=Math.min([1536,2048,2560][graphics34],renderer.capabilities.maxTextureSize);size=side;mult=amp
  cx=side>=13200?-1800:Math.round(X/15)*15;cy=side>=13200?0:Math.round(Y/15)*15
  paintGround(ctx,cx,cy,ground.width/side,ground.width,ground.width,1)
@@ -133,7 +135,7 @@ function makeWorld(){
  beacon.visible=!tour&&dist>110;beacon.position.copy(van.position);beacon.scale.setScalar(dist*.014)
  climate(x,h,y)
  const focus=tour||panels.free?{x,y,v:0}:car
- squareSet(mult,dist,focus);houses(camera,focus,dist,mult);updateTrees(dist,focus);signals(focus);moving(focus,onlineCars())
+ squareSet(mult,dist,focus);houses(camera,focus,dist,mult,osmCity.update(focus,dist));updateTrees(dist,focus);signals(focus);moving(focus,onlineCars())
  const mist=tour?0:env.mist,now=env.elapsed,day=tour?1:env.day
  const phase=tour?.85:(env.minutes-360)*Math.PI/720
  scene.fog.near=entry.flying?dist*.65:1e5
@@ -150,9 +152,10 @@ function makeWorld(){
 
  }
  environment37(b,day,env.water,now)
+ renderer.info.autoReset=false;renderer.info.reset()
  mainStats=draw36(h,env.water,env.night,day);liveDrivers.tags(camera,T,height)
  }
- return {show,renderStats:()=>({...mainStats||renderer.info.render,shadowSize:key.castShadow?key.shadow.map?.width||0:0}),stats:stream.stats,release(){stream.clear();houses(null,null,0,0)},invalidate(){size=0;stream.clear()}}
+ return {show,renderStats:()=>({...mainStats||renderer.info.render,totalCalls:renderer.info.render.calls,city:osmCity.stats(),shadowSize:key.castShadow?key.shadow.map?.width||0:0}),stats:stream.stats,release(){stream.clear();houses(null,null,0,0)},invalidate(){size=0;stream.clear()}}
 }
 function prepare3D(){
  if(!world)try{world=makeWorld()}catch(err){console.warn(err);$('factor').textContent='WebGL nepasiekiamas · 2D';return}
