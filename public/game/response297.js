@@ -153,8 +153,8 @@ function response297(T,scene,height,meshes){
   amber.count=cones.count=truck.count=0
   for(const c of cars)if(c.wreck?.[2]){
    const dx=Math.sin(c.angle),dz=Math.cos(c.angle)
-   const wide=c.wreck[4],width=wide?4.6:1.46
-   for(const s of [-1,1])for(const l of wide?[-7,-5,-3,-1,1,3,5,7]:[-3,0,3]){
+   const width=1.46
+   for(const s of [-1,1])for(const l of [-3,0,3]){
     if(cones.count>=1080)break
     const x=c.x+l*dx+s*width*dz,z=c.z+l*dz-s*width*dx
     dummy.position.set(x,height(x,z)+.04,z);dummy.updateMatrix();cones.setMatrixAt(cones.count++,dummy.matrix)
@@ -162,7 +162,7 @@ function response297(T,scene,height,meshes){
   }
 const list=citySync.tows||[]
   for(const id of units.keys())if(!list.some(p=>p[0]===id))units.delete(id)
-  for(const [id,x,z,a,v,cargo,progress,signal,fire] of list){
+  for(const [id,x,z,a,v,cargo,progress,signal] of list){
    if(!units.has(id))units.set(id,{x,z,angle:a,i:3,tow:true,progress})
    const u=units.get(id),f=1-Math.exp(-dt*12)
    u.x+=(x-u.x)*f;u.z+=(z-u.z)*f;u.v=v
@@ -171,7 +171,6 @@ const list=citySync.tows||[]
    const dx=Math.sin(u.angle),dz=Math.cos(u.angle),h=height(u.x,u.z)
    dummy.position.set(u.x,h+.05,u.z);dummy.rotation.set(0,u.angle,0,'YXZ');dummy.updateMatrix()
    if(!panels.paused)vehicleImpact(u,dt)
-   if(fire){incident.engine(u,h,fire,cars.find(c=>c.id===Number(id.slice(1))));continue}
    truck.setMatrixAt(truck.count++,dummy.matrix)
    if(signal&&env.elapsed%.72<.37){
     for(const l of [-3.84,3.47]){
@@ -212,7 +211,7 @@ const list=citySync.tows||[]
  }
 }
 
-// Local instanced effects. The server owns ignition, arrival and suppression.
+// Local instanced effects. Only debris and occasional smoke.
 function incident45(T,scene,height,mist){
  const batches=[],o=new T.Object3D(),color=new T.Color(),debris=[]
  function batch(geometry,material,n){
@@ -221,11 +220,8 @@ function incident45(T,scene,height,mist){
   scene.add(m);batches.push(m);return m
  }
  const solid=batch(new T.BoxGeometry(),new T.MeshLambertMaterial(),560)
- const tire=batch(new T.CylinderGeometry(.5,.5,1,12),new T.MeshLambertMaterial(),64)
- const glow=batch(new T.BoxGeometry(),new T.MeshBasicMaterial(),64)
  const puff=batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:mist,transparent:true,opacity:.58,depthWrite:false}),360)
- const flame=batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:mist,transparent:true,blending:T.AdditiveBlending,depthWrite:false}),240)
- for(const m of [puff,flame])m.material.onBeforeCompile=s=>{
+ puff.material.onBeforeCompile=s=>{
   s.vertexShader=s.vertexShader.replace('#include <project_vertex>',`
    vec4 mvPosition=modelViewMatrix*instanceMatrix[3];
    mvPosition.xy+=position.xy*vec2(instanceMatrix[0].x,instanceMatrix[1].y);
@@ -251,15 +247,11 @@ function incident45(T,scene,height,mist){
      debris.push({x:c.x,z:c.z,vx:s*Math.sin(a),vz:s*Math.cos(a),y:.65,vy:1+Math.random()*4,t:0,i})
     }
    }
-   if(!state||state===3)continue
-   const hot=state===2,x=c.x+1.23*Math.sin(c.angle),z=c.z+1.23*Math.cos(c.angle),y=height(c.x,c.z)+.78+(c.air||0)
-   for(let i=0;i<(hot?15:7);i++){
-    const k=(time*(hot ? .34:.24)+i*.618+c.id*.1)%1,s=(.55+k*2.9)*(1-k**5)
-    put(puff,x+k*(1.9+.43*Math.sin(i+time)),y+k*(hot?6:3),z+.35*Math.sin(i*3+k*4),s,s*1.25,1,hot?0x29272b:0x878686)
-   }
-   if(hot)for(let i=0;i<13;i++){
-    const k=(time*1.56+i*.618)%1,s=1.44*(1-k)
-    put(flame,x+.48*Math.sin(i*4+time)+k*.3,y+k*1.73,z+.52*Math.cos(i*3+time),s,s*2.2,1,k<.32?0xffbe38:0xff4708)
+   if(!state)continue
+   const x=c.x+1.23*Math.sin(c.angle),z=c.z+1.23*Math.cos(c.angle),y=height(c.x,c.z)+.78+(c.air||0)
+   for(let i=0;i<7;i++){
+    const k=(time*.24+i*.618+c.id*.1)%1,s=(.55+k*2.9)*(1-k**5)
+    put(puff,x+k*(1.9+.43*Math.sin(i+time)),y+k*3,z+.35*Math.sin(i*3+k*4),s,s*1.25,1,0x878686)
    }
   }
   for(let j=debris.length-1;j>=0;j--){
@@ -271,43 +263,8 @@ function incident45(T,scene,height,mist){
    put(solid,p.x,height(p.x,p.z)+p.y,p.z,size,.14*size,size*.52,palette[p.i%5],p.y>.05?p.t*9:0,p.i+p.t*2*(p.y>.05))
   }
  }
- function engine(u,h,phase,target){
-  const dx=Math.sin(u.angle),dz=Math.cos(u.angle)
-  function part(x,y,z,w,b,d,c,m=solid,roll=0){
-   put(m,u.x+x*dz+z*dx,h+y,u.z-x*dx+z*dz,w,b,d,c,0,u.angle,roll)
-  }
-  const red=0xc51d16,white=0xe6e5d6
-  part(0,.66,0,2.38,.46,7.15,0x242528)
-  part(0,1.81,2.15,2.42,2.24,2.55,red)
-  part(0,2.18,3.44,2.15,.85,.05,0x173445)
-  part(0,1.27,3.44,1.3,.52,.06,0x20232b)
-  part(0,.76,3.56,2.46,.3,.22,white)
-  part(0,1.89,-1.34,2.46,2.24,4.27,red)
-  for(const s of [-1,1]){
-   part(s*1.22,2.2,2.32,.04,.81,1.79,0x183744)
-   part(s*1.25,1.47,2.16,.04,.21,2.43,white)
-   part(s*.91,1.17,3.49,.47,.29,.08,0xffefb9,glow)
-   for(const z of [-2.7,-1.34,.02])part(s*1.24,2.01,z,.06,1.57,1.2,0xa7adb0)
-   part(s*1.28,1.54,-1.34,.04,.14,4.19,0xe9da66)
-   for(const z of [-2.17,2.25]){
-    part(s*1.1,.55,z,1.12,.42,1.12,0x181a1d,tire,Math.PI/2)
-    part(s*1.32,.55,z,.56,.05,.56,0x9b9e9e,tire,Math.PI/2)
-   }
-   part(s*.48,3.12,-1.31,.07,.13,4.4,white)
-   const flash=phase!==3&&Math.sin(time*22)*s>0
-   part(s*.81,3.08,2.47,.56,.27,.39,flash?0x99ecff:0x1340ac,glow)
-   if(flash)part(s*.81,3.22,2.47,1.44,1.4,1,0x2686ff,flame)
-  }
-  for(let i=0;i<10;i++)part(0,3.1,-3.29+i*.44,.99,.08,.07,white)
-  if(phase!==2||!target)return
-  const x=u.x+dx*.87,z=u.z+dz*.87,y=h+3.16,ty=height(target.x,target.z)+.94
-  for(let i=0;i<56;i++){
-   const k=(i+time*37%1)/56,s=.22+.45*k*k
-   put(puff,x+(target.x-x)*k,y+(ty-y)*k+5*k*(1-k),z+(target.z-z)*k,s,s,1,0xc0eaff)
-  }
- }
  function end(){
   for(const m of batches)if(m.visible=m.count>0){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}
  }
- return {begin,engine,end}
+ return {begin,end}
 }
