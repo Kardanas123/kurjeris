@@ -90,6 +90,7 @@ function opposingRight(left,right){
   }
  }
  // Choose a legal exit in advance, retaining the chosen lane up to the bend.
+ let hazards=[]
  function plan(c){
   let e=c.e
   if(e.planned||!e.next)return
@@ -99,7 +100,9 @@ function opposingRight(left,right){
    else if(exit)c.passed=(c.passed||0)+1
    return
   }
-  if(Math.random()>.43)return
+  const fireAhead=hazards.some(f=>{const x=f.x-e.b[0],z=f.z-e.b[1],d=x*e.next.dx+z*e.next.dz
+   return d>0&&d<80&&Math.abs(x*e.next.dz-z*e.next.dx)<10})
+  if(!fireAhead&&Math.random()>.43)return
   let chain=[],distance=-c.s,route=e.o
   for(let n=e;n&&n.o===route&&distance<65;n=n.next){
    chain.push(n);distance+=n.len
@@ -107,6 +110,7 @@ function opposingRight(left,right){
    const set=laneSet(route,n.dir)
    let exits=(from.get(n.b.join())||[]).filter(q=>q!==n.next&&q.next&&q.o!==route&&!q.o.ring)
    for(let q of exits){
+    if(hazards.some(f=>Math.hypot(q.b[0]-f.x,q.b[1]-f.z)<12))continue
     let cross=n.dx*q.dz-n.dz*q.dx
     if(Math.abs(cross)<.69||q.len<1||n.dx*q.dx+n.dz*q.dz<-.72)continue
     let side=Math.sign(cross),idx=side>0?set.count-1:0
@@ -162,6 +166,7 @@ const grid=new Map()
  }
  return function tick(players,time,dt,beep,minutes=480){
   env.elapsed=time
+  hazards=cars.filter(c=>c.wreck?.damage===2&&!c.cleared)
   if(!players.length){cars.length=0;rescue(cars,players,time,dt,()=>Infinity);return cars}
   const dist=c=>{let best=Infinity;for(const p of players)best=Math.min(best,(p.x-c.x)**2+(p.y-c.z)**2);return Math.sqrt(best)}
   spawn-=dt
@@ -245,6 +250,19 @@ const grid=new Map()
    }
    c.push=0;c.reverse=0
    let blocker=null
+   for(const fire of hazards){
+    const x=fire.x-c.x,z=fire.z-c.z,d=x*e.dx+z*e.dz
+    if(d<=0||d>40||Math.abs(x*e.dz-z*e.dx)>7||c.merge||c.overtake)continue
+    const reverse=!red&&!yielding&&!c.turn&&!e.stop&&!e.o.ring&&c.i<6&&(from.get(e.b.join())||[]).find(q=>q.b.join()===e.a.join())
+    if(reverse&&d>6&&d<28&&detour.scan(c,e,c.track,cars,players,activeWalkers,services)?.canTurn){
+     room=Math.min(room,Math.max(0,d-15))
+     target=Math.min(target,Math.sqrt(6*room))
+     if(c.v<.55&&d<17&&detour.signal(c,-1,time)){
+      detour.start(c,e,reverse,reverse.offsets[0]>reverse.offsets[1]?0:1);break
+     }
+    }
+   }
+   if(c.ut)continue
    if(!red&&!yielding&&!incidents)passMoving331(c,cars,players,services,activeWalkers,time,target)
    if(incidents&&!yielding&&!red&&!c.merge&&!c.overtake&&!c.turn&&!e.o.ring){
     const road=e.planned?{...e,offsets:e.o.sets[e.dir].tracks}:e
