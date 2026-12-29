@@ -18,17 +18,16 @@ const options36={
  shadows:['Soft Shadows','Dinaminiai medžių, automobilių ir pastatų šešėliai šalia žaidėjo.'],
  spray:['Wheel Particles','Nuo padangų kyla vandens purslai arba dulkės.'],
  blur:['Motion Blur','Važiuojant greitai švelniai sulieja judančius vaizdo kraštus.'],
- grass:['3D Grass','Ant žalių plotų auga skirtingo aukščio žolės kuokšteliai.'],
- wind:['Vegetation Wind','Vėjas judina žolę ir medžių lajas. Per audrą judesiai stipresni.']
+ wind:['Vegetation Wind','Vėjas judina medžių lajas. Per audrą judesiai stipresni.']
 }
 function preset36(level){
- return Object.fromEntries(Object.keys(options36).map(k=>[k,level>0&&['curbs','shadows','wind'].includes(k)||level===2&&['grass','rim','spray','volume'].includes(k)]))
+ return Object.fromEntries(Object.keys(options36).map(k=>[k,level>0&&['curbs','shadows','wind'].includes(k)||level===2&&['rim','spray','volume'].includes(k)]))
 }
 const fx36=preset36(graphics34)
 try{
  const saved=JSON.parse(localStorage.getItem('features36'))
  // Only migrate exact legacy presets. Keep individually configured combinations.
- const legacy=saved&&Object.keys(options36).every(k=>saved[k]===(graphics34===2||graphics34===1&&['curbs','grass','wind'].includes(k)))
+ const legacy=saved&&Object.keys(options36).every(k=>saved[k]===(graphics34===2||graphics34===1&&['curbs','wind'].includes(k)))
  if(!legacy||localStorage.getItem('preset41'))for(const k in fx36)if(typeof saved?.[k]==='boolean')fx36[k]=saved[k]
 }catch{}
 const hud296=(()=>{
@@ -51,7 +50,7 @@ const hud296=(()=>{
   for(const k in checks)checks[k].checked=fx36[k]
  }
  function change(level,changes){
-  const rebuild=level!==graphics34||['noise','normals','rough','grass','caustics','reflections'].some(k=>k in changes&&changes[k]!==fx36[k])||('road' in changes&&changes.road!==fx36.road)
+  const rebuild=level!==graphics34||['noise','normals','rough','caustics','reflections'].some(k=>k in changes&&changes[k]!==fx36[k])||('road' in changes&&changes.road!==fx36.road)
   graphics34=level
   Object.assign(fx36,changes)
   syncOptions()
