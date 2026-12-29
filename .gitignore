@@ -8,3 +8,6 @@ node_modules/
 *.zip
 *.tar.gz
 unzip/
+
+.ortofoto/
+public/data/katedros-ortofoto.json

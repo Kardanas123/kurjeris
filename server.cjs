@@ -48,7 +48,7 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       })
     }
     const file = path==='/' ? '/index.html' : path
-    if(file!=='/data/panevezys_city.json' && file!=='/game/kurjeris.webmanifest' && file!=='/index.html' && !/^\/game\/(textures\/)?[\w.-]+\.(js|css|avif|wav)$/.test(file))
+    if(file!=='/data/panevezys_city.json' && file!=='/data/katedros-ortofoto.json' && file!=='/game/kurjeris.webmanifest' && file!=='/index.html' && !/^\/game\/(textures\/)?[\w.-]+\.(js|css|avif|wav)$/.test(file))
       return res.writeHead(404).end()
     const types={json:'application/json',webmanifest:'application/manifest+json',js:'text/javascript',html:'text/html',css:'text/css',avif:'image/avif',wav:'audio/wav'}
     if(file==='/index.html'){

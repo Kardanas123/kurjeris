@@ -99,7 +99,7 @@ function tileItems(arr,X,Y){
  }
  return zones.get(Math.floor(X/60)*10000+Math.floor(Y/60))||[]
 }
-function paintGround(g,X,Y,z,W,H,r){
+function paintGround(g,X,Y,z,W,H,r,paintPilot){
  g.setTransform(r,0,0,r,0,0);g.fillStyle='#f7f5ed';g.fillRect(0,0,W,H);g.save();g.translate(W/2,H/2);g.scale(z,z);g.translate(-X,-Y)
  let visible=o=>o.a<X+W/2/z+12&&o.d>X-W/2/z-12&&o.b<Y+H/2/z+12&&o.e>Y-H/2/z-12
  visible.items=W===H&&Math.abs(z-(W-4)/60)<.001?arr=>tileItems(arr,X,Y):arr=>arr;g.lineJoin=g.lineCap='round'
@@ -107,8 +107,8 @@ function paintGround(g,X,Y,z,W,H,r){
  g.fillStyle=g.strokeStyle=col;g.lineWidth=Math.max(width,min/z);g.setLineDash(dash.map(a=>a/z))
  for(let o of visible.items(arr)||[])if(visible(o))width?g.stroke(o.path):g.fill(o.path,'evenodd')
  }
- if(textured&&ready&&z>.31){streets(g,X,Y,W,H,z,r,visible,layer,true)}else{
- if(true)layer('g');if(true){layer('w');layer('v',2,1,colors.w)}
+ if(textured&&ready&&z>.31){streets(g,X,Y,W,H,z,r,visible,layer,true,paintPilot)}else{
+ if(true)layer('g');paintPilot?.(g,visible,'#5e6267');if(true){layer('w');layer('v',2,1,colors.w)}
  if(true){layer('h',0,0,'#768793');if(z>.5)layer('h',.25,.7)}
  if(true)layer('p',1.8,.65);if(on.s)layer('s',3,.5)
  if(on.t){layer('t',3,1.3);layer('t',1,.65,'white',types.t,[3,5])}

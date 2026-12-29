@@ -4,12 +4,40 @@ function streamGround(T,scene,height,renderer,shared){
  let lastCX=Infinity,lastCY=Infinity,oldTilt=-1,oldAngle=0,oldVelocity=0,oldRange=0,oldAspect=0,waiting=[],done=0,buildMs=0
  function remove(k,t){scene.remove(t);for(const child of t.children)child.dispose();t.geometry.dispose();t.material.map.dispose();t.material.map.image.width=1;t.material.dispose();cached.delete(k)}
  function clear(){for(let [k,t] of cached)remove(k,t);lastCX=Infinity;waiting=[]}
+ let paintPilot
+ if(new URLSearchParams(location.search).get('ortofoto')==='katedros'){
+  fetch('data/katedros-ortofoto.json').then(response=>{
+   if(!response.ok)throw Error(response.status)
+   return response.json()
+  }).then(data=>{
+   if(data.version!==1||!Array.isArray(data.surfaces))throw Error('Invalid surface data')
+   const patches=data.surfaces.map(({kind,rings})=>{
+    if(!['green','paved'].includes(kind))throw Error('Invalid surface kind')
+    const path=new Path2D(),points=rings.flat()
+    for(const ring of rings){
+     path.moveTo(...ring[0])
+     for(const point of ring.slice(1))path.lineTo(...point)
+     path.closePath()
+    }
+    const xs=points.map(([x])=>x),zs=points.map(([,z])=>z)
+    return {kind,path,a:Math.min(...xs),b:Math.min(...zs),d:Math.max(...xs),e:Math.max(...zs)}
+   })
+   paintPilot=(context,visible,paved)=>{
+    for(const patch of patches){
+     if(!visible(patch))continue
+     context.fillStyle=patch.kind==='paved'?paved:'#647a414d'
+     context.fill(patch.path,'evenodd')
+    }
+   }
+   clear()
+  }).catch(error=>console.warn('Katedros ortofoto data unavailable',error))
+ }
  function make({i,j,k}){
  const texSize=[320,448,576][graphics34]
  const began=performance.now()
  let x=i*cellSize,y=j*cellSize
  const paper=document.createElement('canvas');paper.width=paper.height=texSize
- paintGround(paper.getContext('2d',{alpha:false}),x+30,y+30,(texSize-4)/cellSize,texSize,texSize,1)
+ paintGround(paper.getContext('2d',{alpha:false}),x+30,y+30,(texSize-4)/cellSize,texSize,texSize,1,paintPilot)
  const texture=new T.CanvasTexture(paper);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=2
  texture.offset.set(2/texSize,2/texSize);texture.repeat.setScalar((texSize-4)/texSize)
  const depth=channel34(x,y),steps=depth?36:12

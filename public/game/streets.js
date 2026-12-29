@@ -315,7 +315,7 @@ function closest(x,y){
  return res
 }
 for(let s of signs)s.link=closest(...s.p)
-function streets(g,X,Y,W,H,z,r,visible,layer,game){
+function streets(g,X,Y,W,H,z,r,visible,layer,game,paintPilot){
  const patterns=materials.map((a,i)=>a[clip(Math.floor(Math.log2(512/(r*z*[16,10,6,5,4,4,6,10][i]))),0,6)])
  const [grass,asphalt,paving,slab,square,brick,red,lotTex]=patterns
  const show=k=>game||on[k],fine=z>1.05
@@ -324,6 +324,7 @@ function streets(g,X,Y,W,H,z,r,visible,layer,game){
  g.fillStyle=grass;g.fillRect(X-W/z/2,Y-H/z/2,W/z,H/z);layer('g',0,0,grass)
  for(let l of (visible.items?.(lots)??lots))if(visible(l)&&['wood','industry','court'].includes(l.k)){g.fillStyle={wood:'#20493682',industry:'#c9bfaaa6',court:'#40876c'}[l.k];g.fill(l.path)}
  }
+ paintPilot?.(g,visible,asphalt)
  const ink=[null,asphalt,slab,'#b19e80',grass]
  if(show('s')){
  const bounds=new Path2D()
