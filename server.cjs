@@ -150,6 +150,25 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       ws.adminPending=false
     }
   }
+  async function driveVetra(ws){
+    if(ws.adminPending||!ws.pos){
+      ws.send(JSON.stringify({vetraDrive:false}))
+      return
+    }
+    ws.adminPending=true
+    let allowed=false
+    try{
+      allowed=await accounts.logVetraDrive(ws.sessionKey)
+    }catch{
+      console.error('Could not authorize or log drive_vetra')
+    }finally{
+      ws.adminPending=false
+    }
+    if(ws.readyState!==1)return
+    ws.vetraDrive=allowed&&!!ws.pos
+    if(!ws.vetraDrive&&ws.vehicle===4)ws.vehicle=0
+    ws.send(JSON.stringify({vetraDrive:ws.vetraDrive}))
+  }
   let next=0
   hub.on('connection',(ws,session)=>{
     ws.sessionKey=session.key
@@ -174,6 +193,10 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
         void summonVetra(ws)
         return
       }
+      if(p?.driveVetra===true){
+        void driveVetra(ws)
+        return
+      }
       if(Number.isSafeInteger(p?.ping55)){
         const now=Date.now()
         if(now-(ws.pongAt||0)>=750){ws.pongAt=now;ws.send(JSON.stringify({pong55:p.ping55}))}
@@ -189,8 +212,8 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       }
       if(Array.isArray(p)&&p.length===6){
         const vehicle=p.pop()
-        if(![0,1,2,3].includes(vehicle))return ws.terminate()
-        ws.vehicle=vehicle
+        if(![0,1,2,3,4].includes(vehicle))return ws.terminate()
+        ws.vehicle=vehicle===4&&!ws.vetraDrive?0:vehicle
       }
       if(p!==null && (!Array.isArray(p)||p.length!==5||!p.every(Number.isFinite)||
          Math.max(Math.abs(p[0]),Math.abs(p[1]))>50000||Math.abs(p[2])>1e5||
@@ -250,6 +273,10 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
         if(ws.readyState!==1)continue
         const player=sessions.get(ws.sessionKey)
         if(!player){disconnect(ws.sessionKey);continue}
+        if(!player.isAdmin){
+          ws.vetraDrive=false
+          if(ws.vehicle===4)ws.vehicle=0
+        }
         if(player.isAdmin!==ws.player.isAdmin||player.nickname!==ws.player.nickname){
           ws.player=player
           ws.send(JSON.stringify({player}))

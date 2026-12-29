@@ -110,8 +110,9 @@ function makeWorld(){
  const b=car,front=new T.Vector3(Math.cos(b.a),0,Math.sin(b.a)),up=new T.Vector3(height(b.x-1,b.y)-height(b.x+1,b.y),2,height(b.x,b.y-1)-height(b.x,b.y+1)).normalize()
  const right=new T.Vector3().crossVectors(front,up).normalize();front.crossVectors(up,right)
  van.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(front,up,right))
- garage33.update(b);skin33(van,garage33.id)
- if(garage33.id===3)for(const m of van.children.at(-1).children.slice(1,5)){
+ garage33.update(b)
+ const audi=skin33(van,garage33.id,b.dist,b.steer)
+ if(audi)for(const m of audi.children.slice(1,5)){
   m.rotation.order='YXZ'
   m.rotation.y=(m.position.z>0?Math.PI:0)-(m.position.x>0?b.steer:0)
   m.rotation.z=(m.position.z>0?1:-1)*b.dist/.324

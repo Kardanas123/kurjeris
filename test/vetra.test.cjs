@@ -6,10 +6,10 @@ const simulation=require('../traffic29.cjs')
 
 function road(){
  return {a:[10000,10000],b:[10500,10000],dx:1,dz:0,len:500,dir:1,offsets:[4.875,1.625],
-  o:{k:'m',sets:{1:{count:2,list:['through','through']}}},limit:14}
+  o:{k:'m',sets:{1:{count:2,list:['through','through'],offsets:[4.875,1.625]}}},limit:14}
 }
 function coupe(){
- return {x:10008,z:10004.875,angle:Math.PI/2,e:road(),id:10,track:0,s:8,v:18,i:0,indicator:0,vetra:{left:24,fast:true}}
+ return {x:10008,z:10004.875,angle:Math.PI/2,e:road(),id:10,track:0,s:8,v:18,i:0,indicator:0,vetra:{fast:true}}
 }
 const driver={x:10030,y:10004.875,v:11,a:0,id:'p'}
 
@@ -26,16 +26,75 @@ test('one visitor outside view, cooldown starts on departure',()=>{
  assert.equal(spawn(1,[],[player,{...driver,x:c.x}]),undefined)
  assert.ok(spawn(5))
 })
-test('speed bursts end and road hazards limit speed',()=>{
+test('a straight road stays fast across segment seams and green-light approaches',()=>{
  const c=coupe()
- assert.ok(pace(c,.06,false)>20)
- assert.ok(pace(c,.06,true)<14)
- c.e.o.ring=true
- assert.ok(pace(c,.06,false)<14)
- c.e.o.ring=false
- assert.ok(pace(c,25,false)<14)
- assert.equal(c.vetra.fast,false)
+ const next={...road(),next:road(),len:19}
+ c.e.next=next
+ c.s=c.e.len-10
+ next.stop=5
+ assert.equal(pace(c,false),14*1.78)
+ c.turn={bend:.6,d:90}
+ c.e.planned=true
+ assert.equal(pace(c,false),14*1.78)
+ assert.ok(pace(c,true)<14)
+ assert.equal(c.vetra.fast,true)
+ c.vetra.fast=false
+ assert.ok(pace(c,false)<14)
 })
+
+test('the coupe eases into a tight turn and accelerates as it straightens',()=>{
+ const c=coupe()
+ c.e.next={...road(),dx:0,dz:1,next:{...road(),dx:0,dz:1}}
+ c.s=c.e.len-75
+ const approach=pace(c,false)
+ c.s=c.e.len-10
+ const entry=pace(c,false)
+ assert.ok(approach>entry)
+ assert.ok(entry<9)
+ c.e=c.e.next
+ c.s=12
+ assert.ok(pace(c,false)>23)
+ c.e.o={...c.e.o,ring:true}
+ assert.ok(pace(c,false)<=6.6)
+})
+
+test('sport speed is sustained on an empty straight after the first acceleration',()=>{
+ const tick=simulation(),c=coupe()
+ const next=road()
+ c.e.next={...next,a:c.e.b,b:[11000,10000],next:{...road(),a:[11000,10000],b:[11500,10000]}}
+ const observer={...driver,y:c.z+25}
+ tick([],0,.06,()=>{}).push(c)
+ let previous=c.v
+ for(let i=0;i<560;i++){
+  observer.x=c.x
+  const cars=tick([observer],i*.06,.06,()=>{})
+  assert.ok(cars.includes(c))
+  assert.ok(c.v>=previous-.1,`Speed dropped at ${i*.06} s`)
+  previous=c.v
+ }
+ assert.ok(c.x>c.e.a[0])
+ assert.ok(c.v>24)
+})
+
+test('a red light still stops the coupe on a clear straight',()=>{
+ const tick=simulation(),c=coupe()
+ const next=road()
+ c.e.next={...next,a:c.e.b,b:[11000,10000]}
+ c.e.stop=9
+ c.s=415
+ c.x=c.e.a[0]+c.s
+ c.v=24
+ const observer={...driver,x:c.x,y:c.z+25}
+ tick([],0,.06,()=>{}).push(c)
+ for(let i=0;i<200;i++){
+  observer.x=c.x
+  tick([observer],i*.06,.06,()=>{})
+ }
+ assert.ok(c.s>480)
+ assert.ok(c.s<c.e.len-c.e.stop)
+ assert.equal(c.v,0)
+})
+
 test('sport coupe overtakes moving player and only returns after clearing them',()=>{
  const tick=simulation(),c=coupe(),p={...driver}
  const cars=tick([],0,.06,()=>{})

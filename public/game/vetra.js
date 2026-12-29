@@ -61,9 +61,9 @@ function prepareVetraExhaust(){
  return vetraExhaustRequest
 }
 
-let vetraModel
+let vetraModel,vetraModelAsset
 function prepareVetraModel(T){
- vetraModel??=loadVetra(T).catch(error=>{
+ vetraModel??=loadVetra(T).then(asset=>vetraModelAsset=asset).catch(error=>{
   vetraModel=null
   throw error
  })
@@ -111,7 +111,7 @@ function vetraGear(gear,speed){
 function vetraAudio(){
  let voice,buffer,loading=false,retry=0
  let id,gear=0,lastSpeed,lastTime,shiftUntil=0
- return function update(ac,output,t,c,listener){
+ return function update(ac,output,t,c,listener,throttle=0){
   const x=c?c.x-listener.x:0,z=c?c.z-listener.y:0,d=Math.hypot(x,z)
   if(!c||c.wreck||d>126){
    if(voice){voice.gain.gain.setTargetAtTime(0,t,.045);voice.src.stop(t+.24);voice=null}
@@ -141,12 +141,12 @@ function vetraAudio(){
   const nextGear=vetraGear(gear,v)
   if(gear&&nextGear>gear)shiftUntil=t+.14
   gear=nextGear
-  const load=clip((v-lastSpeed)/Math.max(t-lastTime,.025)/4,0,1)
+  const load=Math.max(throttle,clip((v-lastSpeed)/Math.max(t-lastTime,.025)/4,0,1))
   lastSpeed=v;lastTime=t
   const dx=Math.cos(listener.a),dz=Math.sin(listener.a)
   const radial=((Math.sin(c.angle)*c.v-dx*listener.v)*x+(Math.cos(c.angle)*c.v-dz*listener.v)*z)/Math.max(d,1)
   const ratio=[1,1.42,1.91][gear-1]
-  const rpm=.49+.09*v/ratio+.09*load
+  const rpm=.49+.09*v/ratio+.16*load
   src.playbackRate.setTargetAtTime(rpm*343/(343+clip(radial,-75,75)),t,.135)
   const exhaust=(.21+.69*Math.min(1,v/18)+.05*load)*(t<shiftUntil?.8:1)
   gain.gain.setTargetAtTime(exhaust*(1-d/127)/(1+(d/20)**1.5),t,.065)

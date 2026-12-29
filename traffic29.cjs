@@ -237,9 +237,13 @@ const grid=new Map()
    if(c.park&&dist(c)>235){cars.splice(i,1);continue}
    if(!c.vetra&&(c.park||e.bay)&&parking.move(c,time,dt,cars,players,services,activeWalkers))continue
    if(c.ut){if(detour.turn(c,dt))plan(c);continue}
-   const nearbyIncident=q=>(q.x-c.x)**2+(q.z-c.z)**2<72**2
+   const nearbyIncident=q=>{
+    const x=q.x-c.x,z=q.z-c.z
+    const ahead=x*e.dx+z*e.dz
+    return ahead> -12&&ahead<72&&Math.abs(x*e.dz-z*e.dx)<(e.o.width??7)/2+4
+   }
    const obstacles=c.vetra?services.some(nearbyIncident)||wrecks.some(nearbyIncident):incidents
-   if(c.vetra)target=vetra.pace(c,dt,obstacles)
+   if(c.vetra)target=vetra.pace(c,obstacles)
    let giveWay=0
    if(!c.merge&&!c.turn&&!c.overtake&&!e.o.ring)for(const [,x,z,a,responding] of cars.patrols||[]){
     if(!responding||Math.sin(a)*e.dx+Math.cos(a)*e.dz<.8)continue
@@ -253,12 +257,12 @@ const grid=new Map()
    }
    if(c.i>=6)target=Math.min(target,11.5)
    if(e.o.ring)target=Math.min(target,6.6)
-   if(e.next&&e.dx*e.next.dx+e.dz*e.next.dz<.8)target=Math.min(target,Math.sqrt(9+6*Math.max(0,e.len-c.s-9)))
+   if(!c.vetra&&e.next&&e.dx*e.next.dx+e.dz*e.next.dz<.8)target=Math.min(target,Math.sqrt(9+6*Math.max(0,e.len-c.s-9)))
    let blocked=false,room=Infinity,red=false,queued=false
    c.indicator=0
    let gap=e.len-c.s
    for(let n=e;n&&gap<(c.vetra?105:55);n=n.next){
-    if(n.next&&n.dx*n.next.dx+n.dz*n.next.dz<.8)target=Math.min(target,Math.sqrt(9+6*Math.max(0,gap-9)))
+    if(!c.vetra&&n.next&&n.dx*n.next.dx+n.dz*n.next.dz<.8)target=Math.min(target,Math.sqrt(9+6*Math.max(0,gap-9)))
     if(n.stop&&vehiclePhase(n.dx,n,c.track)!==2&&gap>n.stop+3.8){
      red=true;room=Math.min(room,gap-n.stop-(c.i===7?7.4:4.25))
      target=Math.min(target,Math.sqrt(5.2*Math.max(0,room)))
@@ -408,7 +412,7 @@ const grid=new Map()
    }
    if(c.overtake||c.merge&&!c.merge.rolling)target=Math.min(target,c.merge?4.5:6.5)
    const sport=c.vetra?.fast&&!obstacles
-   const desired=clip((target-c.v)*2,c.vetra?-8:-6.8,sport?5.5:2.4)
+   const desired=clip((target-c.v)*(c.vetra?1.2:2),c.vetra?-8:-6.8,sport?5.5:2.4)
    c.acc=(c.acc||0)+clip(desired-(c.acc||0),-14*dt,(sport?10:8)*dt)
    c.v=Math.max(0,c.v+c.acc*dt)
    if(!target&&c.v<.4)c.v=0

@@ -37,6 +37,7 @@ const liveDrivers=(()=>{
    }
    const msg=codec.unpack(raw);hud296.packet(e.data,msg.players?.length)
    if(msg.vetraResult){panels.vetraResult(msg.vetraResult);return}
+   if('vetraDrive' in msg){panels.vetraDrive(msg.vetraDrive);return}
    if('saved' in msg){panels.saved(msg.saved);return}
    if(msg.player){
     if(msg.id){socket.visual56=msg.visual56;socket.fast=msg.fast55;hud296.data.rtt=null;self=msg.id;backoff=1000;connected=true}
@@ -167,7 +168,7 @@ const liveDrivers=(()=>{
   const marker=new T.ConeGeometry(.38,.62,4)
   let prev=performance.now()
   return ()=>{
-   const now=performance.now(),k=1-Math.exp(-(now-prev)/55)
+   const now=performance.now(),elapsed=(now-prev)/1000,k=1-Math.exp(-elapsed/.055)
    prev=now
    for(const [id,m] of models)if(!peers.has(id)){
     scene.remove(m.obj);m.body.dispose();m.brake?.dispose();m.front?.dispose();m.pin.dispose();models.delete(id)
@@ -193,8 +194,10 @@ const liveDrivers=(()=>{
      arrow.rotation.z=Math.PI;arrow.position.y=2.65;obj.add(arrow)
      scene.add(obj);m={obj,body,pin,brake,front};models.set(p.id,m)
     }
-    skin33(m.obj,p.vehicle);m.obj.visible=!tour&&Math.hypot(p.x-car.x,p.z-car.y)<150&&!behind39(p.x,p.z,32)
+    m.obj.visible=!tour&&Math.hypot(p.x-car.x,p.z-car.y)<150&&!behind39(p.x,p.z,32)
     if(!m.obj.visible)continue
+    m.distance=(m.distance||0)+p.v*Math.min(elapsed,.1)
+    skin33(m.obj,p.vehicle,m.distance)
     m.body.color.setHex(p.color56)
     m.front?.color.setHex(p.flags56&1?0xfff6df:0xbaceda)
     if(m.brake){

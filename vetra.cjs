@@ -24,27 +24,32 @@ function visitor(random=Math.random){
    if(rank>score){best=c;score=rank}
   }
   if(best){
-   active=true;best.vetra={fast:random()<.72,left:15+random()*12}
+   active=true;best.vetra={fast:random()<.72}
    return best
   }
  }
 }
-function pace(c,dt,incidents){
- const state=c.vetra,e=c.e
- if(!state.pass)state.left-=dt
- if(state.left<=0){
-  state.fast=!state.fast
-  state.left=state.fast?13+Math.random()*10:8+Math.random()*12
+// Keep the driver's temperament for this visit. Road geometry determines
+// where the coupe brakes and where it can hold its cruising speed.
+function pace(c,incident){
+ const sport=c.vetra.fast&&!incident
+ function cruise(edge){
+  if(edge.o.ring)return Math.min(6.6,edge.limit)
+  if(sport&&edge.o.k==='m'&&!edge.o.taper)return Math.min(26,edge.limit*1.78)
+  return edge.limit*.97
  }
- if(!state.fast||incidents||e.o.k!=='m'||e.o.ring||e.o.taper||e.planned||c.turn)return e.limit*.97
- let target=Math.min(26,e.limit*1.78)
- // Start easing off before the end of a straight, even across short map segments.
- for(let n=e,d=e.len-c.s;d<95;n=n.next,d+=n.len){
-  const q=n.next
-  if(n.stop||!q||q.o.ring||q.o.taper||q.o.k!=='m'||q.limit<e.limit||n.dx*q.dx+n.dz*q.dz<.965){
-   target=Math.min(target,Math.sqrt(Math.min(12,e.limit)**2+6*Math.max(0,d-15)))
-   break
+ let target=cruise(c.e)
+ for(let edge=c.e,distance=edge.len-c.s;edge&&distance<120;edge=edge.next){
+  const next=edge.next
+  let exitSpeed=next?cruise(next):6
+  if(next){
+   const dot=edge.dx*next.dx+edge.dz*next.dz
+   if(dot<.975)exitSpeed=Math.min(exitSpeed,6+20*Math.max(0,dot)**3)
   }
+  // The traffic controller applies the actual red-light stop separately.
+  target=Math.min(target,Math.sqrt(exitSpeed**2+4.8*Math.max(0,distance-8)))
+  if(!next)break
+  distance+=next.len
  }
  return target
 }
@@ -84,7 +89,7 @@ function summon(p,players,cars,edges,locate,phase){
   if(edge.stop&&edge.len-s<edge.stop+12)continue
   const tracks=edge.offsets[0]-edge.offsets[1]>=2.6?[0,1]:[0]
   for(const track of tracks){
-   const start={e:edge,s,track,i:0,indicator:0,v:Math.min(14,edge.limit),vetra:{left:22,fast:true,summoned:true}}
+   const start={e:edge,s,track,i:0,indicator:0,v:Math.min(14,edge.limit),vetra:{fast:true,summoned:true}}
    locate(start)
    const distance=Math.hypot(start.x-p.x,start.z-p.y)
    if(distance<24||distance>100)continue
