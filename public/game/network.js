@@ -30,10 +30,15 @@ const liveDrivers=(()=>{
   socket.onmessage=e=>{
    if(ws!==socket)return
    last=performance.now()
-   const msg=codec.unpack(JSON.parse(e.data));hud296.packet(e.data,msg.players?.length)
+   const raw=JSON.parse(e.data)
+   if(raw.pong55!=null){
+    if(raw.pong55===socket.probe)hud296.data.rtt=Math.round(last-socket.probe)
+    return
+   }
+   const msg=codec.unpack(raw);hud296.packet(e.data,msg.players?.length)
    if('saved' in msg){panels.saved(msg.saved);return}
    if(msg.player){
-    if(msg.id){self=msg.id;backoff=1000;connected=true}
+    if(msg.id){socket.fast=msg.fast55;hud296.data.rtt=null;self=msg.id;backoff=1000;connected=true}
     entry.updatePlayer(msg.player)
     return
    }
@@ -113,10 +118,18 @@ const liveDrivers=(()=>{
   if(!ws)return
   if(performance.now()-last>6000){ws.close();return}
   if(connected&&ws.readyState===1&&ws.bufferedAmount<1024){
+    const tick=performance.now()
+    if(ws.fast&&hud296.measuring&&!document.hidden&&tick-(ws.probe??-2000)>=1500){
+     ws.probe=Math.floor(tick);ws.send(JSON.stringify({ping55:ws.probe}))
+    }
+    if(!ws.fast||hud296.data.players<2){
+     if(tick-ws.checked<55)return
+    }
+    ws.checked=tick
     const pos=JSON.stringify(driving&&car?[+car.x.toFixed(2),+car.y.toFixed(2),+car.a.toFixed(4),+(car.v||0).toFixed(2),car.indicator||0,garage33.id]:null),now=performance.now()
     if(pos!==ws.previous||now-ws.posAt>1000){ws.send(pos);ws.previous=pos;ws.posAt=now}
    }
- },66)
+ },30)
  function radar(ctx){
   ctx.save()
   for(const p of peers.values()){
@@ -153,7 +166,7 @@ const liveDrivers=(()=>{
   const marker=new T.ConeGeometry(.38,.62,4)
   let prev=performance.now()
   return ()=>{
-   const now=performance.now(),k=1-Math.exp(-(now-prev)/72)
+   const now=performance.now(),k=1-Math.exp(-(now-prev)/55)
    prev=now
    for(const [id,m] of models)if(!peers.has(id)){
     scene.remove(m.obj);m.body.dispose();m.pin.dispose();models.delete(id)

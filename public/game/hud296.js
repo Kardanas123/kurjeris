@@ -180,7 +180,7 @@ const hud296=(()=>{
     signs:n('signs'),props:n('props'),signals:n('signals'),tiles,queue,tilesCreated:done,tileBuildMs,
     drawCalls:stats.calls||0,triangles:stats.triangles||0,renderScale:perf.scale,
     wsBytes:data.bytes,wsPackets:data.packets,wsKiBps:round(data.bytes/1024/seconds),wsMsgPerSec:round(data.packets/seconds),
-    lastPacketMs:net?Math.max(0,Math.round(t-net)):null
+    rttMs:data.rtt??null,lastPacketMs:net?Math.max(0,Math.round(t-net)):null
    })
   }
   if(!box.hidden)box.textContent=[
@@ -200,10 +200,11 @@ const hud296=(()=>{
     'NPC '+data.server.cars+'   stovi '+data.server.parked+'   avarijos '+data.server.crashes,
     'Tarnybos '+data.server.services+'   simuliacija '+data.server.tickMs+' ms'
    ]:[]),
-   'Paskutinis paketas '+(net?Math.max(0,Math.round(t-net))+' ms':'—')
+   'Ping (RTT) '+(data.rtt==null?'—':data.rtt+' ms'),
+   'Nuo paskutinio paketo '+(net?Math.max(0,Math.round(t-net))+' ms':'—')
   ].join('\n')
   resetWindow(t)
  }
- return {get radioGain(){return radio.value/100*level},get level(){return level},apply,hide,clear,frame,packet,data}
+ return {get measuring(){return !box.hidden||recorder.active},get radioGain(){return radio.value/100*level},get level(){return level},apply,hide,clear,frame,packet,data}
 })()
 hud296.apply()
