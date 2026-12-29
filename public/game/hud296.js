@@ -1,4 +1,4 @@
-let graphics34=matchMedia('(any-pointer:coarse)').matches?0:1
+let graphics34=2
 try{const q=localStorage.getItem('graphics34');if(['0','1','2'].includes(q))graphics34=+q}catch{}
 const options36={
  curbs:['Street Curbs','Prideda atskirus bordiūrus palei šaligatvius.'],
@@ -21,14 +21,15 @@ const options36={
  wind:['Vegetation Wind','Vėjas judina medžių lajas. Per audrą judesiai stipresni.']
 }
 function preset36(level){
- return Object.fromEntries(Object.keys(options36).map(k=>[k,level>0&&['curbs','shadows','wind'].includes(k)||level===2&&['rim','spray','volume'].includes(k)]))
+ return Object.fromEntries(Object.keys(options36).map(k=>[k,level===2||level===1&&['curbs','shadows','wind'].includes(k)]))
 }
 const fx36=preset36(graphics34)
 try{
  const saved=JSON.parse(localStorage.getItem('features36'))
  // Only migrate exact legacy presets. Keep individually configured combinations.
- const legacy=saved&&Object.keys(options36).every(k=>saved[k]===(graphics34===2||graphics34===1&&['curbs','wind'].includes(k)))
- if(!legacy||localStorage.getItem('preset41'))for(const k in fx36)if(typeof saved?.[k]==='boolean')fx36[k]=saved[k]
+ const oldHigh=graphics34===2&&!localStorage.getItem('preset44')&&saved&&Object.keys(options36).every(k=>saved[k]===['curbs','shadows','wind','rim','spray','volume'].includes(k))
+ const oldMedium=graphics34===1&&!localStorage.getItem('preset41')&&saved&&Object.keys(options36).every(k=>saved[k]===['curbs','wind'].includes(k))
+ if(!oldHigh&&!oldMedium)for(const k in fx36)if(typeof saved?.[k]==='boolean')fx36[k]=saved[k]
 }catch{}
 const hud296=(()=>{
  const icon=$('audio15'),tools=icon.parentElement
@@ -37,10 +38,10 @@ const hud296=(()=>{
  mixer.innerHTML='<strong>Nustatymai</strong><span>Garsumas</span><input aria-label="Garsumas" type="range" min="0" max="100"><output></output><span>Radijas</span><input aria-label="Radijo garsumas" type="range" min="0" max="100"><output></output>'
  const radioValue=mixer.lastChild
  mixer.insertAdjacentHTML('beforeend',`
-  <label for="preset36">Graphics Preset</label>
-  <select id="preset36"><option>Low</option><option>Balanced</option><option>High</option><option disabled>Custom</option></select>
-  <label for="resolution36">Resolution & View Distance</label>
-  <select id="resolution36"><option>Low</option><option>Medium</option><option>High</option></select>
+  <label for="preset36">Grafikos profilis</label>
+  <select id="preset36"><option>Žema</option><option>Vidutinės</option><option>Aukštas</option><option disabled>Individualus</option></select>
+  <label for="resolution36">Raiška ir matomumas</label>
+  <select id="resolution36"><option>Žema</option><option>Vidutinės</option><option>Aukštas</option></select>
   <div id="features36"></div>`)
  const quality=mixer.querySelector('#preset36'),resolution=mixer.querySelector('#resolution36'),checks={}
  function syncOptions(){
@@ -58,6 +59,7 @@ const hud296=(()=>{
    localStorage.setItem('graphics34',graphics34)
    localStorage.setItem('features36',JSON.stringify(fx36))
    localStorage.setItem('preset41','1')
+   localStorage.setItem('preset44','1')
   }catch{}
   if(rebuild)world?.invalidate()
  }
@@ -74,7 +76,7 @@ const hud296=(()=>{
   el.onmouseleave=el.onfocusout=()=>{hint.hidden=true}
  }
  mixer.onscroll=()=>{hint.hidden=true}
- explain(quality,'Pritaiko paruoštą grafikos rinkinį. Pakeitus parinktis rankiniu būdu rodoma „Custom“.')
+ explain(quality,'Pritaiko paruoštą grafikos rinkinį. Pakeitus parinktis rankiniu būdu rodoma „Individualus“.')
  explain(resolution,'Keičia vaizdo raišką, žemės tekstūrų kokybę ir matomą atstumą.')
  for(const [k,[title,description]] of Object.entries(options36)){
   const label=document.createElement('label'),input=checks[k]=document.createElement('input')
