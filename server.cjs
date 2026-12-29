@@ -48,9 +48,14 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       })
     }
     const file = path==='/' ? '/index.html' : path
-    if(file!=='/game/kurjeris.webmanifest' && file!=='/index.html' && !/^\/game\/(textures\/)?[\w.-]+\.(js|css|avif|wav)$/.test(file))
+    if(/^\/src\/city\/(TextureAtlasBuilder|ParodyBrands|PanevezysBuilder|PropsSpawner)\.js$/.test(file)){
+      res.setHeader('Content-Type','text/javascript; charset=utf-8')
+      res.setHeader('Cache-Control','no-cache')
+      return fs.createReadStream(__dirname+file).on('error',()=>res.writeHead(404).end()).pipe(res)
+    }
+    if(file!=='/data/panevezys_city.json' && file!=='/game/kurjeris.webmanifest' && file!=='/index.html' && !/^\/game\/(textures\/)?[\w.-]+\.(js|css|avif|wav)$/.test(file))
       return res.writeHead(404).end()
-    const types={webmanifest:'application/manifest+json',js:'text/javascript',html:'text/html',css:'text/css',avif:'image/avif',wav:'audio/wav'}
+    const types={json:'application/json',webmanifest:'application/manifest+json',js:'text/javascript',html:'text/html',css:'text/css',avif:'image/avif',wav:'audio/wav'}
     if(file==='/index.html'){
       // Version local assets independently so deploying a HUD change keeps the map cached.
       return fs.readFile(__dirname+'/public/index.html','utf8',(err,html)=>{
