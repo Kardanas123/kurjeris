@@ -1,51 +1,152 @@
-// Smooth longitudinal sections, local +Z forward. Keep one instanced draw per fleet.
-function sedan298(T){
- const pos=[],rgb=[],idx=[],color=new T.Color()
- function vertex(x,y,z,c){
-  pos.push(x,y,z);color.setHex(c);rgb.push(color.r,color.g,color.b)
+// Shared atlas. Both flanks run nose to tail, lettering reads from outside.
+function patrolPaint(T){
+ const canvas=document.createElement('canvas')
+ canvas.width=1024;canvas.height=1024
+ const g=canvas.getContext('2d')
+ g.fillStyle='white';g.fillRect(0,0,1024,1024)
+ function shape(fill,...points){
+  g.fillStyle=fill;g.beginPath()
+  for(let i=0;i<points.length;i+=2)g.lineTo(points[i],points[i+1])
+  g.closePath();g.fill()
  }
- const white=0xf5f6ef,green=0x007448,glass=0x182b3d
- function shell(rows,profile){
-  const curve=new T.CatmullRomCurve3(rows.map(r=>new T.Vector3(...r)))
-  for(let j=0;j<=48;j++){
-   const {x:w,y:h,z}=curve.getPoint(j/48),section=profile(w,h,z)
-   const start=pos.length/3,n=section.length
-   for(const [x,y,c] of section)vertex(x,y,z,c)
-   if(j)for(let k=0;k<n;k++){
-    const a=start+k,b=start+(k+1)%n
-    idx.push(a-n,b-n,b,b,a,a-n)
-   }
-   if(!j||j===48)for(let k=1;k<n-1;k++)idx.push(start,start+k,start+k+1)
+ function text(str,x,y,size,width,color='#101921'){
+  g.fillStyle=color;g.textAlign='center';g.font='900 '+size+'px Arial Black, Arial'
+  g.fillText(str,x,y,width)
+ }
+ const green='#007552'
+ for(const side of [1,-1]){
+  g.save();g.translate(0,side===1?0:224)
+  shape(green,0,0,446,0,193,101,0,175)
+  shape(green,634,181,1024,17,1024,181)
+  shape('white',0,54,410,10,0,58)
+  shape('white',0,163,216,54,0,167)
+  shape('white',662,156,1024,96,1024,100)
+  shape('white',911,40,975,185,970,185)
+  g.fillStyle='#849391'
+  for(const x of [310,535,735])g.fillRect(x,16,1.3,168)
+  g.save();g.translate(541,0);g.scale(side,1)
+  text('POLICIJA',0,113,58,277)
+  text('GINTI. SAUGOTI. PADĖTI.',0,134,15,243)
+  g.restore()
+  g.save();g.translate(812,0);g.scale(side,1);text('G0428',0,45,28,102);g.restore()
+  g.translate(541-181*side,100)
+  for(let i=0;i<24;i++){
+   g.rotate(Math.PI/12);shape('#34404a',-10,0,0,-49,10,0);shape('#ccd1d4',-9,0,0,-46,9,0)
   }
+  shape('#af0921',-24,-26,24,-26,22,12,15,23,0,31,-15,23,-22,12)
+  shape('white',-21,-4,-16,-13,-10,-14,-6,-5,13,-5,21,2,14,0,17,14,12,13,8,4,-5,4,-15,14,-17,12,-10,0,-13,-9)
+  shape('#e8edf1',-6,-18,0,-21,5,-17,2,-13,9,-7,4,0,-3,-5,-9,-10,0,-13)
+  shape('#f6cb57',-20,-22,14,-18,14,-16,-20,-21)
+  shape('#1d5095',4,-13,13,-13,12,-4,8,-2,4,-5)
+  g.restore()
  }
- shell([[.69,.84,-2.36],[.88,.96,-2.2],[.93,1,-1.47],[.94,.97,.3],[.93,.96,1.42],[.87,.85,2.24],[.69,.76,2.36]],(w,h,z)=>{
-  const paint=Math.abs(z)>.92&&Math.abs(z)<2.13?green:white
-  return [[-w*.9,.2,white],[-w,.4,paint],[-w,h-.12,paint],[-w*.94,h-.025,paint],[-w*.78,h,white],[0,h+.025,white],[w*.78,h,white],[w*.94,h-.025,paint],[w,h-.12,paint],[w,.4,paint],[w*.9,.2,white]]
- })
- shell([[.73,.99,-1.76],[.74,1.16,-1.36],[.71,1.46,-.75],[.69,1.49,.18],[.73,1.33,.57],[.81,.98,1.13]],(w,h,z)=>{
-  const top=z<-.87||z>.39?glass:white,side=Math.abs(z+.14)<.065?0x101419:glass
-  return [[-.85,.915,side],[-w,h-.06,side],[-w*.94,h,top],[0,h+.035,top],[w*.94,h,top],[w,h-.06,side],[.85,.915,side]]
- })
+ text('POLICIJA',512,533,85,565)
+ text('G0428',512,674,110,525)
+ g.fillStyle='#092f87';g.fillRect(22,727,41,95)
+ text('LT',42,814,23,36,'white');text('KCV 402',275,807,93,397)
+ text('112',630,806,78,160);text('G0428',870,805,72,251)
+ const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+ return map
+}
+function sedan298(T){
+ const pos=[],rgb=[],uv=[],idx=[],color=new T.Color()
+ const white=0xfafbf9,green=0x007552,glass=0x203445,black=0x11151c,silver=0xc6ced4
+ function vertex(x,y,z,c,u=50,v=941){
+  pos.push(x,y,z);uv.push(u/1024,1-v/1024);color.setHex(c);rgb.push(color.r,color.g,color.b)
+ }
+ function quad(a,b,c,d,paint,rect){
+  const n=pos.length/3,[u,v,r,t]=rect||[50,941,50,941]
+  vertex(...a,paint,u,v);vertex(...b,paint,r,v);vertex(...c,paint,r,t);vertex(...d,paint,u,t)
+  idx.push(n,n+1,n+2,n,n+2,n+3)
+ }
  function part(g,x,y,z,c){
   const attr=g.attributes.position,start=pos.length/3
   for(let i=0;i<attr.count;i++)vertex(x+attr.getX(i),y+attr.getY(i),z+attr.getZ(i),c)
   for(const i of g.index.array)idx.push(i+start)
   g.dispose()
  }
+ const box=(x,y,z,w,h,d,c)=>part(new T.BoxGeometry(w,h,d),x,y,z,c)
+ const width=z=>.946-.022*(z/2.44)**2-.148*Math.max(0,(Math.abs(z)-2)/.44)**2
+ const height=z=>.965-.018*z-.118*Math.max(0,(z-1.17)/1.27)**1.6-.046*Math.max(0,-z-1.8)
+ const zs=new Set([-2.44,2.44,-1.82,-1.07,-.97,-.33,-.23,.37,.45,1.1])
+ for(let i=-24;i<=24;i++)zs.add(i/10)
+ for(const s of [-1,1])for(let i=0;i<=16;i++)zs.add(s*1.46+.39*Math.cos(Math.PI*i/16))
+ const rows=[...zs].sort((a,b)=>a-b)
  for(const s of [-1,1]){
-  for(const z of [-1.46,1.48]){
-   for(const [r,x,c] of [[.35,.86,0x15161a],[.235,.99,0xa0a5ae],[.16,1.003,0x333842],[.063,1.016,0xbec5ce]])
-    part(new T.CylinderGeometry(r,r,r===.35?.25:.02,24).rotateZ(Math.PI/2),x*s,.35,z,c)
+  let last
+  for(const z of rows){
+   const w=width(z),h=height(z),d=Math.abs(z)-1.46
+   const low=Math.abs(d)<.39001?.35+Math.sqrt(Math.max(0,.39**2-d*d)):.185
+   const row=[[s*(w-.036),low,z],[s*w,Math.max(low+.012,.29),z],[s*w,h-.066,z],[s*(w-.038),h-.015,z],[s*w*.61,h+.019,z],[0,h+.031,z]]
+   if(last)for(let j=0;j<5;j++){
+    const [a,b,c,e]=[last[j+1],row[j+1],row[j],last[j]]
+    if(j<3){
+     const n=pos.length/3
+     for(const p of [a,b,c,e])vertex(...p,white,512-p[2]*209,(s===1?0:224)+(1.02-p[1])*209)
+     idx.push(n,n+1,n+2,n,n+2,n+3)
+    }else quad(a,b,c,e,j===3&&z>1.1?green:white)
+   }
+   if(last)quad(last[0],row[0],[0,.18,z],[0,.18,last[0][2]],black)
+   last=row
   }
-  part(new T.BoxGeometry(.4,.13,.09),s*.52,.66,2.339,0xeafaff)
-  part(new T.BoxGeometry(.4,.16,.09),s*.53,.69,-2.33,0xbd1221)
-  part(new T.BoxGeometry(.29,.25,.07),s*.158,.605,2.355,0x12141a)
-  part(new T.BoxGeometry(.21,.105,.15),s*.94,1.02,.66,white)
+  // Glazing, roof rails and pillars.
+  let prev
+  for(const [z,y,w] of [[-1.8,1.018,.79],[-1.53,1.155,.76],[-1.07,1.398,.704],[-.97,1.439,.69],[-.57,1.471,.686],[-.33,1.476,.685],[-.23,1.476,.685],[.27,1.447,.699],[.37,1.413,.71],[.45,1.38,.73],[.76,1.219,.77],[1.13,.968,.832]]){
+   const base=height(z)-.023
+   const row=[[s*.909,base,z],[s*.898,base+.022,z],[s*w,y-.033,z],[s*(w-.04),y,z],[0,y+.024,z]]
+   if(prev)for(let j=0;j<4;j++){
+    const shade=[silver,z===-.23?black:z<=-1.53?white:glass,white,z<=-1.07||z>.37?glass:white][j]
+    quad(prev[j],row[j],row[j+1],prev[j+1],shade)
+   }
+   prev=row
+  }
+  for(const z of [-1.46,1.46]){
+   for(const [r,x,c] of [[.352,.815,0x15161a],[.245,.936,silver],[.219,.942,0x313741],[.15,.948,0x626871],[.055,.961,silver]])
+    part(new T.CylinderGeometry(r,r,r>.3?.23:.009,32).rotateZ(Math.PI/2),x*s,.352,z,c)
+   for(let i=0;i<10;i++){
+    const a=(i+(i%2?.29:0))*Math.PI/5
+    part(new T.BoxGeometry(.016,.203,.028).rotateX(a+.21),s*.956,.352+.134*Math.cos(a),z+.134*Math.sin(a),silver)
+   }
+  }
+  for(const z of [-.896,.002])box(s*.95,.834,z,.029,.03,.165,silver)
+  for(const z of [-1.46,1.46])part(new T.CylinderGeometry(.051,.051,.019,16).rotateZ(Math.PI/2),s*.975,.352,z,black)
+  box(s*.917,1.004,.738,.16,.048,.077,black)
+  part(new T.SphereGeometry(1,12,8).scale(.132,.066,.094),s*1.008,1.05,.74,white)
+  const Z=s*2.44,h=height(Z)
+  quad([-.774,h,Z],[.774,h,Z],[.74,.184,Z],[-.74,.184,Z],white)
+  quad([-.774,h,Z],[.774,h,Z],[.472,h+.02,Z],[-.472,h+.02,Z],white)
+  quad([-.472,h+.02,Z],[.472,h+.02,Z],[0,h+.031,Z],[0,h+.031,Z],white)
+  quad([s*.277,.553,Z+s*.019],[-s*.277,.553,Z+s*.019],[-s*.277,.427,Z+s*.019],[s*.277,.427,Z+s*.019],white,[485,722,18,828])
+  // Three linked hexagons on the boot only.
+  if(s<0)for(const x of [-.092,0,.092]){
+   part(new T.TorusGeometry(.056,.011,5,6).scale(1.19,.87,1),x,.816,-2.451,0x354352)
+   part(new T.TorusGeometry(.056,.006,5,6).scale(1.19,.87,1),x,.816,-2.461,silver)
+  }
+  for(const end of [-1,1]){
+   const f=end>0,y=f?.781:.856,x=f?.418:.357
+   const p=(u,v,d=.005)=>[s*u,y-v,end*(2.44+d)]
+   quad(p(x,0),p(.775,-.012),p(.761,.147),p(x+.042,.122),f?black:0x9d1223)
+   quad(p(x+.048,.09,.009),p(.758,.115,.009),p(.758,.133,.009),p(x+.048,.111,.009),f?0xeafaff:0xff3345)
+   quad(p(.785,-.012),[s*.853,y+.019,end*2.35],[s*.853,y-.101,end*2.35],p(.785,.147),f?glass:0xb41924)
+   quad([s*.853,y+.019,end*2.35],[s*.921,y+.036,end*2.17],[s*.921,y-.045,end*2.17],[s*.853,y-.101,end*2.35],f?glass:0xb41924)
+   quad(p(.43,.147),p(.761,.159),p(.74,y-.265),p(.515,y-.265),green)
+  }
+  box(s*.607,.327,2.45,.268,.108,.021,black)
+  part(new T.SphereGeometry(.043,12,8),s*.665,.724,2.451,0xd4edff)
+  part(new T.TorusGeometry(.054,.013,6,18),s*.587,.237,-2.46,silver)
+  box(s*.587,.237,-2.447,.108,.1,.015,black)
+  box(s*.443,1.503,0,.065,.067,.135,black)
  }
- part(new T.BoxGeometry(1.34,.075,.22),0,1.545,0,0x192331)
+ for(const [w,z,c] of [[.437,2.45,silver],[.419,2.453,black]])
+  quad([-w,.8,z],[w,.8,z],[w-.09,.228,z],[-w+.09,.228,z],c)
+ for(let i=0;i<9;i++)box(0,.268+i*.059,2.455,.65+i*.017,.008,.004,0x39404a)
+ quad([.46,.546,-2.45],[.299,.546,-2.45],[.299,.474,-2.45],[.46,.474,-2.45],white,[740,733,1004,821])
+ quad([-.301,.546,-2.45],[-.431,.546,-2.45],[-.431,.474,-2.45],[-.301,.474,-2.45],white,[545,733,717,821])
+ quad([-.465,height(1.86)+.036,1.86],[.465,height(1.86)+.036,1.86],[.465,height(2.29)+.036,2.29],[-.465,height(2.29)+.036,2.29],white,[215,451,809,558])
+ quad([-.401,1.504,-.67],[.401,1.504,-.67],[.401,1.503,-.19],[-.401,1.503,-.19],white,[227,563,797,701])
+ box(0,1.542,0,1.34,.039,.222,black)
  const geo=new T.BufferGeometry()
- geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
- geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+ for(const [name,data,size] of [['position',pos,3],['color',rgb,3],['uv',uv,2]])geo.setAttribute(name,new T.Float32BufferAttribute(data,size))
  geo.setIndex(idx);geo.computeVertexNormals();return geo
 }
 function siren298(){
@@ -89,32 +190,24 @@ function siren298(){
 }
 function patrol302(T,scene,height,texture,mist){
  const units=new Map(),pool=[],siren=siren298()
- const police=new T.InstancedMesh(sedan298(T),new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),6)
- police.frustumCulled=false;police.count=0;scene.add(police)
- const label=texture(g=>{
-  g.fillStyle='#fafafa';g.fillRect(0,0,256,128)
-  g.fillStyle='#00673e';g.beginPath();g.moveTo(0,0);g.lineTo(72,0);g.lineTo(0,83);g.fill()
-  g.beginPath();g.moveTo(256,128);g.lineTo(184,128);g.lineTo(256,45);g.fill()
-  g.fillStyle='#101922';g.font='900 47px Arial';g.textAlign='center';g.fillText('POLICIJA',128,80,209)
- })
- const badge=new T.MeshBasicMaterial({map:label}),plate=new T.PlaneGeometry(1.32,.56)
- const lamp=new T.BoxGeometry(.61,.14,.21)
+ const police=new T.InstancedMesh(sedan298(T),new T.MeshPhongMaterial({map:patrolPaint(T),shininess:38,vertexColors:true,side:T.DoubleSide}),6)
+ police.castShadow=true;police.frustumCulled=false;police.count=0;scene.add(police)
+ const lamp=new T.BoxGeometry(.61,.069,.203)
  function patrol(){
   const group=new T.Group()
-  for(const s of [-1,1]){
-   const door=new T.Mesh(plate,badge);door.position.set(s*.946,.68,0);door.rotation.y=s*Math.PI/2;door.scale.y=.74;group.add(door)
-  }
-  const hood=new T.Mesh(plate,badge);hood.position.set(0,.99,1.56);hood.rotation.x=-Math.PI/2+.116;hood.rotation.z=Math.PI;group.add(hood)
   const lights=[-1,1].map(s=>{
-   const bar=new T.Mesh(lamp,new T.MeshBasicMaterial());bar.position.set(s*.32,1.64,0);group.add(bar)
+   const bar=new T.Mesh(lamp,new T.MeshBasicMaterial());bar.position.set(s*.32,1.592,0);group.add(bar)
+   for(const end of [-1,1]){
+    const led=new T.Mesh(lamp,bar.material);led.scale.set(.145,.39,.066);led.position.set(s*(end>0?.296:.667),end>0?.68:.796,end*2.466);group.add(led)
+   }
    const flash=new T.Sprite(new T.SpriteMaterial({map:mist,color:0x288aff,blending:T.AdditiveBlending,depthWrite:false}))
-   flash.position.set(s*.47,1.8,0);flash.scale.setScalar(2.6);group.add(flash)
+   flash.position.set(s*.47,1.606,0);flash.scale.setScalar(1.47);group.add(flash)
    return {bar,flash}
   })
   const indicators=[]
   for(const side of [-1,1])for(const end of [-1,1]){
    const light=new T.Mesh(lamp,new T.MeshBasicMaterial({color:0xff9f14}))
-   light.scale.set(.55,.65,.65);light.position.set(-side*.79,.73,end*2.15)
+   light.scale.set(.14,.52,.06);light.position.set(-side*.726,end>0?.753:.826,end*2.461)
    group.add(light);indicators.push({light,side})
   }
   scene.add(group);return {group,lights,indicators}
