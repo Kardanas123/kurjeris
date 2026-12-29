@@ -40,15 +40,14 @@ const ramygalos65ParkedBays = [
  [391.5,1244,.3], [399,1241.6,.3], [410.3,1237.2,.3],
 ].map(([x,z,angle],i)=>({x,z,angle,i:i%5,v:0,empty:i===1||i===4}))
 
-function ramygalos65Model(T, outline, height, material){
+function ramygalos65Model(T, outline, height, material, profile){
  const corners=outline.slice(0,-1).map(([x,z])=>new T.Vector2(x,z))
  if(corners.length!==4)return null
  const centre=corners.reduce((sum,point)=>sum.add(point),new T.Vector2()).multiplyScalar(.25)
- const edge=corners.map((a,i)=>[a,corners[(i+1)%corners.length]])
-   .filter(([a,b])=>a.distanceTo(b)>30)
-   .sort(([a,b],[c,d])=>a.y+b.y-c.y-d.y)[0]
- if(!edge)return null
- const [start,end]=edge.slice().sort((a,b)=>a.x-b.x)
+ // The original building's entry side is edge 1. Generated walking links
+ // and doors share the same ordered edge and evenly spaced entrance centres.
+ const front=profile?.front??1
+ const start=corners[front],end=corners[(front+1)%4]
  const length=start.distanceTo(end)
  const along=end.clone().sub(start).normalize()
  const inward=new T.Vector2(-along.y,along.x)
@@ -57,12 +56,17 @@ function ramygalos65Model(T, outline, height, material){
  const flip=along.x*inward.y-along.y*inward.x>0
  const ground=height(centre.x,centre.y)
  const plinth=Math.min(...corners.map(p=>height(p.x,p.y)))-.35-ground
- const floor=2.85, levels=5, roof=.75+levels*floor
+ const levels=5, roof=profile?.height??15, floor=(roof-.75)/levels
  const data=[],colors=[]
  const palette={
   wall:0xe5dfcf, base:0x555b60, inset:0xa8a298, joint:0xbdb7a9,
   frame:0xebeae2, glass:0x2e414b, lightGlass:0x52636b,
   screen:0x7d8485, metal:0x565c62, roof:0x555963, door:0x384750,
+ }
+ if(profile){
+  const variant=Math.abs(Math.round(centre.x*7+centre.y*11))%4
+  palette.wall=[0xe6ddce,0xe8e5d7,0xccc8be,0xe3cead][variant]
+  palette.inset=[0xb08063,0x8c999d,0x928779,0xa27b56][variant]
  }
  const tint=Object.fromEntries(Object.entries(palette).map(([name,value])=>[name,new T.Color(value)]))
  function quad(a,b,c,d,material){
@@ -85,12 +89,15 @@ function ramygalos65Model(T, outline, height, material){
  for(const v of [0,depth-.2])box(0,roof,v,length,roof+.42,v+.2,'metal')
  for(const u of [0,length-.2])box(u,roof,0,u+.2,roof+.42,depth,'metal')
  // Long elevations have separate window and enclosed balcony volumes.
- const sections=ramygalos65Sections,section=length/sections
+ const sections=profile?.sections??ramygalos65Sections,section=length/sections
  for(const courtyard of [true,false]){
   const face=courtyard?0:depth, out=courtyard?-1:1
   function panel(x0,y0,x1,y1,offset,color,thickness=.025){
    const a=face+out*offset,b=a+out*thickness
-   box(x0,y0,Math.min(a,b),x1,y1,Math.max(a,b),color)
+   if(profile&&thickness<.05){
+    const left=courtyard?x0:x1,right=courtyard?x1:x0
+    quad([left,y0,b],[right,y0,b],[right,y1,b],[left,y1,b],color)
+   }else box(x0,y0,Math.min(a,b),x1,y1,Math.max(a,b),color)
   }
   function windowAt(x,y,w,h,offset,glass){
    panel(x-w/2,y,x+w/2,y+h,offset,'frame')

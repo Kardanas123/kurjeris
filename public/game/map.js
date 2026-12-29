@@ -1,8 +1,12 @@
 const $=id=>document.getElementById(id),c=$('map'),g=c.getContext('2d'),on={},roads=new Map(),types={},colors={B:'#008476',h:'#415363',m:'#ea814a',r:'#647a89',s:'#a4adb3',p:'#b49d83',w:'#84c8e2',g:'#c4dfbc',t:'#645c69',l:'#142c40'}
-for(let [k,n,p] of data.concat(ramygalos65Paths)){
+const apartmentProfiles=new Map(apartmentData.profiles.map(([points,front,sections,height])=>
+ [JSON.stringify(points),{front,sections,height}]))
+const extraWalks=apartmentData.links.map(points=>['p','',points])
+for(let [k,n,p] of data.concat(ramygalos65Paths,extraWalks)){
  let path=new Path2D(),a=Infinity,b=a,d=-a,e=d
  for(let [x,y] of p){path.lineTo(x,y);a=Math.min(a,x);b=Math.min(b,y);d=Math.max(d,x);e=Math.max(e,y)}
  let o={path,n,p,a,b,d,e};(types[k]??=[]).push(o)
+ if(k==='h'&&p.length===5)o.apartment=apartmentProfiles.get(JSON.stringify(p))
  if(n&&'mrs'.includes(k)){if(!roads.has(n))roads.set(n,[]);roads.get(n).push(o)}
 }
 for(let n of [...roads.keys()].sort((a,b)=>a.localeCompare(b,'lt')))$('streets').append(new Option(n,n))

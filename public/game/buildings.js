@@ -70,8 +70,8 @@ function cityObjects(T,scene,height,osmCity){
  let p=o.p.slice(0,-1).filter(([x,y],i)=>!i||x!=o.p[i-1][0]||y!=o.p[i-1][1])
  if(p.length<3)continue
  const footprint=p[0].join(',')
- if(footprint===ramygalos65Footprint){
-  const obj=ramygalos65Model(T,o.p,height,ramygalosSolid)
+ if(footprint===ramygalos65Footprint||o.apartment){
+  const obj=ramygalos65Model(T,o.p,height,ramygalosSolid,o.apartment)
   if(obj){
    obj.userData={o,solid:ramygalosSolid,faded:ramygalosFaded}
    residents.set(o,obj);block.add(obj)
