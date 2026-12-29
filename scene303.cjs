@@ -48,7 +48,15 @@ function officer(u,t,dt,packets,cars,players,units,phase,walkers=[]){
  if(!q.arrived&&!q.red&&(q.d>=q.park.road-.1||q.blocked>2&&Math.hypot(q.x-c.x,q.z-c.z)<13)){
   q.arrived=t;q.v=0;q.signal=0;q.blocked=0;q.offsetGoal=0
  }
- if(!leaving||q.d<r.end-.1)packets.push([c.id,q.x,q.z,q.angle,!q.arrived,!leaving,q.v,q.blocked>.65,q.signal||0])
+ // Short presses also while crawling behind a same-lane vehicle.
+ const dx=Math.sin(q.angle),dz=Math.cos(q.angle)
+ const queue=!q.arrived&&!leaving&&!q.red&&q.v<9&&bodies.some(b=>{
+  if(b.l<1||Math.abs(b.v)>6||dx*b.dx+dz*b.dz<.65)return false
+  const x=b.x-q.x,z=b.z-q.z,ahead=x*dx+z*dz
+  return ahead>0&&ahead<2.4+b.l+11&&Math.abs(x*dz-z*dx)<b.w+.68
+ })
+ q.queueTime=queue?(prev.queueTime||0)+dt:0
+ if(!leaving||q.d<r.end-.1)packets.push([c.id,q.x,q.z,q.angle,!q.arrived,!leaving,q.v,q.blocked>.65||q.queueTime>.24,q.signal||0])
  return q.arrived&&t-q.arrived>1
 }
 module.exports={parking,leg,officer}

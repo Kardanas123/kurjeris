@@ -38,7 +38,8 @@ function stops331(T,batch){
 }
 function light331(day,wet,twilight,flash){
  const storm=env.storm
- $('bolt331').style.opacity=clip(flash*(.28+storm*.16),0,.42)
+ const opacity=clip(flash*(.28+storm*.16),0,.42)
+ if(light331.last!==opacity){$('bolt331').style.opacity=opacity;light331.last=opacity}
 }
 function dash331(b){
  const speed=Math.abs(b.v)*3.6
