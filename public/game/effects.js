@@ -15,6 +15,34 @@ const radarArrow=new Path2D('M0 -26 L18 19 L0 11 L-18 19 Z')
 const chart=document.createElement('canvas'),mc=chart.getContext('2d')
 chart.width=chart.height=600
 let mx=Infinity,my=Infinity,radarTime=-1
+function drawVetraMarker(ctx,heading){
+ const vetra=citySync.summonedVetra()
+ if(!vetra)return
+ const x=vetra.x-car.x,z=vetra.z-car.y
+ const scale=Math.min(1,138/(Math.hypot(x,z)||1))
+ ctx.save()
+ ctx.translate(x*scale,z*scale)
+ ctx.rotate(heading)
+ ctx.beginPath()
+ ctx.moveTo(0,-11);ctx.lineTo(10,0);ctx.lineTo(0,11);ctx.lineTo(-10,0)
+ ctx.closePath()
+ ctx.fillStyle='#b9ff40'
+ ctx.strokeStyle='#152833'
+ ctx.lineWidth=4
+ ctx.stroke()
+ ctx.fill()
+ ctx.font='bold 22px system-ui'
+ ctx.textAlign='center'
+ ctx.lineJoin='round'
+ const screenY=(z*Math.cos(heading)-x*Math.sin(heading))*scale
+ const screenX=(x*Math.cos(heading)+z*Math.sin(heading))*scale
+ const labelY=screenY>78?-17:32
+ const textLimit=Math.sqrt(139**2-(screenY+labelY)**2)-31
+ const labelX=clip(screenX,-textLimit,textLimit)-screenX
+ ctx.strokeText('Vėtra',labelX,labelY)
+ ctx.fillText('Vėtra',labelX,labelY)
+ ctx.restore()
+}
 function updateRadar(){
  if(panels.mapOpen)return
  if(Math.hypot(car.x-mx,car.y-my)>120){
@@ -47,6 +75,7 @@ function updateRadar(){
  mini.save();mini.translate(0,-132);mini.rotate(follow+Math.PI/2);mini.fillStyle='white';mini.font='bold 24px system-ui';mini.textAlign='center';mini.fillText('N',0,8);mini.restore()
  const sx=1814-car.x,sy=832-car.y,sd=Math.hypot(sx,sy),sk=Math.min(1,146/(sd||1))
  mini.save();mini.translate(sx*sk,sy*sk);mini.rotate(follow+Math.PI/2);spawnFlag(mini,sd>146?14:17);mini.restore()
+ drawVetraMarker(mini,follow+Math.PI/2)
  mini.rotate(car.a+Math.PI/2)
  mini.fillStyle='#50ffd3';mini.strokeStyle='#152833';mini.lineWidth=6;mini.lineJoin='round'
  mini.stroke(radarArrow);mini.fill(radarArrow)

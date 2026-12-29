@@ -84,7 +84,7 @@ function summon(p,players,cars,edges,locate,phase){
   if(edge.stop&&edge.len-s<edge.stop+12)continue
   const tracks=edge.offsets[0]-edge.offsets[1]>=2.6?[0,1]:[0]
   for(const track of tracks){
-   const start={e:edge,s,track,i:0,indicator:0,v:Math.min(14,edge.limit),vetra:{left:22,fast:true}}
+   const start={e:edge,s,track,i:0,indicator:0,v:Math.min(14,edge.limit),vetra:{left:22,fast:true,summoned:true}}
    locate(start)
    const distance=Math.hypot(start.x-p.x,start.z-p.y)
    if(distance<24||distance>100)continue

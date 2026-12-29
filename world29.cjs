@@ -48,7 +48,7 @@ module.exports=function world(hub){
     const row=npcs[npcs.length-1]
     if(c.park&&!c.wreck)row[11]=c.park.phase
     else if(row.length===8&&!turn)row.pop()
-    if(c.vetra)row[12]=1
+    if(c.vetra)row[12]=c.vetra.summoned?2:1
     if(c.trailer)npcs[npcs.length-1][10]=Math.round(c.trailer.a*1000)
    }
    return {server,state,npcs,patrols:(cars.patrols||[]).filter(([,u,v])=>(x-u)**2+(y-v)**2<175**2),tows:(cars.tows||[]).filter(([,u,v])=>(x-u)**2+(y-v)**2<175**2)}

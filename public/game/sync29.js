@@ -48,5 +48,8 @@ const citySync=(()=>{
   }
   return result
  }
- return {receive,clock,nearby,clear:()=>{cars.clear();citySync.tows=[];citySync.patrols=[]}}
+ function summonedVetra(){
+  for(const c of cars.values())if(c.vetra===2)return c
+ }
+ return {receive,clock,nearby,summonedVetra,clear:()=>{cars.clear();citySync.tows=[];citySync.patrols=[]}}
 })()
