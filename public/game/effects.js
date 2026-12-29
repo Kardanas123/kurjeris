@@ -71,25 +71,36 @@ function wetAsphalt(T,map,shared){
  Object.assign(s.uniforms,shared)
  s.uniforms.soil37={value:new T.Vector3(+fx36.noise,+fx36.rough,+fx36.road)}
  s.vertexShader='varying vec3 world17;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nworld17=(modelMatrix*vec4(position,1.)).xyz;')
- s.fragmentShader='varying vec3 world17; uniform vec3 soil37; uniform sampler2D mirrorMap; uniform mat4 mirrorMatrix; uniform float mirrorAmount; uniform sampler2D skyNoise; uniform vec4 climate17; uniform vec3 skyTint,sunVec;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+ s.fragmentShader='varying vec3 world17; uniform vec2 optics40; uniform vec3 soil37; uniform sampler2D mirrorMap; uniform mat4 mirrorMatrix; uniform float mirrorAmount; uniform sampler2D skyNoise; uniform vec4 climate17; uniform vec3 skyTint,sunVec;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
  #include <roughnessmap_fragment>
  float road36=(1.-smoothstep(.15,.32,diffuseColor.g))*(1.-smoothstep(.028,.09,abs(diffuseColor.g-diffuseColor.b)));
  float grit37=texture2D(skyNoise,world17.xz*.19).r;
+ float patch40=texture2D(skyNoise,world17.xz*.042).r;
+ grit37=mix(grit37,patch40,.35);
  diffuseColor.rgb*=1.+soil37.x*(grit37-.5)*(.08+.07*road36);
- roughnessFactor=mix(roughnessFactor,.18+.12*roughnessFactor,road36*climate17.z*soil37.z);
+ roughnessFactor=mix(.93,clamp(roughnessFactor+.21*(patch40-.5)*soil37.y,.56,1.),road36);
+ roughnessFactor=mix(roughnessFactor,.12+.17*roughnessFactor+.08*patch40,road36*climate17.z*soil37.z);
  `).replace('#include <normal_fragment_maps>',`
  #ifdef USE_NORMALMAP
   vec3 flat37=normal;
  #endif
  #include <normal_fragment_maps>
  #ifdef USE_NORMALMAP
-  normal=normalize(mix(flat37,normal,.19*road36));
+  normal=normalize(mix(flat37,normal,.19*road36*(.78+.44*grit37)));
  #endif
  `).replace('#include <opaque_fragment>',`
  vec2 p17=world17.xz;
  vec2 drift17=climate17.x*vec2(.003,.001);
  float cloud17=smoothstep(.31,.67,texture2D(skyNoise,p17/190.+drift17).r);
  outgoingLight*=1.-cloud17*climate17.y*.34;
+ // Water fill #537e83, sampled after sRGB decoding.
+ if(optics40.x>.5 && climate17.w>.06 && distance(diffuseColor.rgb,vec3(.086,.209,.227))<.035){
+  vec2 wave=p17*.145;
+  float a=texture2D(skyNoise,wave+drift17*5.).r;
+  float b=texture2D(skyNoise,wave.yx*1.41-drift17*3.).r;
+  float lace=1.-smoothstep(.0,.082,abs(a+b-1.));
+  outgoingLight+=vec3(.09,.125,.11)*lace*climate17.w*(1.-climate17.y*.83);
+ }
  if(climate17.z>.01){
  vec3 col17=diffuseColor.rgb;
  float asphalt17=(1.-smoothstep(.15,.32,col17.g))*(1.-smoothstep(.028,.09,abs(col17.g-col17.b)));
@@ -101,16 +112,16 @@ function wetAsphalt(T,map,shared){
  vec3 refl=skyTint*(.36+cover17*1.1)+vec3(1.,.68,.37)*pow(max(0.,dot(ray17,sunVec)),42.)*climate17.w;
  if(mirrorAmount>.0&&asphalt17>.05){
   vec4 q=mirrorMatrix*vec4(world17,1.);
-  vec2 uv36=q.xy/max(.001,q.w)*.5+.5+(n17-.5)*.021;
+  vec2 uv36=q.xy/max(.001,q.w)*.5+.5+(n17-.5)*.009;
   vec2 border=min(uv36,1.-uv36);
   float mask=smoothstep(.0,.08,min(border.x,border.y))*step(.001,q.w);
   vec2 spread37=vec2(.0015+.005*abs(n17.x-.5),.002+.004*(1.-n17.y));
   vec3 reflected37=texture2D(mirrorMap,uv36).rgb*.5+
    .25*(texture2D(mirrorMap,uv36+spread37).rgb+texture2D(mirrorMap,uv36-spread37).rgb);
   refl=mix(refl,reflected37,mask*mirrorAmount*.87);
-  pool*=1.6;
+  pool*=1.+.55*mask*mirrorAmount;
  }
- outgoingLight=mix(outgoingLight*(1.-asphalt17*.16*climate17.z),refl,pool*(.08+.29*pow(1.-clamp(ray17.y,0.,1.),1.8)));
+ outgoingLight=mix(outgoingLight*(1.-asphalt17*.16*climate17.z),refl,pool*(.08+mix(.19,.42,optics40.y)*pow(1.-clamp(ray17.y,0.,1.),2.)));
  }
  #include <opaque_fragment>`)
  }

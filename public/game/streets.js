@@ -11,15 +11,15 @@ function treesFor(scene,T,height){
     gl_Position=projectionMatrix*viewMatrix*world;
    }`,
   fragmentShader:`varying vec2 p;varying float fade;uniform float strength;
-   void main(){gl_FragColor=vec4(.019,.032,.022,strength*fade*(1.-smoothstep(.13,1.,length(p))));}`
+   void main(){gl_FragColor=vec4(.019,.032,.022,strength*fade*(1.-smoothstep(.09,1.,length(p)*(1.+.06*sin(8.*p.x)*cos(9.*p.y)))));}`
  })
  const shades=new T.InstancedMesh(new T.PlaneGeometry(),shadowMat,1400),stamp=new T.Object3D()
  shades.count=0;shades.frustumCulled=false;shades.layers.set(1);scene.add(shades)
  let previousAngle=Infinity
  const wind38={value:new T.Vector2()}
- const leafPower={value:0}
+ const leafPower={value:0},rim40={value:0}
  canopy.material.onBeforeCompile=shader=>{
-  shader.uniforms.leafPower=leafPower
+  shader.uniforms.leafPower=leafPower;shader.uniforms.rim40=rim40
   shader.uniforms.wind38=wind38
   shader.vertexShader='uniform vec2 wind38;\n'+shader.vertexShader.replace('#include <project_vertex>',`
    vec4 crown=instanceMatrix*vec4(transformed,1.);
@@ -29,11 +29,13 @@ function treesFor(scene,T,height){
    vec4 mvPosition=modelViewMatrix*crown;
    gl_Position=projectionMatrix*mvPosition;`)
 
-  shader.fragmentShader='uniform float leafPower;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+  shader.fragmentShader='uniform float leafPower,rim40;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
    #if NUM_DIR_LIGHTS > 0
     float backLight=max(0.,dot(-normal,directionalLights[0].direction));
     float scatter=pow(max(0.,dot(-normalize(vViewPosition),directionalLights[0].direction)),3.);
-    outgoingLight+=diffuseColor.rgb*vec3(.83,1.,.38)*leafPower*(.16+backLight)*(.36+scatter);
+    outgoingLight+=diffuseColor.rgb*vec3(1.,.93,.36)*leafPower*(.12+backLight)*(.32+scatter);
+    float edge40=1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
+    outgoingLight+=vec3(1.,.72,.29)*rim40*edge40*edge40*edge40*(.12+backLight);
    #endif
    #include <opaque_fragment>`)
  }
@@ -41,6 +43,7 @@ function treesFor(scene,T,height){
  let ox=Infinity,oy=Infinity,wasTour,tx=Infinity,ty=Infinity,extras17=[]
  return (dist,b)=>{
  wind38.value.set(env.elapsed,fx36.wind?1.05+env.wet*.55+env.storm*.83:0)
+ rim40.value=fx36.rim ? .075*env.day*(1-env.cloud*.8):0
  leafPower.value=fx36.shadows?env.day*(1-env.cloud*.6):0
  let visible=dist<285&&buildingsOn!=0
  shades.visible=visible&&fx36.shadows&&!tour
