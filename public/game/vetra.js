@@ -96,14 +96,26 @@ function vetraView(T,scene){
  return {begin,show}
 }
 
+// Separate upshift and downshift points keep the gear stable in slow traffic.
+function vetraGear(gear,speed){
+ if(gear===0)return speed>=22?3:speed>=12?2:1
+ if(speed<9)return 1
+ if(gear===3)return speed<18?2:3
+ if(speed>=22)return 3
+ if(speed>=12)return 2
+ return gear
+}
+
 // Use a continuous source so the exhaust follows the simulated car, even
 // if it slows down, stops or changes direction during a pass.
 function vetraAudio(){
  let voice,buffer,loading=false,retry=0
+ let id,gear=0,lastSpeed,lastTime,shiftUntil=0
  return function update(ac,output,t,c,listener){
   const x=c?c.x-listener.x:0,z=c?c.z-listener.y:0,d=Math.hypot(x,z)
   if(!c||c.wreck||d>126){
    if(voice){voice.gain.gain.setTargetAtTime(0,t,.045);voice.src.stop(t+.24);voice=null}
+   id=undefined
    return
   }
   if(!buffer){
@@ -123,12 +135,21 @@ function vetraAudio(){
    voice={src,gain,pan,filter}
   }
   const {src,gain,pan,filter}=voice,v=Math.abs(c.v)
+  if(id!==c.id||lastTime===undefined||t-lastTime>.5){
+   id=c.id;gear=0;lastSpeed=v;lastTime=t;shiftUntil=0
+  }
+  const nextGear=vetraGear(gear,v)
+  if(gear&&nextGear>gear)shiftUntil=t+.14
+  gear=nextGear
+  const load=clip((v-lastSpeed)/Math.max(t-lastTime,.025)/4,0,1)
+  lastSpeed=v;lastTime=t
   const dx=Math.cos(listener.a),dz=Math.sin(listener.a)
   const radial=((Math.sin(c.angle)*c.v-dx*listener.v)*x+(Math.cos(c.angle)*c.v-dz*listener.v)*z)/Math.max(d,1)
-  const gear=v<8?1:v<16?1.54:2.05
-  const rpm=.48+v*.104/gear
-  src.playbackRate.setTargetAtTime(rpm*343/(343+clip(radial,-75,75)),t,.105)
-  gain.gain.setTargetAtTime((.17+.59*Math.min(1,v/18))*(1-d/127)/(1+(d/19)**1.5),t,.055)
+  const ratio=[1,1.42,1.91][gear-1]
+  const rpm=.49+.09*v/ratio+.09*load
+  src.playbackRate.setTargetAtTime(rpm*343/(343+clip(radial,-75,75)),t,.135)
+  const exhaust=(.21+.69*Math.min(1,v/18)+.05*load)*(t<shiftUntil?.8:1)
+  gain.gain.setTargetAtTime(exhaust*(1-d/127)/(1+(d/20)**1.5),t,.065)
   filter.frequency.setTargetAtTime(390+(740+v*116)/(1+d/18),t,.08)
   pan.pan.setTargetAtTime(clip((z*dx-x*dz)/Math.max(6,d),-.96,.96),t,.05)
  }

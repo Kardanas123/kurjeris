@@ -41,7 +41,7 @@ return {sites:lightSites.map(({p,link:{s,o},single})=>[...p,s.dx,s.dy,laneSet(o,
  const s=laneSet(o,d)
  sets[d]={count:s.count,list:s.list,offsets:s.list.map((_,i)=>s.offset(i)),tracks:[0,1].map(i=>s.offset(s.through[i]??s.lane))}
  }
- return {width:o.width,taper:o.taper,p:o.p,n:o.n,a:o.a,k:o.k,ring:!!o.ring,direction:o.direction,sets,limit:roadLimit(o)/3.6}
+ return {width:o.width,taper:o.taper,passing:o.t.overtaking,passingForward:o.t["overtaking:forward"],passingBackward:o.t["overtaking:backward"],p:o.p,n:o.n,a:o.a,k:o.k,ring:!!o.ring,direction:o.direction,sets,limit:roadLimit(o)/3.6}
 }),lights:[...signalGaps],paths:paths.map(({u,v,o,s})=>[u,v,s.dx,s.dy,o.width/2+.92,lightSites.some(l=>Math.hypot(l.p[0]-u,l.p[1]-v)<27)])}
 `].join('\n'))()
 if(require.main===module)save('public/game/bays334.js',"const bays334=new Set("+JSON.stringify(graph.parking)+")\nif(typeof module!=='undefined'&&module.exports)module.exports=bays334\n");delete graph.parking

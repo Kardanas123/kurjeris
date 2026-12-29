@@ -124,3 +124,54 @@ test('summon can bring the coupe back when it is outside everyone’s view',()=>
  assert.equal(tick.summonVetra(p,[p]),'spawned')
  assert.equal(cars.filter(c=>c.vetra).length,1)
 })
+
+test('opposing-lane pass accelerates past a moving car and leaves a return gap',()=>{
+ const tick=simulation()
+ const c=coupe()
+ Object.assign(c,{x:10030,z:10001.65,s:30,v:14})
+ Object.assign(c.e,{offsets:[1.65,1.65],oppositePass:true})
+ c.e.o.sets={1:{count:1,list:['through']},'-1':{count:1,tracks:[1.65]}}
+ const p={...driver,x:10051,y:10001.65,v:7}
+ const cars=tick([],0,.06,()=>{});cars.push(c)
+ let passed=false,returned=false
+ for(let i=0;i<120;i++){
+  p.x+=p.v*.06
+  tick([p],i*.06,.06,()=>{})
+  if(Math.abs(c.x-p.x)<5){
+   assert.ok(p.y-c.z>2.65)
+   assert.ok(c.v>p.v+4)
+   passed=true
+  }
+  if(c.vetra.pass?.returning){
+   assert.ok(c.x-p.x>12)
+   returned=true
+  }
+ }
+ assert.ok(passed&&returned)
+ assert.equal(c.vetra.pass,null)
+ assert.ok(Math.abs(c.z-p.y)<.05)
+})
+
+test('opposing-lane pass waits for oncoming cars and rejects a short straight',()=>{
+ const {oppositePass}=require('../vetra.cjs')
+ const setup=()=>{
+  const c=coupe()
+  Object.assign(c.e,{oppositePass:true,offsets:[1.65,1.65]})
+  c.s=15
+  c.e.o.sets[-1]={tracks:[1.65]}
+  return c
+ }
+ function attempt(c,extra){
+  const leader={...driver,y:c.z,x:c.x+22,v:8}
+  for(let i=0;i<16;i++){
+   c.indicator=0
+   oppositePass(c,[c],[leader,...extra],[],24,i*.06,true)
+  }
+  return c.vetra.pass
+ }
+ let c=setup()
+ assert.equal(attempt(c,[{id:'oncoming',x:c.x+135,y:c.z-3.3,v:17,a:Math.PI}]),undefined)
+ c=setup();c.e.len=64
+ assert.equal(attempt(c,[]),undefined)
+ assert.ok(attempt(setup(),[]))
+})

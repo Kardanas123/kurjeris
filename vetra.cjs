@@ -24,20 +24,20 @@ function visitor(random=Math.random){
    if(rank>score){best=c;score=rank}
   }
   if(best){
-   active=true;best.vetra={fast:random()<.58,left:10+random()*12}
+   active=true;best.vetra={fast:random()<.72,left:15+random()*12}
    return best
   }
  }
 }
 function pace(c,dt,incidents){
  const state=c.vetra,e=c.e
- state.left-=dt
+ if(!state.pass)state.left-=dt
  if(state.left<=0){
   state.fast=!state.fast
-  state.left=state.fast?7+Math.random()*7:14+Math.random()*18
+  state.left=state.fast?13+Math.random()*10:8+Math.random()*12
  }
  if(!state.fast||incidents||e.o.k!=='m'||e.o.ring||e.o.taper||e.planned||c.turn)return e.limit*.97
- let target=Math.min(23,e.limit*1.58)
+ let target=Math.min(26,e.limit*1.78)
  // Start easing off before the end of a straight, even across short map segments.
  for(let n=e,d=e.len-c.s;d<95;n=n.next,d+=n.len){
   const q=n.next
@@ -124,4 +124,87 @@ function summon(p,players,cars,edges,locate,phase){
  }
  return best
 }
-module.exports={visitor,pace,guard,summon}
+
+// Reserve enough of a straight two-way segment for both lane changes and
+// enough distance to the next oncoming car for the entire manoeuvre.
+function oppositePass(c,cars,players,walkers,target,time,clear){
+ const e=c.e,state=c.vetra,pass=state.pass
+ if(!pass&&(!clear||!state.fast||!e.oppositePass||c.track||c.turn||c.merge||
+    c.overtake||c.indicator||c.changing>time||state.passAfter>time||c.s<13||c.v<7))return
+
+ const shift=pass?.shift??(e.offsets[0]+e.o.sets[-e.dir].tracks[0])
+ if(shift<2.8||shift>4.5)return
+ const occupants=[]
+ function add(x,z,speed,source,player=false){
+  const dx=x-c.x,dz=z-c.z
+  const forward=dx*e.dx+dz*e.dz
+  const lateral=dx*e.dz-dz*e.dx+(pass?.offset||0)
+  if(forward> -28&&forward<520)occupants.push({forward,lateral,speed,source,player})
+ }
+ for(const q of cars)if(q!==c){
+  add(q.x,q.z,q.wreck?0:q.v*(q.e.dx*e.dx+q.e.dz*e.dz),q)
+  if(q.trailer)for(const d of [4,9])add(q.trailer.x-d*Math.sin(q.trailer.a),q.trailer.z-d*Math.cos(q.trailer.a),0,q)
+ }
+ for(const q of players)add(q.x,q.y,q.v*(Math.cos(q.a)*e.dx+Math.sin(q.a)*e.dz),q,true)
+ for(const [x,z] of walkers)add(x,z,0,null)
+ const home=occupants.filter(q=>Math.abs(q.lateral)<2.25)
+ const opposing=occupants.filter(q=>Math.abs(q.lateral-shift)<2.35)
+ if(pass){
+  if(pass.returning){c.indicator=1;return}
+  const leader=home.find(q=>q.source?.id===pass.leader&&q.player===pass.player)
+  const returnClear=home.every(q=>q.forward< -12||q.forward>Math.max(17,c.v*1.35))
+  const danger=opposing.some(q=>q.forward> -7&&q.forward<Math.max(20,(c.v-q.speed)*2.1))
+  const endOfStraight=e.len-c.s<48
+  const leaderPullingAway=leader&&leader.forward>20&&leader.speed>=target-2
+  if(returnClear&&(!leader||leader.forward< -12||danger||!clear||endOfStraight||leaderPullingAway)){
+   pass.returning=true;c.indicator=1
+  }
+  return
+ }
+
+ const leader=home.filter(q=>q.forward>0).sort((a,b)=>a.forward-b.forward)[0]
+ if(!leader||leader.forward<12||leader.forward>32||leader.speed<2||
+    target-leader.speed<6||leader.source?.trailer)return
+ const closing=Math.max(4,(c.v+target)*.5-leader.speed)
+ const duration=2.2+(leader.forward+14)/closing
+ const travel=duration*target
+ if(e.len-c.s<travel+20)return
+ if(home.some(q=>q!==leader&&q.forward>0&&q.forward+Math.max(0,q.speed)*duration<travel+22))return
+ if(opposing.some(q=>q.forward> -10&&q.forward<Math.max(28,travel+Math.max(0,-q.speed)*duration+48)))return
+ c.indicator=-1
+ const request=state.passRequest
+ if(!request||request.leader!==leader.source.id||time-request.last>.2){
+  state.passRequest={leader:leader.source.id,since:time,last:time}
+  return
+ }
+ request.last=time
+ if(time-request.since<.56)return
+ state.pass={shift,offset:0,progress:0,leader:leader.source.id,player:leader.player}
+ state.passRequest=null
+}
+
+function steerPass(c,travel,time,dt){
+ const pass=c.vetra.pass
+ pass.progress=Math.max(0,Math.min(1,pass.progress+(pass.returning?-1:1)*travel/19))
+ const k=pass.progress**2*(3-2*pass.progress)
+ const maxDelta=dt*3.8
+ pass.offset+=Math.max(-maxDelta,Math.min(maxDelta,pass.shift*k-pass.offset))
+ c.x+=Math.cos(c.angle)*pass.offset
+ c.z-=Math.sin(c.angle)*pass.offset
+ c.indicator=pass.returning?1:pass.offset<pass.shift-.01?-1:0
+ if(pass.returning&&pass.offset<.001){
+  c.vetra.pass=null
+  c.vetra.passAfter=time+5
+ }
+}
+
+function oncomingSpawn(c,candidate){
+ const e=c.e,dx=candidate.x-c.x,dz=candidate.z-c.z
+ const forward=dx*e.dx+dz*e.dz
+ if(forward<0||forward>240)return false
+ const lateral=dx*e.dz-dz*e.dx+c.vetra.pass.offset
+ return Math.abs(lateral-c.vetra.pass.shift)<2.6&&
+  candidate.e.dx*e.dx+candidate.e.dz*e.dz<-.85
+}
+
+module.exports={visitor,pace,guard,summon,oppositePass,steerPass,oncomingSpawn}
