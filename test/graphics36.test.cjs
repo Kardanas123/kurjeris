@@ -9,7 +9,7 @@ function load(settings={},mobile=false){
 }
 test('graphics presets and previous user settings',()=>{
  assert.ok(Object.values(load({},true).fx36).every(v=>!v))
- assert.equal(Object.values(load().fx36).filter(Boolean).length,3)
+ assert.equal(Object.values(load().fx36).filter(Boolean).length,5)
  assert.ok(Object.values(load({graphics34:'2'}).fx36).every(Boolean))
 })
 test('custom effects load independently of resolution, invalid data falls back',()=>{
@@ -23,7 +23,7 @@ test('custom effects load independently of resolution, invalid data falls back',
 })
 
 test('additional effects are optional and preserved on low resolution',()=>{
- const keys=['noise','normals','rough','detail','ao','shadows','leaves','sky','spray','blur']
+ const keys=['wind','grass','noise','normals','rough','detail','ao','shadows','leaves','sky','spray','blur']
  const high=load({graphics34:'2'}).fx36
  for(const key of keys){
   assert.equal(high[key],true)

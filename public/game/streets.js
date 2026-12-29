@@ -1,9 +1,19 @@
 const grove=[[331,351,16],[358,365,18],[329,394,19],[349,443,15],[325,477,22],[414,346,26],[439,357,16],[411,392,18],[423,422,13],[351,530,24],[369,551,22],[340,583,17],[399,585,22],[428,514,12],[388,501,13],[522,318,19],[562,318,19],[275,132,11],[308,143,11],[331,157,8],[425,113,13],[501,42,11],[459,44,12],[370,51,13],[318,47,19],[302,6,16],[262,65,10],[410,54,10],[473,91,9],[137,209,10],[163,224,12],[154,249,13],[68,230,8],[662,215,13],[716,221,17],[763,218,16],[764,158,9],[826,168,10],[875,211,12],[530,407,13],[523,473,12],[632,486,9]].map(([x,y,r])=>[x*.401,y*.401,r*.28])
 function treesFor(scene,T,height){
  const {trunk,canopy,draw}=treeModel18(T,scene)
+ const wind38={value:new T.Vector2()}
  const leafPower={value:0}
  canopy.material.onBeforeCompile=shader=>{
   shader.uniforms.leafPower=leafPower
+  shader.uniforms.wind38=wind38
+  shader.vertexShader='uniform vec2 wind38;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+   vec4 crown=instanceMatrix*vec4(transformed,1.);
+   float phase=dot(crown.xz,vec2(.24,.17));
+   float wave=sin(wind38.x*1.6+phase)+.36*sin(wind38.x*3.1+phase*.6);
+   crown.xz+=wind38.y*wave*vec2(.105,.034);
+   vec4 mvPosition=modelViewMatrix*crown;
+   gl_Position=projectionMatrix*mvPosition;`)
+
   shader.fragmentShader='uniform float leafPower;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
    #if NUM_DIR_LIGHTS > 0
     float backLight=max(0.,dot(-normal,directionalLights[0].direction));
@@ -15,6 +25,7 @@ function treesFor(scene,T,height){
  for(let i=0;i<13;i++)grove.push([122+i*5,42+Math.sin(i*.27)*6,3.8+.7*Math.sin(i)])
  let ox=Infinity,oy=Infinity,wasTour,tx=Infinity,ty=Infinity,extras17=[]
  return (dist,b)=>{
+ wind38.value.set(env.elapsed,fx36.wind?.7+env.wet*.45+env.storm*.8:0)
  leafPower.value=fx36.leaves?env.day*(1-env.cloud*.6):0
  let visible=dist<285&&buildingsOn!=0
  trunk.visible=canopy.visible=visible

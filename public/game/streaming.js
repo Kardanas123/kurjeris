@@ -1,7 +1,8 @@
 function streamGround(T,scene,height,renderer,shared){
+ const meadow=grass38(T)
  const rails=railings34(T,height)
  const cached=new Map(),cellSize=60
- let lastCX=Infinity,lastCY=Infinity,oldAngle=0,oldVelocity=0,oldRange=0,oldAspect=0,waiting=[],done=0,buildMs=0
+ let lastCX=Infinity,lastCY=Infinity,oldTilt=-1,oldAngle=0,oldVelocity=0,oldRange=0,oldAspect=0,waiting=[],done=0,buildMs=0
  function remove(k,t){scene.remove(t);for(const child of t.children)child.dispose();t.geometry.dispose();t.material.map.dispose();t.material.map.image.width=1;t.material.dispose();cached.delete(k)}
  function clear(){for(let [k,t] of cached)remove(k,t);lastCX=Infinity;waiting=[]}
  function make({i,j,k}){
@@ -21,13 +22,26 @@ function streamGround(T,scene,height,renderer,shared){
  }
  geometry.computeVertexNormals()
  let obj=new T.Mesh(geometry,wetAsphalt(T,texture,shared));obj.position.set(x+30,0,y+30);obj.receiveShadow=true
- obj.layers.set(1);rails(obj,x,y);scene.add(obj);cached.set(k,obj);renderer.initTexture(texture);done++;buildMs+=performance.now()-began
+ obj.layers.set(1);if(fx36.grass)obj.userData.grassTile={x,y,texture,texSize,depth};rails(obj,x,y);scene.add(obj);cached.set(k,obj);renderer.initTexture(texture);done++;buildMs+=performance.now()-began
  }
  function ensure(aspect){
+ meadow.update()
+ if(fx36.grass){
+  let nearest,score=51
+  for(const t of cached.values()){
+   const d=Math.hypot(Math.max(0,Math.abs(X-t.position.x)-30),Math.max(0,Math.abs(Y-t.position.z)-30))
+   if(t.userData.blades)t.userData.blades.visible=d<51
+   else if(t.userData.grassTile&&d<score){score=d;nearest=t}
+  }
+  if(nearest){
+   const {x,y,texture,texSize,depth}=nearest.userData.grassTile
+   meadow.add(nearest,x,y,texture,texSize,depth)
+  }
+ }
  const follow=-Math.PI/2-azimuth
- if(Math.hypot(X-lastCX,Y-lastCY)>3||Math.abs(oldAngle-follow)>.105||Math.abs(car.v-oldVelocity)>4||Math.abs(range-oldRange)>1.5||aspect!==oldAspect){
- oldRange=range;lastCX=X;lastCY=Y;oldAngle=follow;oldVelocity=car.v;oldAspect=aspect
- const camHalf=20*Math.PI/180,fx=Math.cos(follow),fy=Math.sin(follow),far=Math.min([85,105,123][graphics34],range*Math.sin(camHalf)/Math.cos(tilt*Math.PI/180+camHalf)),width=(range+far*Math.sin(tilt*Math.PI/180))*Math.tan(camHalf)*aspect,reach=Math.min(116,width+12),ahead=Math.max(0,car.v)*.85
+ if(Math.abs(tilt-oldTilt)>2||Math.hypot(X-lastCX,Y-lastCY)>3||Math.abs(oldAngle-follow)>.105||Math.abs(car.v-oldVelocity)>4||Math.abs(range-oldRange)>1.5||aspect!==oldAspect){
+ oldTilt=tilt;oldRange=range;lastCX=X;lastCY=Y;oldAngle=follow;oldVelocity=car.v;oldAspect=aspect
+ const camHalf=20*Math.PI/180,fx=Math.cos(follow),fy=Math.sin(follow),far=Math.min([85,105,123][graphics34],tilt>=68?115:range*Math.sin(camHalf)/Math.max(.035,Math.cos(tilt*Math.PI/180+camHalf))),width=(range+far*Math.sin(Math.min(90,tilt)*Math.PI/180))*Math.tan(camHalf)*aspect,reach=Math.min(116,width+12),ahead=Math.max(0,car.v)*.85
  const radius=Math.ceil((Math.hypot(reach,far+ahead)+55)/cellSize),cx=Math.floor(X/cellSize),cy=Math.floor(Y/cellSize)
  let wanted=new Set();waiting=[]
  for(let i=cx-radius;i<=cx+radius;i++)for(let j=cy-radius;j<=cy+radius;j++){
@@ -43,4 +57,58 @@ function streamGround(T,scene,height,renderer,shared){
  if(waiting.length){const cold=!cached.size||waiting.length>cached.size,start=performance.now();do{make(waiting.shift())}while(waiting[0]?.urgent&&(cold&&performance.now()-start<6||performance.now()-start<1))}
  }
  return {ensure,clear,stats:()=>[cached.size,done,waiting.length,+buildMs.toFixed(2)]}
+}
+// Reuse one tuft geometry. Sample the painted terrain in the vertex shader so
+// grass follows actual green patches without copying tile pixels back to CPU.
+function grass38(T){
+ const wind={value:new T.Vector2()},dummy=new T.Object3D()
+ const shape=new T.BufferGeometry(),pts=[],shade=[]
+ for(let i=0;i<7;i++){
+  const a=i*2.4,x=.27*Math.sin(a),z=.27*Math.cos(a)
+  const dx=.042*Math.cos(a),dz=-.042*Math.sin(a)
+  pts.push(x-dx,-.035,z-dz,x+dx,-.035,z+dz,x*1.35,.17+.11*(i%3)/2,z*1.35)
+  shade.push(.52,.52,1.52)
+ }
+ shape.setAttribute('position',new T.Float32BufferAttribute(pts,3))
+ shape.setAttribute('light38',new T.Float32BufferAttribute(shade,1))
+ shape.computeVertexNormals()
+ function add(tile,x,z,map,n,depth){
+  const mat=new T.MeshLambertMaterial({side:T.DoubleSide})
+  mat.onBeforeCompile=s=>{
+   s.uniforms.grassMap={value:map};s.uniforms.wind=wind
+   s.uniforms.trim38={value:1-4/n}
+   s.vertexShader='uniform sampler2D grassMap;uniform vec2 wind;uniform float trim38;attribute float light38;varying vec3 blade;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+    vec3 transformed=position;
+    vec3 base=instanceMatrix[3].xyz;
+    vec2 p=(modelMatrix*vec4(base,1.)).xz;
+    vec3 turf=texture2D(grassMap,vec2(.5)+vec2(base.x,-base.z)*trim38/60.).rgb;
+    float dist=length(cameraPosition.xz-p);
+    float fade=(1.-smoothstep(22.,39.,dist))*step(max(turf.r*1.04,turf.b*1.25),turf.g);
+    transformed*=fade;
+    float phase=dot(p,vec2(.55,.38));
+    float gust=sin(phase-wind.x*2.3)+.45*sin(phase*1.8-wind.x*3.5);
+    transformed.xz+=max(0.,transformed.y)*vec2(.25,.08)*gust*wind.y;
+    blade=turf*light38;`)
+   s.fragmentShader='varying vec3 blade;\n'+s.fragmentShader.replace('#include <color_fragment>','diffuseColor.rgb*=blade;')
+  }
+  const count=graphics34===2?6600:3200
+  const mesh=new T.InstancedMesh(shape,mat,count)
+  let seed=(x*1723+z*479+7823)|0
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  // Interpolate the same surface triangles used by the road mesh.
+  const grid=tile.geometry.attributes.position,steps=depth?36:12,stride=steps+1
+  for(let i=0;i<count;i++){
+   const a=rand()*steps,b=rand()*steps,k=Math.floor(a)+stride*Math.floor(b)
+   const f=a%1,g=b%1
+   const h=f+g<1?grid.getY(k)*(1-f-g)+grid.getY(k+1)*f+grid.getY(k+stride)*g:
+    grid.getY(k+stride+1)*(f+g-1)+grid.getY(k+1)*(1-g)+grid.getY(k+stride)*(1-f)
+   dummy.position.set(a*60/steps-30,h,b*60/steps-30)
+   dummy.rotation.y=rand()*6.28;dummy.scale.setScalar(.68+rand()*.65);dummy.updateMatrix()
+   mesh.setMatrixAt(i,dummy.matrix)
+  }
+  mesh.layers.set(1);mesh.receiveShadow=true
+  mesh.addEventListener('dispose',()=>mat.dispose())
+  tile.add(mesh);tile.userData.blades=mesh
+ }
+ return {add,update(){wind.value.set(env.elapsed,fx36.wind?.7+env.wet*.45+env.storm*.8:0)}}
 }
