@@ -23,7 +23,7 @@ test('custom effects load independently of resolution, invalid data falls back',
 })
 
 test('additional effects are optional and preserved on low resolution',()=>{
- const keys=['wind','grass','noise','normals','rough','ao','shadows','spray','blur']
+ const keys=['mist','film','rim','caustics','grade','wind','grass','noise','normals','rough','ao','shadows','spray','blur']
  const high=load({graphics34:'2'}).fx36
  for(const key of keys){
   assert.equal(high[key],true)

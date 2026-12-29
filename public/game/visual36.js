@@ -71,15 +71,15 @@ function streetVolume36(T){
    void main(){
     vec3 dir=normalize(ray);
     float sum=0.;
-    for(int i=0;i<14;i++){
-     vec3 p=localPos+dir*(float(i)+.5)*.5;
+    for(int i=0;i<9;i++){
+     vec3 p=localPos+dir*(float(i)+.5)*.78;
      float f=(3.8-p.y)/7.6;
      if(f>0. && f<1.){
       float edge=length(p.xz)/(.15+f*3.25);
-      sum+=(1.-smoothstep(.05,1.,edge))*(1.-f)*smoothstep(0.,.09,1.-f);
+      sum+=(1.-smoothstep(.05,1.,edge))*(1.-f)*smoothstep(.0,.11,f)*smoothstep(0.,.16,1.-f);
      }
     }
-    gl_FragColor=vec4(1.,.73,.4,density*sum*.027);
+    gl_FragColor=vec4(1.,.67,.32,density*sum*.046*(1.-smoothstep(42.,86.,length(ray))));
    }`
  })
 }
@@ -95,9 +95,11 @@ function visual36(T,renderer,scene,camera,shared){
  const stage=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,2)
  const prev=new T.Matrix4(),vp=new T.Matrix4()
  let history=false
- const uniforms={depth37:{value:null},motion37:{value:new T.Matrix4()},blur37:{value:0},ao37:{value:false},nearFar:{value:new T.Vector2()},useBloom:{value:false},useGrade:{value:false},source:{value:null},halo:{value:null},pixel:{value:new T.Vector2()},weather:{value:new T.Vector3()}}
+ const uniforms={film40:{value:false},mist40:{value:0},inverse40:{value:new T.Matrix4()},origin40:{value:new T.Vector3()},toneMappingExposure:{value:.84},depth37:{value:null},motion37:{value:new T.Matrix4()},blur37:{value:0},ao37:{value:false},nearFar:{value:new T.Vector2()},useBloom:{value:false},useGrade:{value:false},source:{value:null},halo:{value:null},pixel:{value:new T.Vector2()},weather:{value:new T.Vector3()}}
  const vertexShader='varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}'
  const pass=fragmentShader=>new T.ShaderMaterial({uniforms,vertexShader,depthTest:false,depthWrite:false,fragmentShader:`
+  #include <tonemapping_pars_fragment>
+  uniform bool film40;uniform float mist40;uniform mat4 inverse40;uniform vec3 origin40;
   uniform sampler2D depth37;uniform mat4 motion37;uniform float blur37;uniform bool ao37;uniform vec2 nearFar;
   float linear37(float d){return nearFar.x*nearFar.y/(nearFar.y-d*(nearFar.y-nearFar.x));}
   varying vec2 coord;uniform bool useBloom,useGrade;uniform sampler2D source,halo;uniform vec2 pixel;uniform vec3 weather;
@@ -106,7 +108,8 @@ function visual36(T,renderer,scene,camera,shared){
   vec3 sum=vec3(0.);
   for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
    vec3 c=texture2D(source,coord+vec2(float(x),float(y))*pixel*1.35).rgb;
-   sum+=c*smoothstep(.72,1.1,max(c.r,max(c.g,c.b)));
+   float peak=max(c.r,max(c.g,c.b));
+   sum+=c*smoothstep(.67,1.16,peak)/(1.+.42*peak);
   }
   gl_FragColor=vec4(sum/9.,1.);`)
  const grade=pass(`
@@ -130,33 +133,44 @@ function visual36(T,renderer,scene,camera,shared){
    }
    c/=count;
   }
-  if(ao37 && depth<1.){
+  if(ao37 && depth<1. && distance37<70.){
    float occ=0.;
    float radius=clamp(.65/max(distance37,.1),pixel.y*2.,pixel.y*13.);
-   for(int i=0;i<6;i++){
-    float a=float(i)*.523599;
+   for(int i=0;i<5;i++){
+    float a=float(i)*.628319;
     vec2 d=vec2(cos(a)*pixel.x/pixel.y,sin(a))*radius;
     float left=distance37-linear37(texture2D(depth37,coord+d).r);
     float right=distance37-linear37(texture2D(depth37,coord-d).r);
     occ+=smoothstep(.03,.46,left+right)*(1.-smoothstep(.8,2.,max(abs(left),abs(right))));
    }
-   c*=1.-occ*.073;
+   c*=1.-occ*.082*(1.-smoothstep(40.,70.,distance37));
+  }
+  if(mist40>0. && depth<1. && distance37>14.){
+   vec4 p=inverse40*vec4(vec3(coord,depth)*2.-1.,1.);
+   float y=p.y/p.w-origin40.y;
+   // Integrate an exponential layer from camera to visible surface.
+   float a=clamp(origin40.z*.095,-1.,8.), b=clamp(y*.095,-1.,8.);
+   float layer=abs(a-b)<.001?exp(-a):(exp(-a)-exp(-b))/(b-a);
+   float haze=min(.32,1.-exp(-layer*(distance37-14.)*mist40));
+   c=mix(c,mix(vec3(.84,.59,.39),vec3(.36,.44,.49),weather.y)*(1.-.94*weather.x),haze);
   }
   if(useBloom){
   vec3 bloom=vec3(0.);
   for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
    vec2 d=vec2(float(x),float(y));
-   bloom+=texture2D(halo,coord+d*pixel*5.).rgb*(2.-abs(d.x))*(2.-abs(d.y));
+   bloom+=texture2D(halo,coord+d*pixel*4.3).rgb*(2.-abs(d.x))*(2.-abs(d.y));
   }
-  c+=bloom*(.08+.39*weather.x+.12*weather.y)/16.;
+  bloom+=4.*texture2D(halo,coord).rgb;
+  c+=bloom*vec3(1.,.94,.83)*(.09+.46*weather.x+.09*weather.y)/20.;
   }
   if(useGrade){
-  c*=mix(vec3(1.),vec3(.92,.99,1.08),max(weather.x,weather.y));
-  c*=mix(vec3(1.),vec3(1.09,1.015,.93),weather.z);
-  c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.045-.09*weather.y);
-  c=max(c,vec3(0.));
-  c=c/(1.+.24*c)*1.12;
+   float l=dot(c,vec3(.2126,.7152,.0722));
+   float warm=(.58+.42*coord.y+.55*weather.z)*(1.-.48*weather.y);
+   c*=mix(vec3(1.),vec3(1.115,1.012,.865),warm*smoothstep(.014,.42,l));
+   c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.04-.08*weather.y);
+   c=max(c,vec3(0.))+vec3(.003,.002,.0035)*(1.-smoothstep(.0,.17,l));
   }
+  if(film40)c=ACESFilmicToneMapping(c);
   gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
  `)
@@ -165,7 +179,7 @@ function visual36(T,renderer,scene,camera,shared){
  return (h,wet,night,day)=>{
   amount.value=0
   const enabled=!tour&&!entry.flying
-  const post=enabled&&(fx36.bloom||fx36.grade||fx36.ao||fx36.blur)
+  const post=enabled&&(fx36.bloom||fx36.grade||fx36.ao||fx36.blur||fx36.film||fx36.mist)
   if(!post)history=false
   const reflectRoad=enabled&&fx36.reflections&&wet>.06&&camera.position.y>h
   if(!post&&frame){frame.dispose();frame=null;uniforms.source.value=null}
@@ -202,6 +216,12 @@ function visual36(T,renderer,scene,camera,shared){
   uniforms.motion37.value.copy(vp).invert().premultiply(prev)
   uniforms.blur37.value=history&&fx36.blur&&delta<85?Math.min(.7,Math.max(0,Math.abs(car.v)-12)*.018)*Math.min(2,12/Math.max(5,delta)):0
   uniforms.ao37.value=fx36.ao
+  uniforms.film40.value=fx36.film
+  uniforms.mist40.value=fx36.mist ? .0013+.003*wet+.007*day*(1-day):0
+  if(fx36.mist){
+   uniforms.inverse40.value.copy(vp).invert()
+   uniforms.origin40.value.set(0,h,camera.position.y-h)
+  }
   uniforms.nearFar.value.set(camera.near,camera.far)
   prev.copy(vp);history=true
   uniforms.depth37.value=frame.depthTexture

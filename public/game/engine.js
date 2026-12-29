@@ -79,7 +79,7 @@ function makeWorld(){
 
 
  const onlineCars=liveDrivers.world(T,scene,height,van,paint,skin33)
- const shared=skyField(T),signals=traffic17(T,scene,height),moving=cityTraffic(T,scene,height);let shadeAt=-100,ratio=0,shadowTour=null
+ const shared={...skyField(T),optics40:{value:new T.Vector2()}},signals=traffic17(T,scene,height),moving=cityTraffic(T,scene,height);let shadeAt=-100,ratio=0,shadowTour=null
  const environment37=lighting37(T,renderer,scene,key,height)
  const draw36=visual36(T,renderer,scene,camera,shared)
  let mainStats
@@ -139,6 +139,7 @@ function makeWorld(){
  scene.fog.near=entry.flying?dist*.65:1e5
  scene.fog.far=entry.flying?dist*2.7:2e5
  if(scene.background.isColor)scene.background.copy(scene.fog.color)
+ shared.optics40.value.set(+fx36.caustics,+fx36.rim)
  shared.climate17.value.set(now,env.cloud,env.water,day)
  shared.skyTint.value.copy(scene.fog.color)
  if(shadowTour!==tour||now<shadeAt||now-shadeAt>(compact32?.12:.058)||Math.hypot(x-key.target.position.x,y-key.target.position.z)>4){
