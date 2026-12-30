@@ -5,7 +5,7 @@ const garageCars=[
  ['Sprint','Kompaktiškas',{mass:1140,power:134000,force:5620,maxSpeed:203/3.6,wheelbase:2.45,layout:'fwd'}],
  ['Atlas','Visureigis',{mass:1910,power:166000,force:6570,maxSpeed:188/3.6,wheelbase:2.94,layout:'awd',grip:.97}],
  ['Audi A3','Sportback',{mass:1435,power:185000,force:7320,maxSpeed:240/3.6,wheelbase:2.63,layout:'fwd',grip:1.03}],
- ['Vėtra GT','Sportinis kupė',{mass:1260,power:205000,force:7690,maxSpeed:238/3.6,wheelbase:2.58,layout:'awd',grip:1.06,steerRate:1.12,steerAngle:.6,brakeScale:1.06,gripAssist:5,steerKick:1.4,handBrake:2.8}],
+ ['Vėtra GT','Sportinis kupė',{mass:1260,power:205000,force:7690,maxSpeed:238/3.6,wheelbase:2.58,layout:'awd',grip:1.06,steerRate:1.12,steerAngle:.6,brakeScale:1.06,gripAssist:5,steerKick:1.4,handBrake:2.8,steerSpeed:.0035}],
  ['Šilas R','K20 hečbekas',silasHandling]
 ]
 const garage33=(()=>{

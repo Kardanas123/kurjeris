@@ -21,7 +21,7 @@ function axleGrip(tune,demand,lift,drift){
 // a handbrake or a lift-off fades the assist so the car can still be rotated on
 // purpose. `steerKick` adds the direct bite of the steering that a heavy sim car
 // loses to the speed-sensitive steering.
-const arcade={gripAssist:7,steerKick:1,handBrake:3.2}
+const arcade={gripAssist:7,steerKick:1,handBrake:3.2,steerSpeed:.008}
 // How much of the arcade pull each drivetrain keeps. Rear-wheel drive keeps the
 // least so a power slide still rotates the car; front- and all-wheel drive stay
 // planted, which is what makes each car feel different through a corner.
@@ -83,7 +83,7 @@ function step(dt, tiltTurn=0){
 
  // Single-track model. Blend parking geometry into axle forces at 4–8 m/s.
  const L=tune.wheelbase,front=L*.41,rear=L-front
- const steer=turn*(tune.steerAngle??.61)/(1+.008*speed*speed)
+ const steer=turn*(tune.steerAngle??.61)/(1+(tune.steerSpeed??arcade.steerSpeed)*speed*speed)
  const response=(!turn?19:b.steer*turn<0?15:9)*(tune.steerRate||1)
  const skid=clip(b.skid296||0,0,1)
  b.skid296=Math.max(0,skid-dt*.96)

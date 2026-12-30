@@ -133,4 +133,15 @@ test('the two arcade cars are tuned apart and hold their speed in a drift',()=>{
  assert.ok(silas.gripAssist>vetra.gripAssist,'Šilas R is more planted than Vėtra GT')
  // The handbrake is a drift tool, not a brake: it should not scrub speed away.
  assert.ok(vetra.handBrake<5.2&&silas.handBrake<5.2,'the handbrake keeps momentum')
+ // Both keep a usable lock at motorway speed instead of the near-locked feel
+ // the old speed-sensitive steering left at 90 km/h and above.
+ assert.ok(vetra.steerSpeed<.008&&silas.steerSpeed<.008,'both arcade cars keep more lock at speed')
+})
+
+test('a lower steerSpeed keeps a usable lock at motorway speed',()=>{
+ const base={mass:1200,power:150000,force:6000,maxSpeed:240/3.6,wheelbase:2.5,layout:'fwd',steerAngle:.6}
+ const lock=handling=>Math.abs(drive({...base,...handling},{throttle:1,steer:1,start:25,seconds:1.2}).steer)
+ const sharp=lock({steerSpeed:.0035})
+ const stock=lock({steerSpeed:.008})
+ assert.ok(sharp>stock*1.4,'the sharper lock keeps over 40% more steering angle at 90+ km/h')
 })
