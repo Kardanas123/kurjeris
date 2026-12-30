@@ -60,6 +60,7 @@
   $('phoneReturnConfirm').hidden = true
   if (!driving || panels.paused) return
   gamePhone.close()
+  if(pursuitHUD.blocked())return
   spawn()
   resetCam()
  }

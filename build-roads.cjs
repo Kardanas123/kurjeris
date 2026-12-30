@@ -34,7 +34,7 @@ for(const p of signs){
  if(o.k==='s')continue
  paths.push({u,v,o,s})
 }
-return {sites:lightSites.map(({p,link:{s,o},single})=>[...p,s.dx,s.dy,laneSet(o,single).list.includes('left')]),parking,roads:routes.filter(o=>o.k!=='s'&&o.width>=3&&!/^(private|no)$/.test(o.t.access)&&!/construction|pedestrian|steps|track/.test(o.t.highway)).map(o=>{
+return {buildings:types.h||[],sites:lightSites.map(({p,link:{s,o},single})=>[...p,s.dx,s.dy,laneSet(o,single).list.includes('left')]),parking,roads:routes.filter(o=>o.k!=='s'&&o.width>=3&&!/^(private|no)$/.test(o.t.access)&&!/construction|pedestrian|steps|track/.test(o.t.highway)).map(o=>{
  const sets={}
  for(const d of o.direction?[o.direction]:[-1,1]){
  const s=laneSet(o,d)
@@ -44,5 +44,6 @@ return {sites:lightSites.map(({p,link:{s,o},single})=>[...p,s.dx,s.dy,laneSet(o,
 }),lights:[...signalGaps],paths:paths.map(({u,v,o,s})=>[u,v,s.dx,s.dy,o.width/2+.92,lightSites.some(l=>Math.hypot(l.p[0]-u,l.p[1]-v)<27)])}
 `].join('\n'))()
 if(require.main===module)save('public/game/bays334.js',"const bays334=new Set("+JSON.stringify(graph.parking)+")\nif(typeof module!=='undefined'&&module.exports)module.exports=bays334\n");delete graph.parking
+Object.defineProperty(graph,'buildings',{enumerable:false})
 if(require.main===module)save('roads29.json',JSON.stringify(graph))
 module.exports=graph

@@ -36,10 +36,16 @@ const liveDrivers=(()=>{
     return
    }
    const msg=codec.unpack(raw);hud296.packet(e.data,msg.players?.length)
+   if('pursuit' in msg)pursuitHUD.receive(msg.pursuit)
+   if(msg.chaseStatus){panels.chaseStatus(msg.chaseStatus);return}
+   if(msg.pursuitFix&&car){
+    const [x,y]=msg.pursuitFix
+    Object.assign(car,{x,y,v:0,side:0,yaw:0});resetCam();world?.invalidate();return
+   }
    if(msg.vetraResult){panels.vetraResult(msg.vetraResult);return}
    if('saved' in msg){panels.saved(msg.saved);return}
    if(msg.player){
-    if(msg.id){socket.visual56=msg.visual56;socket.fast=msg.fast55;hud296.data.rtt=null;self=msg.id;backoff=1000;connected=true}
+    if(msg.id){pursuitHUD.receive(null);socket.visual56=msg.visual56;socket.fast=msg.fast55;hud296.data.rtt=null;self=msg.id;backoff=1000;connected=true}
     entry.updatePlayer(msg.player)
     return
    }
@@ -109,6 +115,7 @@ const liveDrivers=(()=>{
   connect()
  }
  function stop(){
+  pursuitHUD.receive(null)
   clearTimeout(retry)
   const socket=ws
   ws=null;connected=false;self=null;backoff=1000
