@@ -225,17 +225,21 @@ function patrol302(T,scene,height,texture,mist){
   for(const [id,u] of units)if(!list.some(p=>p[0]===id)){
    u.group.visible=false;pool.push(u);units.delete(id)
   }
-  for(const [id,x,z,a,responding,emergency,v,blocked,signal] of list){
+  for(const [id,x,z,a,responding,emergency,v,blocked,signal,roll=0,air=0] of list){
    if(police.count>=police.instanceMatrix.count)break
    if(!units.has(id)){
-    const u=pool.pop()||patrol();units.set(id,u);u.group.visible=true;u.group.position.set(x,0,z);u.group.rotation.y=a
+    const u=pool.pop()||patrol();units.set(id,u);u.group.visible=true;u.group.position.set(x,0,z);u.group.rotation.set(0,a,roll,'YXZ')
    }
    const {group:g,lights}=units.get(id),f=1-Math.exp(-dt*11),d=a-g.rotation.y
    g.position.x+=(x-g.position.x)*f;g.position.z+=(z-g.position.z)*f;g.position.y=height(g.position.x,g.position.z)+.05
-   g.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*f;g.updateMatrix()
+   const dr=roll-g.rotation.z
+   const tilt=g.rotation.z+Math.atan2(Math.sin(dr),Math.cos(dr))*f
+   g.rotation.set(0,g.rotation.y+Math.atan2(Math.sin(d),Math.cos(d))*f,tilt,'YXZ')
+   g.position.y+=air+.92*Math.abs(Math.sin(tilt))+.76*(1-Math.cos(tilt))
+   g.updateMatrix()
    for(const {light,side} of units.get(id).indicators)light.visible=(signal===2||signal===side)&&env.elapsed%.76<.38
    police.setMatrixAt(police.count++,g.matrix)
-   if(!panels.paused)vehicleImpact({x:g.position.x,z:g.position.z,i:1,angle:g.rotation.y,v},dt)
+   if(!panels.paused&&air<.9)vehicleImpact({x:g.position.x,z:g.position.z,i:1,angle:g.rotation.y,v},dt)
    lights.forEach(({bar,flash},i)=>{
     flash.visible=emergency&&(Math.floor(env.elapsed*9)%2)===i;bar.material.color.setHex(flash.visible?0x88ddff:0x073aa0)
    })

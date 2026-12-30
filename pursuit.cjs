@@ -64,6 +64,69 @@ function streetMap({roads=[],buildings=[]}){
  return {start,clear}
 }
 
+// Speeds in m/s, yaw and roll in radians. Integrate impacts independently
+// of steering so a sliding patrol cannot instantly turn back onto its route.
+function impact(u,closing,lateral){
+ if(u.disabled>0||closing<3)return
+ u.v*=clamp(1-closing/40,.18,.9)
+ u.slide=clamp(lateral*.42,-12,12)
+ u.spin=clamp(lateral*.09,-2.5,2.5)
+ u.disabled=clamp(closing*.025,.2,1.1)
+ if(closing>=24||Math.abs(lateral)>=15){
+  const launch=clamp(closing*.16,3.8,6.2)
+  u.flight=2*launch/9.81
+  u.duration=u.flight
+  u.direction=Math.sign(lateral)||1
+  u.disabled=u.flight+1.6
+ }
+}
+function coast(u,dt,streets){
+ u.disabled=Math.max(0,u.disabled-dt)
+ u.a+=u.spin*dt
+ const next=offset(offset(u,u.a,u.v*dt),u.a+Math.PI/2,u.slide*dt)
+ if(streets.clear(u,next))Object.assign(u,next)
+ else u.v=u.slide=0
+ u.v=Math.max(0,u.v-dt*(u.flight>0?2:10))
+ u.slide*=Math.exp(-dt*2)
+ u.spin*=Math.exp(-dt*1.6)
+ if(u.flight>0){
+  u.flight=Math.max(0,u.flight-dt)
+  const elapsed=u.duration-u.flight
+  u.air=4.905*elapsed*u.flight
+  u.roll=u.direction*2*Math.PI*elapsed/u.duration
+  if(!u.flight){u.roll=0;u.v*=.4}
+ }
+}
+function plan(h,p,dir,v,dt,streets){
+ const turn=dir-(h.heading??dir)
+ h.heading=dir
+ h.straight=Math.abs(Math.atan2(Math.sin(turn),Math.cos(turn)))>dt*.19?0:(h.straight||0)+dt
+ h.slow=v<7?(h.slow||0)+dt:0
+ const clearLane=sign=>{
+  const edge=offset(p,dir+Math.PI/2,sign*5)
+  const end=offset(edge,dir,14+v*1.4)
+  return streets.clear(p,edge)&&streets.clear(edge,end)&&streets.clear(end,offset(p,dir,14+v*1.4))
+ }
+ const ready=h.straight>2&&v>=8&&v<38&&h.distance<24
+ if(h.pass){
+  const u=h.pass.unit
+  if(!ready||u.disabled>0||h.age>h.pass.until||!streets.clear(u,p)||!clearLane(h.pass.sign)){
+   h.pass=null
+   h.retry=h.age+9
+  }
+ }else if(ready&&h.age>(h.retry||10)){
+  const u=h.units.find((b,i)=>i>0&&!b.disabled&&dist(b,p)<36&&streets.clear(b,p)&&Math.cos(b.a-dir)>.8)
+  if(!u)return
+  const side=(u.z-p.z)*Math.cos(dir)-(u.x-p.x)*Math.sin(dir)
+  for(const sign of [Math.sign(side)||1,-Math.sign(side)||-1]){
+   if(clearLane(sign)&&streets.clear(u,offset(p,dir+Math.PI/2,sign*5))){
+    h.pass={unit:u,sign,until:h.age+8}
+    break
+   }
+  }
+ }
+}
+
 module.exports=function pursuit(map){
  let streets,serial=0,round=0
  const targets=new Map()
@@ -105,56 +168,85 @@ module.exports=function pursuit(map){
   const along=(u.x-p.x)*Math.cos(dir)+(u.z-p.z)*Math.sin(dir)
   const side=(u.z-p.z)*Math.cos(dir)-(u.x-p.x)*Math.sin(dir)
   const visible=streets.clear(u,p)
-  const pass=i===1||i===4, flank=i===2||i===3
-  const sign=i===1||i===3?1:-1
-  // Stay wide until the rear bumper has cleared the target.
-  if(along>7)u.passed=true
-  if(along<0)u.passed=false
-  const wide=pass&&!u.passed
-  const lane=wide?5:flank?3.5:0
-  const ahead=pass?(wide?10:4.2):flank?0:i===5?-9:-3.9
-  let goal=p
+  if(u.disabled>0){coast(u,dt,streets);return}
+  const pass=h.pass?.unit===u?h.pass:null
+  const flank=h.slow>1.5&&h.units.length>=3&&h.distance<10&&(i===1||i===2)
+  if(pass&&along>9+v*.25)pass.merge=true
+  const lane=pass&&!pass.merge?pass.sign*5:flank?(i===1?3.6:-3.6):0
+  const ram=!h.pass&&!h.slow&&!i&&visible&&h.age>(h.cool||0)&&v>6&&v<32&&h.straight>1.5&&Math.abs(side)<2
+  const ahead=pass?(pass.merge?6:18+v*.3):flank?0:ram?-3:-5.2-v*.18-i*(7+v*.25)
+  let goal=offset(offset(p,dir,ahead),dir+Math.PI/2,lane)
   if(!visible)goal=h.trail.findLast(q=>streets.clear(u,q))||u
-  else if(v>2||i){
-   const q=offset(offset(p,dir,ahead),dir+Math.PI/2,sign*lane)
-   if(streets.clear(u,q)&&streets.clear(p,q))goal=q
-  }
-  const closing=pass&&!wide&&Math.abs(side)<1.9
+  else if(!streets.clear(u,goal)||!streets.clear(p,goal))goal=p
   const delta=ahead-along
-  const sprint=wide||d>24||(h.age+i*2)%7<3
-  const top=sprint?76:Math.max(46,v+3)
-  let wanted=Math.min(top,Math.max(0,v+delta*1.6))
-  if(!visible||Math.abs(side)>7||along>12||v<2)
-   wanted=Math.min(top,dist(u,goal)*2+v)
-  else if(closing)wanted=Math.max(0,v-9)
-  else if(!i&&along<0)wanted=Math.min(top,v+8)
-  // Steer towards a moving point so a parallel escort keeps its heading.
-  if(visible&&v>2&&along<12&&Math.abs(side)<=7){
-   const q=offset(goal,dir,Math.max(4,v*.29,2-delta))
+  const top=d>25||pass?73:Math.max(42,v+6)
+  let wanted=clamp(v+delta*1.15,0,top)
+  if(!visible||Math.abs(side-lane)>7||along>ahead+15)
+   wanted=Math.min(top,Math.sqrt(24*dist(u,goal)))
+  if(ram&&along<0)wanted=Math.max(wanted,v+5)
+  if(pass?.merge)wanted=Math.max(v-3,Math.min(wanted,v+2))
+  if(visible&&v>2&&along<ahead+15&&Math.abs(side-lane)<=7){
+   const q=offset(goal,dir,Math.max(4,v*.34,3-delta))
    if(streets.clear(u,q))goal=q
+  }
+  if(pass||(flank&&v>2)){
+   const approach=offset(offset(u,dir,Math.max(7,v*.55)),dir+Math.PI/2,lane-side)
+   if(visible&&streets.clear(u,approach)){
+    goal=approach
+    if(!pass?.merge)wanted=Math.min(wanted,v+(Math.abs(side)<3?1:flank?4:10))
+   }
+  }
+  // After an aborted pass, yield outside the player's path.
+  if(!pass&&!flank&&along>0&&v>5&&Math.cos(u.a-dir)>.4){
+   const exit=offset(offset(u,dir,12),dir+Math.PI/2,(Math.sign(side)||1)*5-side)
+   if(streets.clear(u,exit))goal=exit
+   wanted=Math.max(0,v-4)
+  }
+  // Brake behind a teammate instead of pushing the entire convoy forward.
+  for(const b of h.units)if(b!==u){
+   const gap=(b.x-u.x)*Math.cos(u.a)+(b.z-u.z)*Math.sin(u.a)
+   const lateral=(b.z-u.z)*Math.cos(u.a)-(b.x-u.x)*Math.sin(u.a)
+   if(gap>0&&gap<6+u.v*.45&&Math.abs(lateral)<2.4)
+    wanted=Math.min(wanted,Math.max(0,b.v*Math.cos(b.a-u.a)+(gap-6)*1.5))
   }
   const facing=Math.atan2(goal.z-u.z,goal.x-u.x)
   const turn=Math.atan2(Math.sin(facing-u.a),Math.cos(facing-u.a))
-  const limit=dt*clamp(28/(u.v+2),.85,4.6)
-  u.a+=clamp(turn,-limit,limit)
-  wanted*=clamp(1-Math.abs(turn)*.44,.05,1)
-  u.v+=clamp(wanted-u.v,-32*dt,15*dt)
+  const limit=Math.min(3.4,12/Math.max(1,u.v))
+  u.yaw+=(clamp(turn*3,-limit,limit)-(u.yaw||0))*(1-Math.exp(-dt*7))
+  u.a+=u.yaw*dt
+  wanted*=clamp(1-Math.abs(turn)*.55,.04,1)
+  u.v+=clamp(wanted-u.v,-13*dt,8*dt)
   const next=offset(u,u.a,u.v*dt)
-  if(!streets.clear(u,next)){u.v=0;return}
+  if(!streets.clear(u,next)){
+   impact(u,u.v,u.v*Math.sin(turn))
+   u.v=0
+   return
+  }
   // Swept contact in the player's frame, including a fast head-on pass.
   const x=along+Math.cos(u.a-dir)*u.v*dt
   const z=side+Math.sin(u.a-dir)*u.v*dt
   const t=clamp(-along/(x-along||.001),0,1)
   if(visible&&Math.min(Math.abs(along),Math.abs(x),Math.abs(along+t*(x-along)))<4.6&&
      Math.min(Math.abs(side),Math.abs(z))<2.25){
-   if(v>1&&h.age>=(h.cool||0)){
-    h.ram={id:(h.ram?.id||0)+1,retain:along>1 ? .42 : .78,push:-Math.sign(side)*Math.sign(speed)*Math.min(3,v*.22)}
-    h.cool=h.age+(along<0?2.6:1.2)
+   const relative=u.v*Math.cos(u.a-dir)-v
+   const lateral=u.v*Math.sin(u.a-dir)
+   const closing=Math.max(0,-Math.sign(along)*relative,-Math.sign(side)*lateral)
+   impact(u,closing,-lateral)
+   if(v>1&&closing>2&&h.age>=(h.cool||0)){
+    if(pass)h.pass.until=h.age
+    h.ram={id:(h.ram?.id||0)+1,retain:clamp(1-closing*.027,.5,.9),push:-Math.sign(side)*Math.sign(speed)*Math.min(3,v*.22)}
+    h.cool=h.age+7
    }
    if(dist(next,p)<d){u.v=Math.min(u.v,v);return}
   }
-  if(h.units.some(b=>b!==u&&dist(b,next)<3.1&&dist(b,next)<dist(b,u))){
-   u.v=Math.max(0,u.v-32*dt);return
+  for(const b of h.units){
+   if(b===u||dist(b,next)>=3.6||dist(b,next)>=dist(b,u)||b.air>.8)continue
+   const angle=Math.atan2(b.z-u.z,b.x-u.x)
+   const closing=u.v*Math.cos(u.a-angle)-b.v*Math.cos(b.a-angle)
+   impact(u,closing,closing*Math.sin(angle-u.a))
+   impact(b,closing,closing*Math.sin(b.a-angle))
+   u.v=Math.min(u.v,b.v)
+   return
   }
   Object.assign(u,next)
  }
@@ -179,17 +271,18 @@ module.exports=function pursuit(map){
    }
    if(h.units.length<6&&h.age>=h.next&&!h.away){
     const i=h.units.length
-    const angle=a+[Math.PI,2,-2,.6,-.6,Math.PI][i]
+    const angle=a+[Math.PI,2.85,-2.85,2.6,-2.6,Math.PI][i]
     const q=streets.start(p,angle,q=>[...targets.values()].some(t=>t.units.some(u=>dist(q,u)<8))||
      [...online.values()].some(t=>dist(q,point(t))<10))
     if(q){
-     h.units.push({...q,id:--serial,a:Math.atan2(p.z-q.z,p.x-q.x),v:Math.min(68,Math.abs(speed)+10)})
-     h.next=h.age+6+i*2
+     h.units.push({...q,id:--serial,yaw:0,a:Math.atan2(p.z-q.z,p.x-q.x),v:Math.min(68,Math.abs(speed)+10)})
+     h.next=h.age+8+i*2
     }else h.next=h.age+1
    }
+   plan(h,p,a+(speed<0?Math.PI:0),Math.abs(speed),dt,streets)
    h.units.forEach((u,i)=>drive(u,h,p,a,speed,dt,i))
-   h.distance=Math.min(999,...h.units.map(u=>dist(u,p)))
-   const near=h.units.filter(u=>dist(u,p)<7.5&&streets.clear(u,p)).length
+   h.distance=Math.min(999,...h.units.filter(u=>!u.disabled).map(u=>dist(u,p)))
+   const near=h.units.filter(u=>!u.disabled&&dist(u,p)<7.5&&streets.clear(u,p)).length
    let rate=0
    if(near&&dist(h.p,p)<1.5){
     if(Math.abs(speed)<1.8)rate=1
@@ -219,7 +312,7 @@ module.exports=function pursuit(map){
   }
   near.sort((a,b)=>a.rank-b.rank)
   for(const {u} of near.slice(0,18)){
-   out.patrols.push([u.id,+u.x.toFixed(2),+u.z.toFixed(2),+(Math.PI/2-u.a).toFixed(3),true,true,+u.v.toFixed(1),false,0])
+   out.patrols.push([u.id,+u.x.toFixed(2),+u.z.toFixed(2),+(Math.PI/2-u.a).toFixed(3),true,true,+u.v.toFixed(1),false,0,+(u.roll||0).toFixed(3),+(u.air||0).toFixed(2)])
   }
  }
  return {begin,accept,tick,packet}
