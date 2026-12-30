@@ -319,10 +319,10 @@ const grid=new Map()
    }
    function brake(x,z,player=false,extra=0,lead=0){
     let u=x-c.x,v=z-c.z,d=u*e.dx+v*e.dz
-    const pass=c.vetra?.pass
-    if(pass&&d>0){
+    const vetraPass=c.vetra?.pass
+    if(vetraPass&&d>0){
      const across=u*e.dz-v*e.dx
-     const laneAhead=(pass.returning?0:pass.shift)-pass.offset
+     const laneAhead=(vetraPass.returning?0:vetraPass.shift)-vetraPass.offset
      if(Math.abs(across-laneAhead)<2.35){
       room=Math.min(room,d-extra-5.8)
       const speed=player?player.v*(Math.cos(player.a)*e.dx+Math.sin(player.a)*e.dz):lead
