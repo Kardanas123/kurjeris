@@ -74,6 +74,22 @@ function mapControls296(map,getView,refresh,close,hover){
  window.addEventListener('blur',stop)
  $('zoom29').firstChild.onclick=()=>scale(1.6)
  $('zoom29').lastChild.onclick=()=>scale(1/1.6)
+ const visit=document.createElement('button')
+ visit.textContent='K75'
+ visit.title='Kniaudiškių g. 75'
+ visit.setAttribute('aria-label',visit.title)
+ visit.onclick=()=>{
+  stop()
+  target=[-2485,565]
+  const view=getView()
+  view.x=target[0];view.y=target[1];view.z=Math.min(5,W/160,H/140)
+  cityPlan295.zoom(refresh);refresh()
+  popup.textContent='Teleportuotis prie Kniaudiškių g. 75'
+  popup.hidden=false
+  popup.style.left=Math.max(6,(W-popup.offsetWidth)/2)+'px'
+  popup.style.top=H/2+'px'
+ }
+ $('zoom29').append(visit)
  popup.onclick=()=>{
   const [x,y]=target
   let angle=car.a
