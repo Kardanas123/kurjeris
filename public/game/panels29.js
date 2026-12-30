@@ -19,8 +19,6 @@ const panels=(()=>{
  const admin=document.createElement('button')
  admin.id='adminMenu29';admin.textContent='Admin menu';admin.hidden=true
  document.body.append(panel,map,admin)
- for(const name of ['tex','alt'])$('options29').append($(name).parentElement)
- $('options29').onchange=()=>world?.invalidate()
  for(const p of places)$('views29').add(new Option(p[0]))
  let view,hovered,dirty=false
  function pause(){

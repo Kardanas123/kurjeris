@@ -1,27 +1,17 @@
 let graphics34=2
 try{const q=localStorage.getItem('graphics34');if(['0','1','2'].includes(q))graphics34=+q}catch{}
 const options36={
- curbs:['Street Curbs','Prideda atskirus bordiūrus palei šaligatvius.'],
- road:['PBR Wet Asphalt','Lyjant sumažina asfalto šiurkštumą ir suteikia blizgesio.'],
- reflections:['Planar Reflections','Šlapiame kelyje rodo aplinkos atspindžius. Didina vaizdo plokštės apkrovą.'],
  bloom:['Emissive Bloom','Aplink ryškius žibintus sukuria švelnų švytėjimą.'],
- volume:['Volumetric Lighting','Naktį po gatvės žibintais matomi šviesos pluoštai.'],
  grade:['Warm Color Grading','Šilti saulės tonai ir švelnios vakaro spalvos, išlaikant tamsių vietų kontrastą.'],
  film:['ACES Filmic','Tolygiai sušvelnina ryškią šviesą ir išsaugo detales šviesiose vietose.'],
  mist:['Volumetric Fog','Žemumose kaupiasi švelni migla, stipresnė auštant ir lyjant.'],
- caustics:['Water Caustics','Saulė vandenyje piešia judančius šviesos raštus.'],
- rim:['Fresnel Rim Light','Išryškina slystančią šviesą lapų ir šlapio asfalto pakraščiuose.'],
- noise:['Procedural Noise','Suteikia žemei smulkių spalvos netolygumų.'],
- normals:['Asphalt Normal Mapping','Šviesa išryškina smulkius asfalto nelygumus.'],
- rough:['Roughness Map','Keičia šviesos sklaidą pagal kelio paviršiaus šiurkštumą.'],
  ao:['Ambient Occlusion','Patamsina vietas, kuriose paviršiai susiliečia.'],
- shadows:['Soft Shadows','Dinaminiai medžių, automobilių ir pastatų šešėliai šalia žaidėjo.'],
+ shadows:['Soft Shadows','Dinaminiai automobilių ir pastatų šešėliai šalia žaidėjo.'],
  spray:['Wheel Particles','Nuo padangų kyla vandens purslai arba dulkės.'],
  blur:['Motion Blur','Važiuojant greitai švelniai sulieja judančius vaizdo kraštus.'],
- wind:['Vegetation Wind','Vėjas judina medžių lajas. Per audrą judesiai stipresni.']
 }
 function preset36(level){
- return Object.fromEntries(Object.keys(options36).map(k=>[k,level===2||level===1&&['curbs','shadows','wind'].includes(k)]))
+ return Object.fromEntries(Object.keys(options36).map(k=>[k,level===2||level===1&&['shadows','spray'].includes(k)]))
 }
 const fx36=preset36(graphics34)
 try{
@@ -52,7 +42,7 @@ const hud296=(()=>{
   for(const k in checks)checks[k].checked=fx36[k]
  }
  function change(level,changes){
-  const rebuild=level!==graphics34||['noise','normals','rough','caustics','reflections'].some(k=>k in changes&&changes[k]!==fx36[k])||('road' in changes&&changes.road!==fx36.road)
+  const rebuild=level!==graphics34
   graphics34=level
   Object.assign(fx36,changes)
   syncOptions()

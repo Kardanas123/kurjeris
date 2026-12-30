@@ -1,96 +1,15 @@
-// Shared, deterministic linear height/roughness maps. No extra HTTP assets.
-const finish36=(()=>{
- const maps=new Map(),normalMaps=new Map()
- return (T,kind)=>{
-  if(!maps.has(kind)){
-   const canvas=document.createElement('canvas'),g=canvas.getContext('2d')
-   const n=canvas.width=canvas.height=256
-   let seed=127
-   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-   const image=g.createImageData(n,n)
-   for(let i=0;i<image.data.length;i+=4){
-    const v=120+random()*128
-    image.data.set([v,v,v,255],i)
-   }
-   g.putImageData(image,0,0)
-   const map=new T.CanvasTexture(canvas)
-   map.wrapS=map.wrapT=T.RepeatWrapping
-   map.repeat.setScalar(kind==='road'?22:1)
-   maps.set(kind,map)
-  }
-  const map=maps.get(kind)
-  if(kind==='road'&&fx36.normals&&!normalMaps.has(kind)){
-   const n=256,data=new Uint8Array(n*n*4),field=new Float32Array(n*n)
-   let seed=119
-   const index=(x,y)=>(x&255)+((y&255)<<8)
-   // Tileable multi-scale soil ridges, central differences in tangent space.
-   for(const step of [32,16,8,4,2]){
-    const values=Float32Array.from(field,()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296))
-    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-     const a=x-x%step,b=y-y%step,t=(x-a)/step,s=(y-b)/step
-     const row=k=>values[index(a,k)]*(1-t)+values[index(a+step,k)]*t
-     field[index(x,y)]+=(row(b)*(1-s)+row(b+step)*s)*Math.sqrt(step)
-    }
-   }
-   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-    const dx=field[index(x-1,y)]-field[index(x+1,y)],dy=field[index(x,y-1)]-field[index(x,y+1)]
-    const k=127/Math.hypot(dx,dy,2)
-    data.set([128+dx*k,128+dy*k,128+2*k,255],index(x,y)*4)
-   }
-   const tex=new T.DataTexture(data,n,n)
-   tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.setScalar(9)
-   tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;tex.needsUpdate=true
-   normalMaps.set(kind,tex)
-  }
-  const normalMap=fx36.normals?normalMaps.get(kind)||null:null
-  return {roughnessMap:fx36.rough?map:null,roughness:1,normalMap}
- }
-})()
-
-// Only cull visual objects, keeping physics and network simulation active.
 function behind39(x,z,margin){
  if(tour||entry.flying||!driving||panels.free)return false
  return (x-X)*Math.sin(azimuth)+(z-Y)*Math.cos(azimuth)>margin+Math.max(0,-car.v)*1.5
 }
 
-function streetVolume36(T){
- return new T.ShaderMaterial({
-  transparent:true,blending:T.AdditiveBlending,depthWrite:false,
-  uniforms:{density:{value:0}},
-  vertexShader:`
-   varying vec3 localPos,ray;
-   void main(){
-    localPos=position;
-    vec4 world=modelMatrix*instanceMatrix*vec4(position,1.);
-    ray=world.xyz-cameraPosition;
-    gl_Position=projectionMatrix*viewMatrix*world;
-   }`,
-  fragmentShader:`
-   varying vec3 localPos,ray;
-   uniform float density;
-   void main(){
-    vec3 dir=normalize(ray);
-    float sum=0.;
-    for(int i=0;i<9;i++){
-     vec3 p=localPos+dir*(float(i)+.5)*.78;
-     float f=(3.8-p.y)/7.6;
-     if(f>0. && f<1.){
-      float edge=length(p.xz)/(.15+f*3.25);
-      sum+=(1.-smoothstep(.05,1.,edge))*(1.-f)*smoothstep(.0,.11,f)*smoothstep(0.,.16,1.-f);
-     }
-    }
-    gl_FragColor=vec4(1.,.67,.32,density*sum*.046*(1.-smoothstep(42.,86.,length(ray))));
-   }`
- })
-}
-
-function visual36(T,renderer,scene,camera,shared,key){
+function visual36(T,renderer,scene,camera,key){
  // A single, texel-stabilized local sun map. Never refresh it for the mirror.
  const sun=key.shadow,sm=renderer.shadowMap
  sm.type=T.PCFSoftShadowMap;sm.autoUpdate=false
  sun.bias=-.00022;sun.normalBias=.055
  const basis=new T.Matrix4(),offset=new T.Vector3(),up=new T.Vector3(0,1,0)
- let lastSize=0,lastShadow=-Infinity,lastMirror=-Infinity
+ let lastSize=0,lastShadow=-Infinity
  function localShadow(day){
   const active=fx36.shadows&&day>.06&&!tour&&!entry.flying
   key.castShadow=sm.enabled=active
@@ -115,12 +34,9 @@ function visual36(T,renderer,scene,camera,shared,key){
    pos.add(offset);key.position.add(offset)
   }
  }
- const mirror=new T.PerspectiveCamera(),look=new T.Vector3(),size=new T.Vector2()
+ const size=new T.Vector2()
  camera.layers.enable(1)
- const waterPlane=new T.Plane(new T.Vector3(0,1,0),0),clipPlanes=[waterPlane]
- const projection=shared.mirrorMatrix={value:new T.Matrix4()}
- const reflection=shared.mirrorMap={value:null},amount=shared.mirrorAmount={value:0}
- let target,frame,glow,lastTime=0
+ let frame,glow,lastTime=0
  const hdr=renderer.capabilities.isWebGL2&&renderer.extensions.has('EXT_color_buffer_float')
  const stage=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,2)
  const prev=new T.Matrix4(),vp=new T.Matrix4()
@@ -208,37 +124,14 @@ function visual36(T,renderer,scene,camera,shared,key){
  const quad=new T.Mesh(new T.PlaneGeometry(2,2),bright)
  quad.frustumCulled=false;stage.add(quad)
  return (h,wet,night,day)=>{
-  amount.value=0
   const enabled=!tour&&!entry.flying
   const post=enabled&&(fx36.bloom||fx36.grade||fx36.ao||fx36.blur||fx36.film||fx36.mist)
   if(!post)history=false
-  const reflectRoad=enabled&&fx36.reflections&&wet>.06&&camera.position.y>h
   if(!post&&frame){frame.dispose();frame=null;uniforms.source.value=null}
   if((!post||!fx36.bloom)&&glow){glow.dispose();glow=null;uniforms.halo.value=null}
-  if(!reflectRoad&&target){target.dispose();target=null;reflection.value=null}
   renderer.getDrawingBufferSize(size)
   const w=size.x,hgt=size.y
   const now=performance.now(),delta=now-lastTime;lastTime=now
-  if(reflectRoad){
-   if(!target||now-lastMirror>=14){
-    lastMirror=now
-    target??=new T.WebGLRenderTarget(1,1)
-    target.setSize(Math.max(1,Math.min(512,Math.round(208*w/hgt))),208)
-    mirror.copy(camera);mirror.layers.set(0);mirror.far=Math.min(108,camera.far);mirror.updateProjectionMatrix()
-    mirror.position.y=2*h-camera.position.y
-    camera.getWorldDirection(look);look.y*=-1
-    mirror.up.set(0,1,0).applyQuaternion(camera.quaternion);mirror.up.y*=-1
-    mirror.lookAt(look.add(mirror.position));mirror.updateMatrixWorld()
-    projection.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse)
-    const saved=renderer.clippingPlanes
-    waterPlane.constant=.06-h
-    renderer.clippingPlanes=clipPlanes
-    renderer.setRenderTarget(target)
-    try{renderer.render(scene,mirror)}finally{renderer.clippingPlanes=saved}
-    reflection.value=target.texture
-   }
-   amount.value=Math.min(1,wet*2)
-  }
   localShadow(day)
   if(!post){renderer.setRenderTarget(null);renderer.render(scene,camera);return}
   frame??=new T.WebGLRenderTarget(w,hgt,{type:hdr?T.HalfFloatType:T.UnsignedByteType})

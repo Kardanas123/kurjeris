@@ -298,7 +298,7 @@ const BuildingsBuilder=(()=>{
   const mat=new T.MeshStandardMaterial({color:0xeaeae7,roughness:.93,side:T.DoubleSide})
   const faded=mat.clone();faded.transparent=true;faded.opacity=.18;faded.depthWrite=false
   const line=new T.LineBasicMaterial({color:0xbabbb9})
-  const siteMaterial=new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.82})
+
   const group=new T.Group(),active=new Map(),cells=new Map()
   scene.add(group)
   let k75=null,pending75=false,retry75=0
@@ -309,7 +309,7 @@ const BuildingsBuilder=(()=>{
    cells.get(key).push(o)
   }
   for(const o of types.h)add(o)
-  for(const o of autoservisasScenery())add(o)
+
   fetch('/data/panevezys_city.json').then(r=>r.json()).then(data=>{
    const [lat,lon]=data.center
    const convert=([x,z])=>TerrainBuilder.register(TerrainBuilder.project(lon+x/(111570*Math.cos(lat*Math.PI/180)),lat-z/111336))
@@ -328,7 +328,6 @@ const BuildingsBuilder=(()=>{
     const item={p,holes,path,a,b,d,e,id:rec.id,t:{...match?.t,...rec.t}}
     if(match){
      match.k75Site=isK75(match)
-     if(!match.t?.building&&match.apartment)item.t.building='apartments'
      Object.assign(match,item)
      if(holes.length)match.collisionPath=path
     }
@@ -365,15 +364,12 @@ const BuildingsBuilder=(()=>{
      let m=active.get(o)
      if(m&&custom&&k75&&!m.isK75){drop(o,m);m=null}
      if(m&&m.rev!==revision){drop(o,m);m=null}
-     const site=autoservisasData[o.autoservisas||o.p[0].join(',')]
-     if(m&&site&&m.amp!==mult){drop(o,m);m=null}
      if(!m){
-      m=custom&&k75?placeK75(T,o,k75):site?autoservisasModel(T,site,height,siteMaterial):build(T,o,mat,line)
-      if(site)m.userData=info(o.t)
-      m.rev=revision;m.amp=mult;m.base=m.material
+      m=custom&&k75?placeK75(T,o,k75):build(T,o,mat,line)
+      m.rev=revision;m.base=m.material
       active.set(o,m);group.add(m)
      }
-     if(!site)m.position.y=height((o.a+o.d)/2,(o.b+o.e)/2)
+     m.position.y=height((o.a+o.d)/2,(o.b+o.e)/2)
     }
     for(const [o,m] of active)if(!keep.has(o))drop(o,m)
    }

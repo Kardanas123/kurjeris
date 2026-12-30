@@ -1,60 +1,26 @@
-function streamGround(T,scene,height,renderer,shared){
- const rails=railings34(T,height)
+function streamGround(T,scene,height,renderer){
  const cached=new Map(),cellSize=60
  let lastCX=Infinity,lastCY=Infinity,oldTilt=-1,oldAngle=0,oldVelocity=0,oldRange=0,oldAspect=0,waiting=[],done=0,buildMs=0
  function remove(k,t){scene.remove(t);for(const child of t.children)child.dispose();t.geometry.dispose();t.material.map.dispose();t.material.map.image.width=1;t.material.dispose();cached.delete(k)}
  function clear(){for(let [k,t] of cached)remove(k,t);lastCX=Infinity;waiting=[]}
- let paintKatedros
- fetch('data/katedros-ortofoto.json').then(response=>{
-  if(!response.ok)throw Error(response.status)
-  return response.json()
- }).then(data=>{
-  if(data.version!==1||!Array.isArray(data.surfaces))throw Error('Invalid surface data')
-  const patches=data.surfaces.map(({kind,rings})=>{
-   if(!['green','paved'].includes(kind))throw Error('Invalid surface kind')
-   const path=new Path2D(),points=rings.flat()
-   for(const ring of rings){
-    path.moveTo(...ring[0])
-    for(const point of ring.slice(1))path.lineTo(...point)
-    path.closePath()
-   }
-   const xs=points.map(([x])=>x),zs=points.map(([,z])=>z)
-   return {kind,path,a:Math.min(...xs),b:Math.min(...zs),d:Math.max(...xs),e:Math.max(...zs)}
-  })
-  paintKatedros=(context,visible)=>{
-   for(const patch of patches){
-    if(!visible(patch))continue
-    // An image candidate is evidence of a surface change, not of asphalt.
-    context.fillStyle=patch.kind==='paved'?'#94876d55':'#647a414d'
-    context.fill(patch.path,'evenodd')
-   }
-  }
-  clear()
- }).catch(error=>console.warn('Katedros ortofoto data unavailable',error))
  function make({i,j,k}){
  const texSize=[320,448,576][graphics34]
  const began=performance.now()
  let x=i*cellSize,y=j*cellSize
  const paper=document.createElement('canvas');paper.width=paper.height=texSize
- paintGround(paper.getContext('2d',{alpha:false}),x+30,y+30,(texSize-4)/cellSize,texSize,texSize,1,paintKatedros)
+ paintGround(paper.getContext('2d',{alpha:false}),x+30,y+30,(texSize-4)/cellSize,texSize,texSize,1 )
  const texture=new T.CanvasTexture(paper);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=2
  texture.offset.set(2/texSize,2/texSize);texture.repeat.setScalar((texSize-4)/texSize)
- const depth=channel34(x,y),steps=depth?36:12
+ const steps=12
  const geometry=new T.PlaneGeometry(cellSize,cellSize,steps,steps);geometry.rotateX(-Math.PI/2)
  const pos=geometry.attributes.position
- const grass=depth?null:new Uint8Array(pos.count)
- if(grass)for(let n=0;n<pos.count;n++){
-  const u=x+30+pos.getX(n),v=y+30+pos.getZ(n)
-  grass[n]=survey(u,v)===4&&surface(u,v)===0
- }
  for(let n=0;n<pos.count;n++){
   const u=x+30+pos.getX(n),v=y+30+pos.getZ(n)
-  const ripple=meadowHeight42(grass,n,steps+1,u,v)
-  pos.setY(n,height(u,v)+ripple-(depth?depth(u,v):0))
+  pos.setY(n,height(u,v))
  }
  geometry.computeVertexNormals()
- let obj=new T.Mesh(geometry,wetAsphalt(T,texture,shared));obj.position.set(x+30,0,y+30);obj.receiveShadow=true
- obj.layers.set(1);rails(obj,x,y);scene.add(obj);cached.set(k,obj);renderer.initTexture(texture);done++;buildMs+=performance.now()-began
+ let obj=new T.Mesh(geometry,new T.MeshLambertMaterial({map:texture}));obj.position.set(x+30,0,y+30);obj.receiveShadow=true
+ obj.layers.set(1);scene.add(obj);cached.set(k,obj);renderer.initTexture(texture);done++;buildMs+=performance.now()-began
  }
  function ensure(aspect){
  const follow=-Math.PI/2-azimuth
@@ -84,13 +50,4 @@ function streamGround(T,scene,height,renderer,shared){
  if(waiting.length){const cold=!cached.size,start=performance.now();do{make(waiting.shift())}while(waiting[0]?.urgent&&(cold&&performance.now()-start<6))}
  }
  return {ensure,clear,stats:()=>[cached.size,done,waiting.length,+buildMs.toFixed(2)]}
-}
-// Keep tile borders and the one-ring around non-grass samples at ground level.
-function meadowHeight42(mask,n,stride,x,z){
- if(!mask||n<stride||n>=mask.length-stride||n%stride===0||n%stride===stride-1)return 0
- for(let row=n-stride;row<=n+stride;row+=stride){
-  if(!mask[row-1]||!mask[row]||!mask[row+1])return 0
- }
- const broad=Math.sin(.107*x+.064*z)*Math.cos(.123*z-.039*x)
- return .14+.34*broad+.095*Math.sin(.231*x-.167*z)
 }

@@ -1,3 +1,4 @@
+const compact32=matchMedia('(pointer:coarse)').matches
 function makeWorld(){
  const T=THREE,renderer=new T.WebGLRenderer({canvas:$('scene'),antialias:false,powerPreference:"high-performance",alpha:false})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(48,1,.25,40000)
@@ -63,7 +64,7 @@ function makeWorld(){
  const shadow=new T.Mesh(cube,new T.MeshBasicMaterial({color:0x14203a,transparent:true,opacity:.37,depthWrite:false}))
  shadow.scale.set(4.58,.015,1.9);shadow.position.set(0,.045,0);van.add(shadow)
  const beacon=new T.Mesh(new T.RingGeometry(.72,1,40),new T.MeshBasicMaterial({color:0xff9a0b,side:T.DoubleSide,depthTest:false}));beacon.rotation.x=-Math.PI/2;beacon.renderOrder=10;scene.add(beacon)
- let cx=Infinity,cy=Infinity,size=0,mult=1,oldReady=false
+ let cx=Infinity,cy=Infinity,size=0,mult=1
  function height(x,y){return (elev(x,y)-52)*mult}
  const osmCity=BuildingsBuilder.mount(T,scene,height)
  if(typeof cityCarBatches==='function')cityCarBatches(T,body,tires)
@@ -72,15 +73,15 @@ function makeWorld(){
 
  tail.name='brake56';front299.name='front56'
  const onlineCars=liveDrivers.world(T,scene,height,van,paint,skin33)
- const shared={...skyField(T),optics40:{value:new T.Vector2()}},signals=traffic17(T,scene,height),moving=cityTraffic(T,scene,height);let shadeAt=-100,ratio=0,shadowTour=null
+ const signals=traffic17(T,scene,height),moving=cityTraffic(T,scene,height);let shadeAt=-100,ratio=0,shadowTour=null
  const environment37=lighting37(T,renderer,scene,key,height)
- const draw36=visual36(T,renderer,scene,camera,shared,key)
+ const draw36=visual36(T,renderer,scene,camera,key)
  let mainStats
- const climate=atmosphere(T,scene,van,key,sky,renderer,body,front299),stream=streamGround(T,scene,height,renderer,shared);let switching=false;const squareSet=squareFabric(T,scene,height);const updateTrees=treesFor(scene,T,height);const houses=osmCity.show;function bake(side,amp){
+ const climate=atmosphere(T,scene,van,key,sky,renderer,body,front299),stream=streamGround(T,scene,height,renderer);let switching=false;const houses=osmCity.show;function bake(side,amp){
  if(ground.width===1)ground.width=ground.height=Math.min([1536,2048,2560][graphics34],renderer.capabilities.maxTextureSize);size=side;mult=amp
  cx=side>=13200?-1800:Math.round(X/15)*15;cy=side>=13200?0:Math.round(Y/15)*15
  paintGround(ctx,cx,cy,ground.width/side,ground.width,ground.width,1)
- tex.needsUpdate=true;oldReady=ready
+ tex.needsUpdate=true
  const pos=geo.attributes.position
  for(let j=0;j<=256;j++)for(let i=0;i<=256;i++){
  let x=cx+side*(i/256-.5),y=cy+side*(j/256-.5)
@@ -90,7 +91,7 @@ function makeWorld(){
  }
  function show(){
  const aspect=W/H,dist=tour?range*Math.min(1.38,Math.max(1,1.28/aspect)):range
- if(tour!==switching||oldReady!==ready){stream.clear();switching=tour;oldReady=ready;size=0}
+ if(tour!==switching){stream.clear();switching=tour;size=0}
  mesh.visible=tour||entry.flying
  if(entry.flying&&!size)bake(820,1)
  mesh.position.y=tour?0:-.24
@@ -127,20 +128,16 @@ function makeWorld(){
  beacon.visible=!tour&&dist>110;beacon.position.copy(van.position);beacon.scale.setScalar(dist*.014)
  climate(x,h,y)
  const focus=tour||panels.free?{x,y,v:0}:car
- squareSet(mult,dist,focus);houses(camera,focus,dist,mult,osmCity.update(focus,dist));updateTrees(dist,focus);signals(focus);moving(focus,onlineCars())
+ houses(camera,focus,dist,mult,osmCity.update(focus,dist));signals(focus);moving(focus,onlineCars())
  const mist=tour?0:env.mist,now=env.elapsed,day=tour?1:env.day
  const phase=tour?.85:(env.minutes-360)*Math.PI/720
  scene.fog.near=entry.flying?dist*.65:1e5
  scene.fog.far=entry.flying?dist*2.7:2e5
  if(scene.background.isColor)scene.background.copy(scene.fog.color)
- shared.optics40.value.set(+fx36.caustics,+fx36.rim)
- shared.climate17.value.set(now,env.cloud,env.water,day)
- shared.skyTint.value.copy(scene.fog.color)
  if(shadowTour!==tour||now<shadeAt||now-shadeAt>(compact32?.12:.058)||Math.hypot(x-key.target.position.x,y-key.target.position.z)>4){
  shadowTour=tour;shadeAt=now
  let dx=128*Math.cos(phase),dy=55+Math.max(0,Math.sin(phase))*125,dz=73
  key.position.set(x+dx,h+dy,y+dz);key.target.position.set(x,h,y)
- shared.sunVec.value.set(dx,dy,dz).normalize()
 
  }
  environment37(b,day,env.water,now)
@@ -211,8 +208,7 @@ function toggleDrive(){if(driving)return;stopTour();
  else{world?.release();cancelAnimationFrame(frame);$("scene").hidden=true;[X,Y,z,sel]=oldView;draw()}
 }
 $('drive').onclick=$('exit').onclick=toggleDrive
-$('alt').onchange=()=>{$('legend').hidden=!$('alt').checked;draw()}
-c.addEventListener('pointermove',e=>{if(!driving){let x=X+(e.clientX-W/2)/z,y=Y+(e.clientY-H/2)/z;$('spot').textContent=x>=-8400&&x<=4800&&y>=-5100&&y<=5100?'≈ '+surveyElevation43(x,y).toFixed(1)+' m · '+(['OSM / papildyta', 'Asfaltas','Kieta danga','Kita danga','Želdynai'][survey(x,y)]):'Už modelio ribų'}})
+c.addEventListener('pointermove',e=>{if(!driving){let x=X+(e.clientX-W/2)/z,y=Y+(e.clientY-H/2)/z;$('spot').textContent=x>=-8400&&x<=4800&&y>=-5100&&y<=5100?'≈ '+surveyElevation43(x,y).toFixed(1)+' m':'Už modelio ribų'}})
 addEventListener('keydown',e=>{if(!driving||!entry.active||e.code==='Tab'||$('phone')?.hidden===false)return;e.preventDefault();if(tour&&['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown'].includes(e.code))stopTour();if(tour&&e.code=='ArrowRight')viewPlace(spotIndex+1);if(tour&&e.code=='ArrowLeft')viewPlace(spotIndex-1);if(e.code==='KeyH'&&!e.repeat&&!tour){allowSound();liveDrivers.send({horn:true});horn(true)};if(e.code=='Escape'){if(tour)stopTour()}
  else if(!tour&&!e.repeat&&e.code==='KeyR'){allowSound();radioToggle()}
  else if(!tour&&!e.repeat&&(e.code==='KeyQ'||e.code==='KeyE')){allowSound();setIndicator(e.code==='KeyQ'?-1:1)}

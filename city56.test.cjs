@@ -59,3 +59,17 @@ test('city-wide phase separation and all-red pedestrian interval',()=>{
   }
  }
 })
+
+test('lane offsets meet at the same vertex on a 90 degree bend',()=>{
+ const a={dx:1,dy:0,l:20},b={dx:0,dy:1,l:20}
+ for(const offset of [-3,3]){
+  const d=roads.joinShift(a,b,offset)
+  assert.deepEqual([-d,offset],[-offset,d])
+ }
+})
+test('the game loads the vector city without retired surface assets',()=>{
+ const page=fs.readFileSync(__dirname+'/public/index.html','utf8')
+ for(const [,file] of page.matchAll(/<script defer[^>]*src="(game\/[^"?]+)/g))
+  assert.ok(fs.existsSync(__dirname+'/public/'+file),file)
+ assert.doesNotMatch(page,/surveyData|residential56|textures\/photos|materials\.js|landscape\.js/)
+})

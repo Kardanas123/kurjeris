@@ -136,3 +136,6 @@ const entry=(()=>{
   get flying(){return flight>0}
  }
 })()
+
+// All city surfaces are rendered from vector data. No texture download gate.
+addEventListener('DOMContentLoaded',()=>{draw();entry.loaded()},{once:true})
