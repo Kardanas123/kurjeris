@@ -1,5 +1,6 @@
 // Kniaudiškių block: first survey vertex, oriented centre, heading, length, width (metres).
 // Three street-side buildings, six rows (including stepped pairs), three south buildings.
+const extraApartment75={x:-1602.95,z:23.15,angle:Math.atan2(13.5,88.1),length:Math.hypot(88.1,13.5),width:Math.hypot(2,13)}
 const kniaudiskiai75=new Map([
  [-2659.9,475.1,-2644.8,483.45,0.14583,32.38,12.13],
  [-2551.8,488.8,-2536.38,496.3,0.12016,32.53,11.19],
@@ -18,6 +19,9 @@ const kniaudiskiai75=new Map([
  [-2468.8,622.4,-2443.94,631.4,0.13588,51.69,11.3]
 ].map(([a,b,x,z,angle,length,width])=>[a+','+b,{x,z,angle,length,width,original:a===-2476.1}]))
 function isK75(o){
+ if(o.k75Site)return o.k75Site
+ if(o.id==='w188172612')return kniaudiskiai75.get('-2476.1,606.6')
+ if(o.p?.length&&Math.abs((o.a+o.d)/2-extraApartment75.x)<2&&Math.abs((o.b+o.e)/2-extraApartment75.z)<2&&Math.abs(o.d-o.a-90.1)<3&&Math.abs(o.e-o.b-26.5)<3)return extraApartment75
  // Service yard meshes have bounds but no survey polygon.
  if(!o.p?.length||o.a> -2370||o.d< -2700||o.b>650||o.e<470)return
  const direct=kniaudiskiai75.get(o.p[0].join(','))
@@ -35,12 +39,21 @@ function loadK75(T){
  return cachedK75??=readK75(T).catch(error=>{cachedK75=null;throw error})
 }
 async function readK75(T){
- const response=await fetch('/game/Kniaudiskiu75.glb?v=965e063e',{
-  cache:'no-cache',signal:globalThis.AbortSignal?.timeout?.(20000)
+ async function request(fallback){
+  const file=fallback?'Kniaudiskiu75.data.js':'Kniaudiskiu75.glb'
+  const response=await fetch('game/'+file+'?v=965e063e',{
+   cache:'no-cache',signal:globalThis.AbortSignal?.timeout?.(fallback?20000:8000)
+  })
+  if(!response.ok)throw Error(file+' '+response.status)
+  const data=fallback?Uint8Array.from(atob(await response.json()),c=>c.charCodeAt(0)).buffer:await response.arrayBuffer()
+  const header=new DataView(data)
+  if(data.byteLength<28||header.getUint32(0,true)!==0x46546c67||header.getUint32(4,true)!==2||header.getUint32(8,true)!==data.byteLength)throw Error('Invalid GLB: '+file)
+  return {data,header}
+ }
+ const {data,header}=await request(false).catch(error=>{
+  console.warn('K75 GLB fallback',error)
+  return request(true)
  })
- if(!response.ok)throw Error('Kniaudiskiu75.glb '+response.status)
- const data=await response.arrayBuffer(),header=new DataView(data)
- if(header.getUint32(0,true)!==0x46546c67||header.getUint32(4,true)!==2)throw Error('Expected GLB 2')
  const size=header.getUint32(12,true),offset=28+size
  const doc=JSON.parse(new TextDecoder().decode(new Uint8Array(data,20,size)))
  const parts=doc.meshes[0].primitives
@@ -80,7 +93,7 @@ async function readK75(T){
    }finally{URL.revokeObjectURL(url)}
   }
   const map=new T.Texture(image)
-  map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.needsUpdate=true
+  map.wrapS=map.wrapT=T.RepeatWrapping;map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.needsUpdate=true
   return new T.MeshStandardMaterial({name:m.name,map,roughness:p.roughnessFactor,metalness:p.metallicFactor,side:T.DoubleSide})
  }))
  return {geometry,materials}
@@ -227,6 +240,7 @@ const BuildingsBuilder=(()=>{
     for(const ring of [p,...holes]){path.moveTo(...ring[0]);for(const pt of ring)path.lineTo(...pt);path.closePath()}
     const item={p,holes,path,a,b,d,e,id:rec.id,t:{...match?.t,...rec.t}}
     if(match){
+     match.k75Site=isK75(match)
      if(!match.t?.building&&match.apartment)item.t.building='apartments'
      Object.assign(match,item)
      if(holes.length)match.collisionPath=path
