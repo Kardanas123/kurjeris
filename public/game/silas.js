@@ -25,58 +25,102 @@ function silasDrivetrain(state,speed,throttle,grip){
  return Math.min(adhesion,demand)
 }
 
-// Two firing pulses per revolution for a four-stroke inline four. The high
-// cam opens a separate upper-harmonic voice without changing engine speed.
+// Reference speeds measured from the exhaust pulse rates in the source clips.
+const silasSamples=[
+ ['idle',1470],['low',4320],['vtec',6320],['pop',0]
+]
+const silasBanks=new WeakMap()
+function silasSoundBank(ac,t){
+ let bank=silasBanks.get(ac)
+ if(!bank){bank={retry:0};silasBanks.set(ac,bank)}
+ if(!bank.buffers&&!bank.loading&&t>=bank.retry){
+  bank.loading=true
+  Promise.all(silasSamples.map(async([name])=>{
+   const url='game/Silas-'+name+'.wav'
+   const response=await fetch(url,{signal:AbortSignal.timeout(10000)})
+   if(!response.ok)throw Error(url+' '+response.status)
+   return ac.decodeAudioData(await response.arrayBuffer())
+  })).then(buffers=>{bank.buffers=buffers}).catch(error=>{
+   bank.retry=ac.currentTime+5
+   console.warn('Šilas R audio failed to load',error)
+  }).finally(()=>{bank.loading=false})
+ }
+ return bank.buffers
+}
+
+function silasSampleVoice(ac,bus,buffers){
+ const out=ac.createGain(),pan=ac.createStereoPanner(),filter=ac.createBiquadFilter()
+ out.gain.value=0
+ filter.type='lowpass';filter.Q.value=.4
+ filter.connect(out).connect(pan).connect(bus)
+ const loops=buffers.slice(0,3).map(buffer=>{
+  const src=ac.createBufferSource(),gain=ac.createGain()
+  src.buffer=buffer;src.loop=true
+  gain.gain.value=0
+  src.connect(gain).connect(filter)
+  src.start()
+  return {src,gain}
+ })
+ loops[2].src.onended=()=>{
+  for(const {src,gain} of loops){src.disconnect();gain.disconnect()}
+  filter.disconnect();out.disconnect();pan.disconnect()
+ }
+ return {out,pan,filter,loops,pop:buffers[3]}
+}
+
 function silasAudio(){
- let voice,previousLoad=0,lastTime=-Infinity,lastPop=-Infinity,lastId
+ let voice,previousLoad=0,lastTime=-Infinity,lastPop=-Infinity,lastId,lastDistance=0,onCam=false
  const remote={}
  return function update(ac,bus,t,vehicle,listener,local=false){
   const distance=vehicle&&!local?Math.hypot(vehicle.x-listener.x,vehicle.z-listener.y):0
   if(!vehicle||distance>90){
    if(voice){
-    voice.out.gain.setTargetAtTime(0,t,.02)
-    for(const src of voice.sources)src.stop(t+.12)
+    voice.out.gain.setTargetAtTime(0,t,.024)
+    for(const {src} of voice.loops)src.stop(t+.15)
     voice=null
    }
    lastTime=-Infinity
    return
   }
-  const fresh=t-lastTime>.35||lastId!==vehicle.id
-  if(fresh){remote.gear=1;previousLoad=0;lastPop=-Infinity}
+  if(!voice){
+   const buffers=silasSoundBank(ac,t)
+   if(!buffers)return
+   voice=silasSampleVoice(ac,bus,buffers)
+  }
+  const elapsed=t-lastTime,fresh=elapsed>.35||lastId!==vehicle.id
+  if(fresh){remote.gear=1;previousLoad=0;lastPop=-Infinity;onCam=false}
   const speed=Math.abs(vehicle.v)
-  const load=local?Math.max(0,Math.abs(vehicle.throttle||0)):
-   fresh?.25:clip(.24+(speed-remote.speed)/Math.max(.025,t-lastTime)*.22,0,1)
+  const load=local?clip(Math.abs(vehicle.throttle||0),0,1):
+   fresh?.25:clip(.24+(speed-remote.speed)/Math.max(.025,elapsed)*.22,0,1)
   if(!local)silasDrivetrain(remote,speed,load,.9)
   const rpm=(local?vehicle.rpm:remote.rpm)||950
-  const onCam=rpm>=silasHandling.vtecRpm
-  if(!voice){
-   const out=ac.createGain(),pan=ac.createStereoPanner()
-   out.gain.value=0;out.connect(pan).connect(bus)
-   const sources=[],gains=[]
-   for(const harmonics of [[0,1,.41,.26,.12,.08,.04],[0,.28,.84,.42,.67,.40,.29,.32,.19,.16,.13]]){
-    const src=ac.createOscillator(),gain=ac.createGain()
-    src.setPeriodicWave(ac.createPeriodicWave(new Float32Array(harmonics.length),Float32Array.from(harmonics)))
-    gain.gain.value=0;src.connect(gain).connect(out);src.start()
-    sources.push(src);gains.push(gain)
-   }
-   const nodes=[...gains,out,pan]
-   sources[1].onended=()=>{for(const n of [...sources,...nodes])n.disconnect()}
-   voice={out,pan,sources,gains}
-  }
-  const firing=rpm/30
-  voice.sources[0].frequency.setTargetAtTime(firing,t,.035)
-  voice.sources[1].frequency.setTargetAtTime(firing*2,t,.035)
-  voice.gains[0].gain.setTargetAtTime(.12+.15*load,t,.025)
-  voice.gains[1].gain.setTargetAtTime((onCam?.69:.037)*(.25+.75*load),t,.022)
-  const level=local?.76:(1-distance/90)/(1+distance/14)*.76
+  onCam=rpm>=(onCam?silasHandling.vtecRpm-120:silasHandling.vtecRpm)
+  const idle=1-clip((rpm-1550)/1550,0,1)
+  const mix=[Math.sqrt(idle),onCam?0:Math.sqrt(1-idle),onCam?1.26:0]
+  const relativeSpeed=local||fresh?0:(distance-lastDistance)/Math.max(.025,elapsed)
+  const doppler=343/(343+clip(relativeSpeed,-56,56))
+  const exhaust=.21+.57*load
+  voice.loops.forEach(({src,gain},i)=>{
+   src.playbackRate.setTargetAtTime(clip(rpm/silasSamples[i][1],.46,2.2)*doppler,t,.043)
+   gain.gain.setTargetAtTime(mix[i]*exhaust,t,i===0?.065:.032)
+  })
+  const cutoff=(1350+rpm*.28+load*1950+(onCam?load*1600:0))/(1+distance/48)
+  voice.filter.frequency.setTargetAtTime(cutoff,t,.055)
+  const level=local?.86:(1-distance/90)/(1+distance/14)*.76
   voice.out.gain.setTargetAtTime(level,t,.035)
   const side=local?0:((vehicle.z-listener.y)*Math.cos(listener.a)-(vehicle.x-listener.x)*Math.sin(listener.a))
   voice.pan.pan.setTargetAtTime(clip(side/Math.max(5,distance),-.95,.95),t,.06)
   if(!fresh&&previousLoad>.60&&load<.18&&rpm>3300&&t-lastPop>.48){
-   playVetraPop(ac,voice.out,t+.034,.56,1.7)
-   playVetraPop(ac,voice.out,t+.113,.35,1.95)
+   for(const [delay,gain,rate] of [[.027,.34,1.08],[.106,.23,1.22]]){
+    const src=ac.createBufferSource(),level=ac.createGain()
+    src.buffer=voice.pop;src.playbackRate.value=rate*doppler
+    level.gain.value=gain
+    src.connect(level).connect(voice.out)
+    src.onended=()=>{src.disconnect();level.disconnect()}
+    src.start(t+delay)
+   }
    lastPop=t
   }
-  previousLoad=load;lastTime=t;lastId=vehicle.id;remote.speed=speed
+  previousLoad=load;lastTime=t;lastId=vehicle.id;lastDistance=distance;remote.speed=speed
  }
 }
