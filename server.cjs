@@ -132,6 +132,18 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
     }
     if(ws.readyState===1)ws.send(JSON.stringify({saved:ok}))
   }
+  const chase=require('./pursuit.cjs')(require('./build-roads.cjs'))
+  async function chaseAll(ws){
+    const reply=status=>{if(ws.readyState===1)ws.send(JSON.stringify({chaseStatus:status}))}
+    if(ws.adminPending)return reply('busy')
+    ws.adminPending=true
+    try{
+      const drivers=[...hub.clients].filter(s=>s.readyState===1&&s.pos&&Date.now()-s.last<2500)
+      if(!await accounts.logPursuit(ws.sessionKey,{drivers:drivers.length}))return reply('denied')
+      if(ws.readyState!==1)return
+      reply(chase.begin(drivers,Date.now())?'started':'empty')
+    }catch{reply('error')}finally{ws.adminPending=false}
+  }
   async function summonVetra(ws){
     const reply=status=>{
       if(ws.readyState===1)ws.send(JSON.stringify({vetraResult:status}))
@@ -170,6 +182,7 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
         void adminCommand(ws,p.setWorld)
         return
       }
+      if(p?.chaseAll===true){void chaseAll(ws);return}
       if(p?.summonVetra===true){
         void summonVetra(ws)
         return
@@ -200,13 +213,14 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       if(p!==null && (!Array.isArray(p)||p.length!==5||!p.every(Number.isFinite)||
          Math.max(Math.abs(p[0]),Math.abs(p[1]))>50000||Math.abs(p[2])>1e5||
          Math.abs(p[3])>100||![-1,0,1].includes(p[4])))return ws.terminate()
+      if(!chase.accept(ws,p,Date.now()))return
       if(ws.pos&&Date.now()-ws.last<250){ws.recent=ws.pos;ws.recentAt=ws.last}
       ws.pos=p
       ws.last=Date.now()
     })
   })
   const collide=require("./contact.cjs")()
-  let simulate=true
+  let simulate=true,chaseTime=Date.now()
   const timer=setInterval(()=>{
     const players=[]
     for(const ws of hub.clients){
@@ -216,7 +230,12 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       else if(ws.readyState===1&&ws.pos&&age<2500)players.push([ws.id,...ws.pos,ws.player.nickname,ws.vehicle??0,...(ws.color56===undefined?[]:[ws.color56,ws.flags56])])
     }
     // Deliver changed player positions between the 60 ms physics ticks.
-    if(simulate)collide(hub.clients,Date.now())
+    if(simulate){
+      const now=Date.now()
+      collide(hub.clients,now)
+      chase.tick(hub.clients,now,Math.max(0,Math.min(.14,(now-chaseTime)/1000)))
+      chaseTime=now
+    }
     const snapshot=simulate?world.tick(players):null
     simulate=!simulate
     if(!snapshot&&players.length<2)return
@@ -224,6 +243,7 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
     for(const ws of hub.clients)if(ws.readyState===1&&ws.bufferedAmount<8192){
       if(!snapshot&&ws.lastRoster===roster)continue
       const packet=snapshot?snapshot(ws):{}
+      if(snapshot)chase.packet(ws,packet)
       if(!ws.radioAt||Date.now()-ws.radioAt>=10000)packet.radioMs=ws.radioAt=Date.now()
       if(ws.lastRoster!==roster||Date.now()-ws.rosterTime>=1000){
         packet.players=players;ws.lastRoster=roster;ws.rosterTime=Date.now()

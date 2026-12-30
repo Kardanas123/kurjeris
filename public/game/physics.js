@@ -41,9 +41,9 @@ function step(dt, tiltTurn=0){
  // Keep the service brake decisive at city speeds while preserving the
  // reduced grip on wet roads and loose surfaces.
  const pedalBraking=grip*(road?18:15)*(tune.brakeScale||1)
- const decel=(road?.15:1.04)+(brake?pedalBraking:hand?grip*5.2:gas?0:.46)
+ const decel=(road?.15:.52)+(brake?pedalBraking:hand?grip*5.2:gas?0:.46)
  v=Math.sign(v)*Math.max(0,Math.abs(v)-decel*dt)
- v=clip(v,-8,road?(tune.maxSpeed??46):Math.max(9,Math.abs(b.v)-3*dt))
+ v=clip(v,-8,road?(tune.maxSpeed??46):Math.max(17,Math.abs(b.v)-1.15*dt))
  if(b.burnout)v=0
  const speed=Math.abs(v),sliding=hand&&speed>4
 

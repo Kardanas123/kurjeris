@@ -195,7 +195,7 @@ function siren298(){
 }
 function patrol302(T,scene,height,texture,mist){
  const units=new Map(),pool=[],siren=siren298()
- const police=new T.InstancedMesh(sedan298(T),new T.MeshPhongMaterial({map:patrolPaint(T),shininess:38,vertexColors:true,side:T.DoubleSide}),6)
+ const police=new T.InstancedMesh(sedan298(T),new T.MeshPhongMaterial({map:patrolPaint(T),shininess:38,vertexColors:true,side:T.DoubleSide}),32)
  police.castShadow=true;police.frustumCulled=false;police.count=0;scene.add(police)
  const lamp=new T.BoxGeometry(.61,.069,.203)
  function patrol(){
@@ -220,11 +220,13 @@ function patrol302(T,scene,height,texture,mist){
  return dt=>{
   police.count=0
   const list=citySync.patrols||[]
-  siren(list)
+  // Limit simultaneous sirens at crowded intersections.
+  siren(list.filter(q=>q[4]).sort((a,b)=>Math.hypot(a[1]-car.x,a[2]-car.y)-Math.hypot(b[1]-car.x,b[2]-car.y)).slice(0,4))
   for(const [id,u] of units)if(!list.some(p=>p[0]===id)){
    u.group.visible=false;pool.push(u);units.delete(id)
   }
   for(const [id,x,z,a,responding,emergency,v,blocked,signal] of list){
+   if(police.count>=police.instanceMatrix.count)break
    if(!units.has(id)){
     const u=pool.pop()||patrol();units.set(id,u);u.group.visible=true;u.group.position.set(x,0,z);u.group.rotation.y=a
    }

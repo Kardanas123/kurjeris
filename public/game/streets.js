@@ -129,6 +129,7 @@ function surface(x,y,collision=false){
 }
 let driving=false,car,keys={},last=0,frame,oldView,focusX=0,focusY=0
 function spawn(sel=oldView?.[3]){
+ if(typeof pursuitHUD!=='undefined'&&pursuitHUD.blocked())return
  let x=1814,y=832,a=2.50
  if(sel){
  let o=roads.get(sel).slice().sort((a,b)=>Math.hypot(b.d-b.a,b.e-b.b)-Math.hypot(a.d-a.a,a.e-a.b))[0],p=o.p

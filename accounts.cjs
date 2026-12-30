@@ -218,6 +218,7 @@ function createAccounts({env = process.env, db = createPool(env)} = {}) {
 
   return {
     origin, route, authenticate, activeSessions, db,
+    logPursuit: (key, details) => logAdminAction(key, 'police_chase_all', details),
     logWorldChange: (key, details) => logAdminAction(key, 'set_world', details),
     logVetraRequest: (key, details) => logAdminAction(key, 'request_vetra', details),
     cleanSessions: () => db.query('DELETE FROM kurjeris.sessions WHERE expires_at <= now()'),

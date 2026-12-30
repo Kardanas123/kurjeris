@@ -91,6 +91,7 @@ function mapControls296(map,getView,refresh,close,hover){
  }
  $('zoom29').append(visit)
  popup.onclick=()=>{
+  if(pursuitHUD.blocked()){popup.textContent='Gaudynių metu teleportuotis negalima';return}
   const [x,y]=target
   let angle=car.a
   const road=closest(x,y)

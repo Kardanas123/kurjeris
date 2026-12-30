@@ -5,6 +5,8 @@ const panels=(()=>{
  <form><label>Laikas<input type="time" required id="time29"></label>
  <label>Oras<select id="sky29"><option>Automatinis</option><option>Giedra</option><option>Lietus</option><option>Perkūnija</option><option>Rūkas</option></select></label>
  <button class="apply29">Taikyti visiems</button></form><output id="saved29"></output>
+ <button type="button" id="chaseAll">Policija gaudo visus</button>
+ <output id="chaseStatus" aria-live="polite"></output>
  <button id="summonVetra" type="button">Iškviesti „Vėtrą“</button>
  <output id="vetraStatus" aria-live="polite"></output>
  <button id="driveVetra" type="button">Vairuoti „Vėtrą“</button>
@@ -157,6 +159,21 @@ const panels=(()=>{
   vetraStatus.textContent='Ieškoma laisvos vietos…'
   summonTimer=setTimeout(()=>vetraResult('timeout'),6000)
  }
+ const chaseButton=$('chaseAll')
+ let chaseTimer
+ function chaseStatus(status){
+  clearTimeout(chaseTimer)
+  chaseButton.disabled=false
+  $('chaseStatus').textContent=({started:'Gaudynės pradėtos',denied:'Reikia administratoriaus teisių',busy:'Palaukite',empty:'Nėra vairuotojų'})[status]||'Nepavyko pradėti gaudynių'
+  if(status==='started')panel.close()
+ }
+ chaseButton.onclick=()=>{
+  if(!entry.admin||!driving||chaseButton.disabled)return
+  if(!liveDrivers.send({chaseAll:true}))return chaseStatus('offline')
+  chaseButton.disabled=true
+  $('chaseStatus').textContent='Pradedama…'
+  chaseTimer=setTimeout(()=>chaseStatus('error'),6000)
+ }
  admin.onclick=showAdmin
  panel.querySelector('button').onclick=()=>panel.close()
  panel.querySelector('form').onsubmit=e=>{
@@ -215,7 +232,7 @@ const panels=(()=>{
    if(!e.repeat&&['KeyM','Escape'].includes(e.code))toggle()
   }
  },true)
- return {fly,vetraResult,bindGarage,get free(){return !!flight},blips,showAdmin,closeMap(){if(!map.hidden)toggle()},get mapOpen(){return !map.hidden},get paused(){return !!flight||!entry.active||panel.open||!map.hidden||tour},
+ return {chaseStatus,exitViews(){leave();if(tour)stopTour();if(!map.hidden)toggle();if(panel.open)panel.close()},fly,vetraResult,bindGarage,get free(){return !!flight},blips,showAdmin,closeMap(){if(!map.hidden)toggle()},get mapOpen(){return !map.hidden},get paused(){return !!flight||!entry.active||panel.open||!map.hidden||tour},
   unlock(){hud296.clear();admin.hidden=false},lock(){leave();admin.hidden=true;panel.close();if(tour)stopTour()},
   saved(ok){$('saved29').textContent=ok?'Pritaikyta visiems':'Nepavyko. Patikrink teises.'}}
 })()

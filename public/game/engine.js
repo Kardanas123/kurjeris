@@ -212,7 +212,7 @@ c.addEventListener('pointermove',e=>{if(!driving){let x=X+(e.clientX-W/2)/z,y=Y+
 addEventListener('keydown',e=>{if(!driving||!entry.active||e.code==='Tab'||$('phone')?.hidden===false)return;e.preventDefault();if(tour&&['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown'].includes(e.code))stopTour();if(tour&&e.code=='ArrowRight')viewPlace(spotIndex+1);if(tour&&e.code=='ArrowLeft')viewPlace(spotIndex-1);if(e.code==='KeyH'&&!e.repeat&&!tour){allowSound();liveDrivers.send({horn:true});horn(true)};if(e.code=='Escape'){if(tour)stopTour()}
  else if(!tour&&!e.repeat&&e.code==='KeyR'){allowSound();radioToggle()}
  else if(!tour&&!e.repeat&&(e.code==='KeyQ'||e.code==='KeyE')){allowSound();setIndicator(e.code==='KeyQ'?-1:1)}
- else if(!tour&&!e.repeat&&e.code==='KeyF'){spawn();resetCam()}else keys[e.code]=1})
+ else if(!tour&&!e.repeat&&e.code==='KeyF'){if(pursuitHUD.blocked())return;spawn();resetCam()}else keys[e.code]=1})
 addEventListener('keyup',e=>{keys[e.code]=0});addEventListener('blur',()=>keys={})
 document.addEventListener('visibilitychange',()=>{if(document.hidden)keys={}})
 
