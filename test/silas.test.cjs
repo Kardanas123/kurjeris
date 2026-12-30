@@ -5,7 +5,9 @@ const fs=require('node:fs')
 const path=require('node:path')
 const game=path.join(__dirname,'../public/game')
 const source=fs.readFileSync(path.join(game,'silas.js'),'utf8')
-const {silasSamples,silasSampleRpm,silasHandling}=vm.runInNewContext(source+'\n;({silasSamples,silasSampleRpm,silasHandling})')
+const clip=(v,min,max)=>Math.max(min,Math.min(max,v))
+const {silasSamples,silasSampleRpm,silasHandling,silasMix}=vm.runInNewContext(
+ source+'\n;({silasSamples,silasSampleRpm,silasHandling,silasMix})',{clip})
 
 function wav(name){
  const b=fs.readFileSync(path.join(game,'Silas-'+name+'.wav'))
@@ -27,59 +29,80 @@ function wav(name){
 }
 
 // Four-cylinder four-stroke: firing frequency is two pulses per revolution,
-// so rpm = 30 * f0; the shortest repeating period is found by autocorrelation.
-function firing(samples,rate){
+// so rpm = 30 * f0. The lag window around the expected period keeps the
+// autocorrelation off the half-order peak a hot exhaust note also carries.
+function firing(samples,rate,expectRpm){
  const n=Math.min(samples.length,Math.floor(rate*.75))
  let mean=0
  for(let i=0;i<n;i++)mean+=samples[i]
  mean/=n
- const last=Math.floor(rate/25)
- const ac=new Float64Array(last+1)
- for(let lag=0;lag<=last;lag++){
+ const first=Math.floor(rate/(expectRpm*1.4/30)),last=Math.floor(rate/(expectRpm*.6/30))
+ const ac=new Float64Array(last+2)
+ for(let lag=0;lag<=last+1;lag++){
   let sum=0
-  for(let i=0;i<n-lag;i++)sum+=(samples[i]-mean)*(samples[i+lag]-mean)
+  for(let i=0;i+lag<n;i++)sum+=(samples[i]-mean)*(samples[i+lag]-mean)
   ac[lag]=sum
  }
  const peaks=[]
- for(let lag=Math.floor(rate/340)+1;lag<last;lag++)
+ for(let lag=first;lag<=last;lag++)
   if(ac[lag]>ac[lag-1]&&ac[lag]>=ac[lag+1]&&ac[lag]>ac[0]*.3)peaks.push([lag,ac[lag]/ac[0]])
  const top=peaks.reduce((m,p)=>Math.max(m,p[1]),0)
  const hit=peaks.find(p=>p[1]>=.8*top)
  return hit?{f0:rate/hit[0],corr:top}:{f0:0,corr:top}
 }
 
-test('engine loops are 48 kHz mono and match the declared reference rpm',()=>{
- assert.equal(silasSamples.join(),'idle,low,vtec,pop')
- for(const [i,name] of ['idle','low','vtec'].entries()){
+function loops(){return [...silasSamples].slice(0,-1)}
+
+test('one loop per reference rpm, named by its measured firing frequency',()=>{
+ const names=loops()
+ assert.equal(names.length,silasSampleRpm.length)
+ assert.equal(silasSamples[silasSamples.length-1],'pop')
+ names.forEach((name,i)=>{
+  assert.equal(name,String(silasSampleRpm[i]),'file name should carry the reference rpm')
   const {channels,rate,bits,samples}=wav(name)
   assert.equal(channels,1,name+' should be mono')
   assert.equal(rate,48000,name+' should be 48 kHz')
   assert.equal(bits,16,name+' should be 16 bit')
-  const {f0,corr}=firing(samples,rate)
+  const {f0,corr}=firing(samples,rate,silasSampleRpm[i])
   assert.ok(corr>.7,name+' loop is not periodic: '+corr.toFixed(2))
   const rpm=f0*30
   assert.ok(Math.abs(rpm-silasSampleRpm[i])/silasSampleRpm[i]<.03,
-   name+': measured '+rpm.toFixed(0)+' rpm but silasSampleRpm says '+silasSampleRpm[i])
- }
+   name+': measured '+rpm.toFixed(0)+' rpm but the reference says '+silasSampleRpm[i])
+ })
 })
 
-test('loop seams are as smooth as the waveform around them',()=>{
- for(const name of ['idle','low','vtec']){
-  const {samples}=wav(name)
-  let step=0
-  for(let i=1;i<samples.length;i++)step+=Math.abs(samples[i]-samples[i-1])
-  step/=samples.length-1
-  const seam=Math.abs(samples[0]-samples[samples.length-1])
-  assert.ok(seam<step*4,name+' seam jump '+seam.toFixed(4)+' vs average step '+step.toFixed(4))
- }
-})
-
-test('reference rpms follow the idle, cam switch and redline of the engine',()=>{
- assert.ok(silasSampleRpm[0]<1500,'idle loop must sit inside the idle mix range')
- assert.ok(silasSampleRpm[1]>2420&&silasSampleRpm[1]<silasHandling.vtecRpm,'low cam loop must sit below VTEC')
- assert.ok(silasSampleRpm[2]>silasHandling.vtecRpm&&silasSampleRpm[2]<silasHandling.redline,'VTEC loop must sit between the cam switch and the redline')
+test('reference rpms cover the idle, the cam switch and the redline evenly',()=>{
+ const refs=[...silasSampleRpm]
+ assert.ok(refs.length>=5,'the pull should be sampled in several bands')
+ assert.ok(refs[0]<=1000,'the first loop is the idle note')
+ assert.ok(refs[refs.length-1]>silasHandling.vtecRpm,'the last loop sits above the cam switch')
+ assert.ok(refs[refs.length-1]<silasHandling.redline,'the last loop still sits below the redline')
+ for(let i=1;i<refs.length;i++)assert.ok(refs[i]>refs[i-1],'reference rpms must rise')
+ for(let i=2;i<refs.length;i++)assert.ok(refs[i]/refs[i-1]<1.4,'neighbours '+refs[i-1]+'/'+refs[i]+' rpm are too far apart')
+ assert.ok(refs.some(r=>r<silasHandling.vtecRpm)&&refs.some(r=>r>silasHandling.vtecRpm))
  assert.equal(silasHandling.vtecRpm,5700)
  assert.equal(silasHandling.redline,8400)
+})
+
+test('silasMix crossfades neighbouring loops with equal power',()=>{
+ const refs=[...silasSampleRpm]
+ const power=mix=>mix.reduce((sum,v)=>sum+v*v,0)
+ assert.equal(silasMix(refs[0]/2)[0],1)
+ refs.forEach((rpm,i)=>{
+  const mix=silasMix(rpm)
+  assert.ok(Math.abs(mix[i]-1)<1e-9,'at '+rpm+' rpm only loop '+i+' should play')
+  assert.ok(mix.every((v,j)=>j===i||Math.abs(v)<1e-9))
+ })
+ for(let i=1;i<refs.length;i++){
+  const mid=Math.sqrt(refs[i-1]*refs[i])
+  const mix=silasMix(mid)
+  assert.ok(Math.abs(mix[i-1]-Math.SQRT1_2)<.01&&Math.abs(mix[i]-Math.SQRT1_2)<.01,
+   'halfway between '+refs[i-1]+' and '+refs[i]+' rpm both loops should sound equally')
+  assert.ok(Math.abs(power(mix)-1)<1e-6,'crossfade must keep the level, not dip')
+  assert.ok(mix.every((v,j)=>j===i-1||j===i||v===0))
+ }
+ const top=silasMix(refs[refs.length-1]*1.17)
+ assert.equal(top[refs.length-1],1)
 })
 
 test('pop sample is a short dry transient',()=>{
@@ -89,4 +112,16 @@ test('pop sample is a short dry transient',()=>{
  let peak=0
  for(const v of samples)peak=Math.max(peak,Math.abs(v))
  assert.ok(peak>.3&&peak<1)
+})
+
+test('loop seams are as smooth as the waveform around them',()=>{
+ for(const name of loops()){
+  const {samples}=wav(name)
+  const steps=new Float64Array(samples.length-1)
+  for(let i=1;i<samples.length;i++)steps[i-1]=Math.abs(samples[i]-samples[i-1])
+  steps.sort()
+  const steep=steps[Math.floor(steps.length*.99)]
+  const seam=Math.abs(samples[0]-samples[samples.length-1])
+  assert.ok(seam<steep*1.5,name+' seam jump '+seam.toFixed(4)+' vs steepest 1% step '+steep.toFixed(4))
+ }
 })

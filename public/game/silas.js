@@ -25,12 +25,27 @@ function silasDrivetrain(state,speed,throttle,grip){
  return Math.min(adhesion,demand)
 }
 
-// Both perspectives use the same Honda B18C exhaust take, see
-// assets/vehicles/silas/audio. Distance and cabin filtering change how it
-// is heard without changing the engine's exhaust timbre. The reference rpms
-// are the measured firing frequencies (rpm = 30 * f0) of the loops.
-const silasSamples=['idle','low','vtec','pop']
-const silasSampleRpm=[940,4260,6280]
+// Both perspectives use the same Honda B18C exhaust pull, see
+// assets/vehicles/silas/audio: one loop per reference rpm, cut from the
+// recording at that rpm, so the timbre follows the revs like the pull does.
+// Names are the measured firing frequencies (rpm = 30 * f0); the last sample
+// is the rev limiter pop.
+const silasSamples=['940','2610','3480','4270','5120','6320','7190','pop']
+const silasSampleRpm=[940,2610,3480,4270,5120,6320,7190]
+// Equal-power crossfade between the two loops around `rpm`, spaced on a log
+// scale: both play the same note and only the timbre slides. Below the first
+// reference the idle loop plays alone, above the last the top loop is pitched
+// up to the redline.
+function silasMix(rpm){
+ const mix=new Array(silasSampleRpm.length).fill(0)
+ if(rpm<=silasSampleRpm[0]){mix[0]=1;return mix}
+ let i=1
+ while(i<silasSampleRpm.length-1&&rpm>silasSampleRpm[i])i++
+ const lo=silasSampleRpm[i-1],hi=silasSampleRpm[i]
+ const u=clip(Math.log(rpm/lo)/Math.log(hi/lo),0,1)
+ mix[i-1]=Math.cos(u*Math.PI/2);mix[i]=Math.sin(u*Math.PI/2)
+ return mix
+}
 const silasBanks=new WeakMap()
 function silasSoundBank(ac,t){
  let bank=silasBanks.get(ac)
@@ -55,7 +70,7 @@ function silasSampleVoice(ac,bus,buffers,local){
  out.gain.value=0
  filter.type='lowpass';filter.Q.value=.4
  filter.connect(out).connect(pan).connect(bus)
- const loops=buffers.slice(0,3).map(buffer=>{
+ const loops=buffers.slice(0,silasSampleRpm.length).map(buffer=>{
   const src=ac.createBufferSource(),gain=ac.createGain()
   src.buffer=buffer;src.loop=true
   gain.gain.value=0
@@ -63,11 +78,11 @@ function silasSampleVoice(ac,bus,buffers,local){
   src.start()
   return {src,gain}
  })
- loops[2].src.onended=()=>{
+ loops[loops.length-1].src.onended=()=>{
   for(const {src,gain} of loops){src.disconnect();gain.disconnect()}
   filter.disconnect();out.disconnect();pan.disconnect()
  }
- return {out,pan,filter,loops,pop:buffers[3]}
+ return {out,pan,filter,loops,pop:buffers[silasSampleRpm.length]}
 }
 
 function silasAudio(local=false){
@@ -122,20 +137,17 @@ function silasAudio(local=false){
   const launchRpm=950+650*load+Math.max(0,speed-2.1)*475
   const targetRpm=launch?Math.min(revs,launchRpm):revs
   soundRpm=fresh?targetRpm:soundRpm+(targetRpm-soundRpm)*(1-Math.exp(-elapsed/(shifted?.047:.082)))
-  // Quick blend into the high cam: the crossover stays crisp, without a
-  // hard step in level or brightness.
+  // The cam timbre is already in the loops; this flag only keeps the filter
+  // bite of the high cam above the crossover.
   cam=fresh?+onCam:cam+((onCam?1:0)-cam)*(1-Math.exp(-elapsed/.045))
-  const idle=1-clip((soundRpm-1500)/920,0,1)
-  const blend=Math.sqrt(1-idle)
-  const mix=[Math.sqrt(idle),blend*(1-cam),blend*cam*1.16]
+  const mix=silasMix(soundRpm)
   const doppler=343/(343+clip(radial,-58,58))
   // A downshift gets a short overrun blip, an upshift a brief exhaust cut.
   const blip=Math.exp(-(t-lastDown)/.16)
   const overrun=clip((soundRpm-2800)/3500,0,1)*(1-load)
   const exhaust=(.22+.58*load+.14*overrun)*(1-.30*Math.exp(-(t-lastUp)/.12))*(1+.22*blip)
   voice.loops.forEach(({src,gain},i)=>{
-   // The idle take sits at 940 rpm and is faded out by 2420 rpm, so its
-   // playback rate needs to reach 2.57 before the low cam takes over.
+   // The idle loop reaches 2.6x just before the 2610 rpm loop takes over.
    src.playbackRate.setTargetAtTime(clip(soundRpm/silasSampleRpm[i],.33,2.6)*doppler,t,.028)
    gain.gain.setTargetAtTime(exhaust*mix[i],t,i===0?.063:.028)
   })
