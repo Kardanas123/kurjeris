@@ -14,6 +14,20 @@ const TerrainBuilder=(()=>{
   return s
  }
  const layers={grass:0,residential:.01,dirt:.02,walk:.03,parking:.04,service:.05,street:.06}
+ let areas
+ function residential(g,visible){
+  areas??=residential56.map(ring=>{
+   const path=new Path2D()
+   let a=Infinity,b=a,d=-a,e=d
+   for(const [lon,lat] of ring){
+    const [x,z]=register(project(24.36+lon/1e7,lat0+lat/1e7))
+    path.lineTo(x,z);a=Math.min(a,x);b=Math.min(b,z);d=Math.max(d,x);e=Math.max(e,z)
+   }
+   path.closePath();return {path,a,b,d,e}
+  })
+  g.fillStyle='#cac9c3'
+  for(const o of areas)if(visible(o))g.fill(o.path,'evenodd')
+ }
  function paths(g,list,visible,slab){
   g.save();g.lineCap=g.lineJoin='round'
   for(const dirt of [true,false])for(const o of list){
@@ -27,5 +41,5 @@ const TerrainBuilder=(()=>{
   }
   g.restore()
  }
- return {project,register,shape,layers,paths}
+ return {project,register,shape,layers,residential,paths}
 })()

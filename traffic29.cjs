@@ -8,6 +8,14 @@ const {sites,roads:routes,lights:stops,paths}=require('./build-roads.cjs')
 const clip=(x,a,b)=>Math.max(a,Math.min(x,b)),lights=new Map(stops)
 
 
+const roadSection18=[[-32,454.8,461.9,461.9,469],[26,455.7,462.8,462.8,469.9],[75,456.7,463.9,463.9,471.1],[84,456,462.8,464.3,471.3],[110,455.9,462.3,464.7,471.7],[127,455.6,463.4,465.1,472.1],[142,455.4,464.8,465.4,472.2],[207,455.4,464.8,465.4,472.2]]
+function centreProfile(o,z){
+ if(!['J. Basanavičiaus g.','Smėlynės g.'].includes(o.n)||z< -32||z>207||o.a<440)return
+ let i=roadSection18.findIndex(r=>r[0]>=z),b=roadSection18[Math.max(i,1)],a=roadSection18[Math.max(i,1)-1]
+ return a.map((u,j)=>u+(b[j]-u)*(z-a[0])/(b[0]-a[0]))
+}
+
+
 function lateral309(o,d,off,dir=0){
  if(!o.taper)return off
  const t=o.taper,k=d<t[2]/2?0:1,target=t[4+k]
@@ -30,7 +38,13 @@ function width309(o,d){
  return o.width+((d<t[2]/2?t[0]:t[1])-o.width)*k*k*(3-2*k)
 }
 function lanePoint(e,s,track=0){
- let {o,dx,dz}=e,off=e.offsets[track],x=e.a[0]+s*dx,z=e.a[1]+s*dz
+ let {o,dx,dz}=e,off=e.offsets[track],x=e.a[0]+s*dx,z=e.a[1]+s*dz,r=centreProfile(o,z)
+ if(r){
+  const n=dz>0?2+clip((z-116)/26,0,1):2
+  if(e.turnLane)track=e.turnLane>0?0:n-1
+  x=dz>0?r[1]+(r[2]-r[1])*(track+.5)/n:r[4]-(r[4]-r[3])*(track+.5)/2
+  return [x,z]
+ }
  if(o.taper)off=e.dir*lateral309(o,e.station+(e.dir>0?s:e.len-s),e.dir*off,e.dir);return [x-dz*off,z+dx*off]
 }
 function approachKey(x,y,dx,dy){return x+','+y+':'+(Math.abs(dx)>.707?(dx>0?'E':'W'):(dy>0?'S':'N'))}
