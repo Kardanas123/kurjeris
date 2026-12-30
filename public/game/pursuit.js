@@ -8,7 +8,7 @@ const pursuitHUD=(()=>{
  <div id="chaseInfo"></div>`
  document.body.append(box)
  const marker=box.querySelector('i'),info=box.querySelector('#chaseInfo'),clock=box.querySelector('#chaseClock')
- let active=false,round=null,done=false,notice=0
+ let active=false,round=null,done=false,notice=0,lastRam=0
  function blocked(){
   if(!active)return false
   notice=performance.now()+1800
@@ -18,7 +18,7 @@ const pursuitHUD=(()=>{
  function receive(h){
   if(!h){active=false;round=null;done=false;box.hidden=true;return}
   if(round!==h.round){
-   round=h.round;done=false;notice=0
+   round=h.round;lastRam=0;done=false;notice=0
    panels.exitViews()
   }
   active=!h.result
@@ -35,12 +35,18 @@ const pursuitHUD=(()=>{
    done=true
    return
   }
+  if(h.ram&&h.ram.id>lastRam){
+   lastRam=h.ram.id
+   car.v*=h.ram.retain
+   car.side=(car.side||0)+h.ram.push
+  }
   clock.textContent=Math.floor(h.seconds/60)+':'+String(h.seconds%60).padStart(2,'0')
-  const pos=h.hold>0?65+35*h.hold:h.away>0?20*(1-h.away):65-45*Math.min(1,h.distance/95)
+  const pos=h.hold>0?65+35*h.hold:h.away>0?20*(1-h.away):65-45*Math.min(1,h.distance/145)
   marker.style.left=clip(pos,0,100)+'%'
   if(performance.now()<notice)return
-  const hint=h.hold?'Judėk! '+Math.ceil(3*(1-h.hold))+' s':h.away?'Išsilaikyk '+Math.ceil(4*(1-h.away))+' s':h.distance+' m / 95 m'
+  const hint=h.hold?'Judėk! '+Math.ceil((1-h.hold)/(h.rate||1))+' s':h.away?'Išsilaikyk '+Math.ceil(8*(1-h.away))+' s':h.distance+' m / 145 m'
   info.textContent='Ekipažai: '+h.count+'   ·   '+hint
  }
  return {receive,blocked,get active(){return active}}
 })()
+
