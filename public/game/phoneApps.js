@@ -48,7 +48,10 @@
  radioLabel.textContent = 'Radijo garsumas'
  $('phoneRadioVolume').append(radioLabel,radioInput,$('phoneRadioLevel'))
 
- const carApp = app('car','Automobilis','<button id="phoneReturn">Grąžinti automobilį</button><div id="phoneReturnConfirm" hidden><p>Grąžinti automobilį į pradinę vietą?</p><button id="phoneReturnYes">Grąžinti</button><button id="phoneReturnNo">Atšaukti</button></div>')
+ const carApp = app('car','Garažas','<button type="button" id="phoneVetra">Vairuoti „Vėtrą“</button><output id="phoneVetraStatus" aria-live="polite"></output><button id="phoneReturn">Grąžinti automobilį</button><div id="phoneReturnConfirm" hidden><p>Grąžinti automobilį į pradinę vietą?</p><button id="phoneReturnYes">Grąžinti</button><button id="phoneReturnNo">Atšaukti</button></div>',()=>refreshGarage())
+ const refreshGarage=panels.bindGarage($('phoneVetra'),$('phoneVetraStatus'),
+  ()=>!phone.hidden&&!carApp.page.hidden&&!panels.paused,
+  ()=>{ $('phoneReturnConfirm').hidden=true; gamePhone.close() })
  $('phoneReturn').onclick = () => { $('phoneReturnConfirm').hidden = false }
  $('phoneReturnNo').onclick = () => { $('phoneReturnConfirm').hidden = true }
  $('phoneReturnYes').onclick = () => {
