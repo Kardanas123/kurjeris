@@ -1,6 +1,6 @@
 const handling297={mass:1390,power:153000,force:6030,maxSpeed:220/3.6,wheelbase:2.7,layout:'fwd'}
 // Which axle carries the driving force, as front and rear shares per layout.
-const DRIVE_LAYOUT={fwd:[1,0],rwd:[0,1],awd:[.42,.58]}
+const DRIVE_LAYOUT={fwd:[1,0],rwd:[0,1],awd:[.5,.5]}
 // Cornering grip left on each axle once its tyres are also driving or sliding.
 // Front-wheel drive loses front grip under power (understeer) and must lean on
 // the handbrake or a lift to rotate; rear-wheel drive trades rear grip for
@@ -8,8 +8,8 @@ const DRIVE_LAYOUT={fwd:[1,0],rwd:[0,1],awd:[.42,.58]}
 function axleGrip(tune,demand,lift,drift){
  const [frontDrive,rearDrive]=DRIVE_LAYOUT[tune.layout]||DRIVE_LAYOUT.fwd
  return [
-  clip(1-demand*frontDrive*1.05,0,1),
-  clip(1-demand*rearDrive*1.2-.5*lift*(1-rearDrive*.4)-.62*drift,0,1)
+  clip(1-demand*frontDrive*.6,0,1),
+  clip(1-demand*rearDrive*.6-.25*lift*(1-rearDrive*.4)-.5*drift,0,1)
  ]
 }
 function step(dt, tiltTurn=0){
@@ -73,13 +73,14 @@ function step(dt, tiltTurn=0){
  const traction=grip*17.8*(1-.65*skid)*(brake?.82:1)
  // The driving force already spent on an axle eats into its cornering budget.
  const demand=clip(Math.abs(b.throttle)*Math.abs(acceleration)/(traction||1),0,1)
- // Closing the throttle while cornering moves weight forward and unloads the rear.
- const cornering=Math.min(1,Math.abs(b.side||0)*.25+Math.abs(b.yaw||0)*.8+Math.abs(b.steer||0)*1.4)
- const liftTarget=gas<=0&&!brake&&Math.abs(v)>8?cornering:0
- b.lift=(b.lift||0)+(liftTarget-(b.lift||0))*(1-Math.exp(-dt*(liftTarget?6:3)))
- // A slide keeps the rear tyres loose for a moment so a drift can be held.
- const slide=clip(Math.abs(b.side||0)*.16+Math.abs(b.yaw||0)*.5+(hand?1:0),0,1)
- b.drift=Math.max(slide,(b.drift||0)-dt*.9)
+ // A handbrake slide leaves a short tail so the rear stays loose long enough to
+ // be caught. It is driven only by the input, never by the car's own motion,
+ // otherwise a small slide would feed back and grow without bound.
+ b.drift=Math.max(0,(b.drift||0)-dt*1.7)
+ if(hand&&speed>4)b.drift=1
+ // Lifting off mid-corner moves weight to the front and unloads the rear.
+ const liftTarget=gas<=0&&!brake&&speed>8&&Math.abs(b.steer||0)>.15?1:0
+ b.lift=(b.lift||0)+(liftTarget-(b.lift||0))*(1-Math.exp(-dt*(liftTarget?5:3)))
  const [frontGrip,rearGrip]=axleGrip(tune,demand,b.lift,b.drift)
  let yaw=b.yaw||0
  for(let i=0;i<steps;i++){
