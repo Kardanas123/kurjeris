@@ -36,17 +36,16 @@ function visual36(T,renderer,scene,camera,key){
  }
  const size=new T.Vector2()
  camera.layers.enable(1)
- let frame,glow,lastTime=0
+ let frame,glow
  const hdr=renderer.capabilities.isWebGL2&&renderer.extensions.has('EXT_color_buffer_float')
  const stage=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,2)
- const prev=new T.Matrix4(),vp=new T.Matrix4()
- let history=false
- const uniforms={film40:{value:false},mist40:{value:0},inverse40:{value:new T.Matrix4()},origin40:{value:new T.Vector3()},toneMappingExposure:{value:.84},depth37:{value:null},motion37:{value:new T.Matrix4()},blur37:{value:0},ao37:{value:false},nearFar:{value:new T.Vector2()},useBloom:{value:false},useGrade:{value:false},source:{value:null},halo:{value:null},pixel:{value:new T.Vector2()},weather:{value:new T.Vector3()}}
+ const vp=new T.Matrix4()
+ const uniforms={film40:{value:false},mist40:{value:0},inverse40:{value:new T.Matrix4()},origin40:{value:new T.Vector3()},toneMappingExposure:{value:.84},depth37:{value:null},blur37:{value:0},ao37:{value:false},nearFar:{value:new T.Vector2()},useBloom:{value:false},useGrade:{value:false},source:{value:null},halo:{value:null},pixel:{value:new T.Vector2()},weather:{value:new T.Vector3()}}
  const vertexShader='varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}'
  const pass=fragmentShader=>new T.ShaderMaterial({uniforms,vertexShader,depthTest:false,depthWrite:false,fragmentShader:`
   #include <tonemapping_pars_fragment>
   uniform bool film40;uniform float mist40;uniform mat4 inverse40;uniform vec3 origin40;
-  uniform sampler2D depth37;uniform mat4 motion37;uniform float blur37;uniform bool ao37;uniform vec2 nearFar;
+  uniform sampler2D depth37;uniform float blur37;uniform bool ao37;uniform vec2 nearFar;
   float linear37(float d){return nearFar.x*nearFar.y/(nearFar.y-d*(nearFar.y-nearFar.x));}
   varying vec2 coord;uniform bool useBloom,useGrade;uniform sampler2D source,halo;uniform vec2 pixel;uniform vec3 weather;
   void main(){`+fragmentShader+'\n}'})
@@ -60,25 +59,20 @@ function visual36(T,renderer,scene,camera,key){
   gl_FragColor=vec4(sum/9.,1.);`)
  const grade=pass(`
   vec3 c=texture2D(source,coord).rgb;
-  float depth=(blur37>0.||ao37||mist40>0.)?texture2D(depth37,coord).x:1.;
+  float depth=(ao37||mist40>0.)?texture2D(depth37,coord).x:1.;
   float distance37=linear37(depth);
-  if(blur37>0. && depth<1.){
-   vec4 old=motion37*vec4(vec3(coord,depth)*2.-1.,1.);
-   vec2 velocity=old.xy/max(.01,old.w)*.5+.5-coord;
-   float edge=smoothstep(.15,.55,length(coord-vec2(.5,.46)));
-   vec2 shift=clamp(velocity*blur37,-pixel*5.,pixel*5.)*edge;
-   if(dot(shift/pixel,shift/pixel)>.04){
-   vec3 base=c;
-   float count=1.;
-   for(int i=-2;i<=2;i++){
-    if(i==0)continue;
-    vec2 uv=coord+shift*float(i)*.45;
-    vec3 tap=texture2D(source,uv).rgb;
-    float weight=(1.-smoothstep(.15,.85,abs(linear37(texture2D(depth37,uv).r)-distance37)));
-    weight*=1.-smoothstep(.18,.65,length(tap-base));
-    c+=tap*weight;count+=weight;
-   }
-   c/=count;
+  // Screen-space speed streaks keep the chase car and road ahead readable.
+  if(blur37>0.){
+   vec2 offset=coord-vec2(.5,.52);
+   float strength=mix(.14,1.,smoothstep(.20,.57,length(offset)));
+   vec2 shift=offset*(.014*blur37*strength);
+   if(length(shift/pixel)>.25){
+    vec3 sum=c*3.;
+    for(int i=1;i<=2;i++){
+     vec2 stepUV=shift*(.5*float(i));
+     sum+=(texture2D(source,coord+stepUV).rgb+texture2D(source,coord-stepUV).rgb)*(3.-float(i));
+    }
+    c=sum/9.;
    }
   }
   if(ao37 && depth<1. && distance37<70.){
@@ -126,12 +120,10 @@ function visual36(T,renderer,scene,camera,key){
  return (h,wet,night,day)=>{
   const enabled=!tour&&!entry.flying
   const post=enabled&&(fx36.bloom||fx36.grade||fx36.ao||fx36.blur||fx36.film||fx36.mist)
-  if(!post)history=false
   if(!post&&frame){frame.dispose();frame=null;uniforms.source.value=null}
   if((!post||!fx36.bloom)&&glow){glow.dispose();glow=null;uniforms.halo.value=null}
   renderer.getDrawingBufferSize(size)
   const w=size.x,hgt=size.y
-  const now=performance.now(),delta=now-lastTime;lastTime=now
   localShadow(day)
   if(!post){renderer.setRenderTarget(null);renderer.render(scene,camera);return}
   frame??=new T.WebGLRenderTarget(w,hgt,{type:hdr?T.HalfFloatType:T.UnsignedByteType})
@@ -139,8 +131,7 @@ function visual36(T,renderer,scene,camera,key){
   frame.setSize(w,hgt)
   camera.updateMatrixWorld()
   vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
-  uniforms.motion37.value.copy(vp).invert().premultiply(prev)
-  uniforms.blur37.value=history&&fx36.blur&&delta<85?Math.min(.7,Math.max(0,Math.abs(car.v)-12)*.018)*Math.min(2,12/Math.max(5,delta)):0
+  uniforms.blur37.value=fx36.blur&&!tour&&!panels.free&&!panels.paused?clip((Math.abs(car.v)-12)/34,0,1):0
   uniforms.ao37.value=fx36.ao
   uniforms.film40.value=fx36.film
   uniforms.mist40.value=fx36.mist ? .0013+.003*wet+.007*day*(1-day):0
@@ -149,7 +140,6 @@ function visual36(T,renderer,scene,camera,key){
    uniforms.origin40.value.set(0,h,camera.position.y-h)
   }
   uniforms.nearFar.value.set(camera.near,camera.far)
-  prev.copy(vp);history=true
   uniforms.depth37.value=frame.depthTexture
   uniforms.useBloom.value=fx36.bloom;uniforms.useGrade.value=fx36.grade
   renderer.setRenderTarget(frame);renderer.render(scene,camera)
