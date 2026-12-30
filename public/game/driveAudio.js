@@ -1,6 +1,6 @@
 // Engine samples by domasx2, RichieMcMullen and Pól (CC0), see motors.js.
 const sportMotor=vetraAudio(),playerSportMotor=vetraAudio()
-const localSilasMotor=silasAudio(),remoteSilasMotor=silasAudio()
+const localSilasMotor=silasAudio(true),remoteSilasMotor=silasAudio()
 let voices=null,nextMotorUpdate=0
 function motorSound(cars){
  if(!soundBus||!volume||tour||env.muted)return
@@ -17,8 +17,8 @@ function motorSound(cars){
  playerSportMotor(ac,volume,t,drivingVetra?{id:'local',x:car.x,z:car.y,v:car.v,angle:Math.PI/2-car.a}:null,car,throttle)
  if(!hybridVoice)hybridVoice=hybridDrive(ac,volume)
  const drivingSilas=garage33.id===5
- localSilasMotor(ac,volume,t,drivingSilas?car:null,car,true)
- let nearestSilas=null,nearestDistance=90
+ localSilasMotor(ac,volume,t,drivingSilas?car:null,car)
+ let nearestSilas=null,nearestDistance=120
  for(const c of cars)if(c.vehicle===5&&!c.wreck){
   const d=Math.hypot(c.x-car.x,c.z-car.y)
   if(d<nearestDistance){nearestSilas=c;nearestDistance=d}
@@ -50,7 +50,7 @@ function motorSound(cars){
  if(!voices.length)return
  const near=[]
  for(const c of cars){
-  if(c.vetra||c.name||c.parking===2)continue
+  if(c.vetra||c.vehicle===5||c.name||c.parking===2)continue
   const d2=(c.x-car.x)**2+(c.z-car.y)**2
   if(d2>=46**2||near.length===4&&d2>=near[3].d2)continue
   let i=near.length
