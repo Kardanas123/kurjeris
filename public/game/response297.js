@@ -318,7 +318,7 @@ const list=citySync.tows||[]
   for(const m of [cones,truck,amber])if(m.count)m.instanceMatrix.needsUpdate=true
   incident.end()
   clock-=dt
-  if((car.burnout||car.wheelspin>.1)&&!tour&&!panels.paused&&clock<=0){
+  if((car.burnout||car.wheelspin>.1||car.drift>.45)&&!tour&&!panels.paused&&clock<=0){
    clock=.075
    for(const s of [-1,1]){
     let p=smoke.find(q=>!q.visible)

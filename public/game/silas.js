@@ -2,7 +2,11 @@
 const silasHandling={
  mass:980,power:230*735.49875,torque:210,maxSpeed:240/3.6,wheelbase:2.5,
  wheelRadius:.285,finalDrive:4.65,ratios:[3.25,2.13,1.56,1.23,1,.78],
- redline:8400,vtecRpm:5700,brakeScale:1.13,steerRate:1.42,steerAngle:.68
+ redline:8400,vtecRpm:5700,brakeScale:1.13,steerRate:1.42,steerAngle:.68,
+ // Honda-style front-wheel drive with a limited-slip diff and sticky tyres:
+ // there is no rear drive to power-slide on, so the handling model rotates it
+ // with the handbrake or a lift and then asks the front tyres to pull it straight.
+ layout:'fwd',grip:1.04
 }
 
 function silasDrivetrain(state,speed,throttle,grip){

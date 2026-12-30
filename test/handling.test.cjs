@@ -1,0 +1,84 @@
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const vm=require('node:vm')
+const path=require('node:path')
+const game=path.join(__dirname,'../public/game')
+const clip=(v,l,h)=>Math.max(l,Math.min(v,h))
+const physics=fs.readFileSync(path.join(game,'physics.js'),'utf8')
+
+// Run the real physics step in the same minimal context the game and the
+// other physics tests use. Only the globals step() actually reads are supplied.
+function load(car,keys={}){
+ const context=vm.createContext({car,keys,env:{wet:0,water:0},clip,elev:()=>0,surface:()=>1,
+  glass301:{bump(){}},console,Math,WeakMap,Map,performance:{now:()=>0}})
+ vm.runInContext(physics,context)
+ return {step:vm.runInContext('step',context),axleGrip:vm.runInContext('axleGrip',context)}
+}
+// Hold the pedals for `seconds` and report the final state of the car.
+function drive(handling,{throttle=1,steer=0,space=false,seconds=1.5,start=14}={}){
+ const keys={}
+ if(throttle)keys.KeyW=1
+ if(steer<0)keys.KeyA=1
+ else if(steer>0)keys.KeyD=1
+ if(space)keys.Space=1
+ const car={x:0,y:0,a:0,v:start,side:0,steer:0,yaw:0,dist:0,handling}
+ const {step}=load(car,keys)
+ for(let i=0;i<Math.round(seconds*120);i++)step(1/120)
+ return car
+}
+
+test('the drivetrain decides which axle loses cornering grip under power',()=>{
+ const {axleGrip}=load({})
+ const fwd=axleGrip({layout:'fwd'},.6,0,0)
+ assert.ok(fwd[0]<1&&fwd[1]===1,'front-wheel drive unloads the front axle')
+ const rwd=axleGrip({layout:'rwd'},.6,0,0)
+ assert.ok(rwd[0]===1&&rwd[1]<1,'rear-wheel drive unloads the rear axle')
+ const awd=axleGrip({layout:'awd'},.6,0,0)
+ assert.ok(awd[0]<1&&awd[1]<1,'all-wheel drive splits the loss')
+ assert.ok(awd[1]<awd[0],'all-wheel drive leans on the rear more than the front')
+ assert.ok(axleGrip({},.6,0,0)[0]===fwd[0],'a missing layout falls back to front-wheel drive')
+ assert.ok(axleGrip({layout:'fwd'},0,0,0).every(v=>v===1),'coasting keeps both axles gripping')
+})
+
+test('the handbrake and a lift both unload the rear tyres',()=>{
+ const {axleGrip}=load({})
+ const handbrake=axleGrip({layout:'fwd'},0,0,1)
+ assert.ok(handbrake[1]<.5,'a handbrake slide frees the rear axle')
+ const lift=axleGrip({layout:'fwd'},0,1,0)
+ assert.ok(lift[1]<1&&lift[1]>handbrake[1],'lift-off transfers weight off the rear axle')
+})
+
+test('throttle steers a front-drive car into understeer and a rear-drive car into oversteer',()=>{
+ const base={mass:1200,power:150000,force:6000,maxSpeed:240/3.6,wheelbase:2.5}
+ const fwd=drive({...base,layout:'fwd'},{throttle:1,steer:1})
+ const rwd=drive({...base,layout:'rwd'},{throttle:1,steer:1})
+ assert.ok(fwd.yaw<.9,'a front-drive car stays controllable on the power')
+ assert.ok(rwd.yaw>fwd.yaw+.4,'the rear-drive car rotates far more than the front-drive car')
+})
+
+test('a front-drive car drifts on the handbrake and on a lift, not on throttle',()=>{
+ const base={mass:1200,power:150000,force:6000,maxSpeed:240/3.6,wheelbase:2.5,layout:'fwd'}
+ const turn=drive(base,{throttle:1,steer:1,start:14})
+ const drift=drive(base,{throttle:0,steer:1,space:true,start:18})
+ const lift=drive(base,{throttle:0,steer:1,start:18})
+ assert.ok(Math.abs(drift.side)>1,'the handbrake breaks the rear loose')
+ assert.ok(drift.yaw>turn.yaw,'the handbrake rotates the car more than the throttle')
+ assert.ok(lift.yaw>turn.yaw,'lifting off mid-corner rotates the car more than the throttle')
+ assert.ok(drift.drift>.9&&drift.drift<=1,'the slide is exposed as a drift value for the effects')
+})
+
+test('every car declares a drivetrain layout',()=>{
+ const handling297=vm.runInNewContext(physics+';handling297',{clip,WeakMap,Map,Math,performance:{now:()=>0}})
+ const silasHandling=vm.runInNewContext(fs.readFileSync(path.join(game,'silas.js'),'utf8')+';silasHandling',{clip})
+ const context=vm.createContext({handling297,silasHandling,addEventListener(){},console})
+ vm.runInContext(fs.readFileSync(path.join(game,'garage33.js'),'utf8'),context)
+ const cars=vm.runInContext('garageCars',context)
+ const layouts=new Set(['fwd','rwd','awd'])
+ for(const [name,,handling] of cars)assert.ok(layouts.has(handling.layout),name+' needs a drivetrain layout')
+ const vetra=cars.find(c=>c[0]==='Vėtra GT')[2]
+ const silas=cars.find(c=>c[0]==='Šilas R')[2]
+ assert.equal(vetra.layout,'awd','Vėtra GT is the all-wheel-drive coupe')
+ assert.equal(silas.layout,'fwd','Šilas R is the front-wheel-drive hatch')
+ assert.equal(handling297.layout,'fwd','the Prius handling is front-wheel drive')
+})
