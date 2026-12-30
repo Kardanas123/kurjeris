@@ -107,6 +107,10 @@ function makeWorld(){
  camera.fov=tour?48:40;camera.near=dist/160;camera.far=dist*5+500;camera.updateProjectionMatrix()
  const a=tilt*Math.PI/180,x=tour?places[spotIndex][1]:X,y=tour?places[spotIndex][2]:Y,h=height(x,y),r=dist*Math.sin(a)
  camera.position.set(x+r*Math.sin(azimuth),h+dist*Math.cos(a),y+r*Math.cos(azimuth));camera.lookAt(x,h+(tour?(spotIndex===1?10:spotIndex>=4?5:0):0),y)
+ camera.updateMatrixWorld()
+ const earForward=new T.Vector3(),earUp=new T.Vector3(0,1,0).applyQuaternion(camera.quaternion)
+ camera.getWorldDirection(earForward)
+ vehicleEar={x:camera.position.x,y:camera.position.y,z:camera.position.z,fx:earForward.x,fy:earForward.y,fz:earForward.z,ux:earUp.x,uy:earUp.y,uz:earUp.z}
  glass301.update(camera)
  const b=car,front=new T.Vector3(Math.cos(b.a),0,Math.sin(b.a)),up=new T.Vector3(height(b.x-1,b.y)-height(b.x+1,b.y),2,height(b.x,b.y-1)-height(b.x,b.y+1)).normalize()
  const right=new T.Vector3().crossVectors(front,up).normalize();front.crossVectors(up,right)

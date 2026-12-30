@@ -178,9 +178,10 @@ function vetraAudio(){
    return
   }
   if(!voice){
-   const src=ac.createBufferSource(),gain=ac.createGain(),pan=ac.createStereoPanner(),filter=ac.createBiquadFilter()
+   const src=ac.createBufferSource(),gain=ac.createGain(),pan=vehiclePanner(ac,output),filter=ac.createBiquadFilter()
    src.buffer=buffer;src.loop=true;gain.gain.value=0;filter.type='lowpass'
-   src.connect(filter).connect(gain).connect(pan).connect(output);src.start()
+   src.connect(filter).connect(gain).connect(pan);src.start()
+   src.onended=()=>{src.disconnect();filter.disconnect();gain.disconnect();pan.disconnect()}
    voice={src,gain,pan,filter}
   }
   const {src,gain,pan,filter}=voice,v=Math.abs(c.v)
@@ -212,7 +213,8 @@ function vetraAudio(){
   const rpm=Math.min(7100,Math.max(880+launch,vetraRpm(gear,v)))
   const pitch=.27+.73*rpm/3600+blip
   src.playbackRate.setTargetAtTime(pitch*doppler,t,sinceShift<.19?.065:.135)
-  const distanceGain=(1-d/127)/(1+(d/20)**1.5)
+  const air=vehicleAcoustics(pan,ac,t,c,listener,throttle!==undefined)
+  const distanceGain=(1-d/127)/(1+(d/20)**1.5)*air.gain
   const lift=shift>0&&sinceShift<.18?.8:1
   const exhaust=(.21+.69*Math.min(1,v/18)+.05*load+.22*blip)*lift
   gain.gain.setTargetAtTime(exhaust*distanceGain,t,.065)
@@ -224,7 +226,6 @@ function vetraAudio(){
    playVetraPop(ac,filter,t+.045,.29*distanceGain,doppler)
    lastPop=t
   }
-  filter.frequency.setTargetAtTime(390+(740+v*116)/(1+d/18),t,.08)
-  pan.pan.setTargetAtTime(clip((z*dx-x*dz)/Math.max(6,d),-.96,.96),t,.05)
+  filter.frequency.setTargetAtTime((390+(740+v*116)/(1+d/18))*air.cutoff,t,.08)
  }
 }
