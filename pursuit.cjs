@@ -101,32 +101,60 @@ module.exports=function pursuit(map){
   return true
  }
  function drive(u,h,p,a,speed,dt,i){
-  const d=dist(u,p),heat=h.units.length
-  // Follow the player's actual route around corners. Cut to a predicted
-  // interception point only if no building blocks the approach.
-  const trail=h.trail
+  const d=dist(u,p),v=Math.abs(speed),dir=a+(speed<0?Math.PI:0)
+  const along=(u.x-p.x)*Math.cos(dir)+(u.z-p.z)*Math.sin(dir)
+  const side=(u.z-p.z)*Math.cos(dir)-(u.x-p.x)*Math.sin(dir)
+  const visible=streets.clear(u,p)
+  const pass=i===1||i===4, flank=i===2||i===3
+  const sign=i===1||i===3?1:-1
+  // Stay wide until the rear bumper has cleared the target.
+  if(along>7)u.passed=true
+  if(along<0)u.passed=false
+  const wide=pass&&!u.passed
+  const lane=wide?5:flank?3.5:0
+  const ahead=pass?(wide?10:4.2):flank?0:i===5?-9:-3.9
   let goal=p
-  if(!streets.clear(u,p)){
-   goal=trail.findLast(q=>streets.clear(u,q))||u
-  }else if(d>8||i){
-   const lead=clamp(speed*Math.min(1.35,d/32),-6,32)
-   let q=offset(p,a,lead+(i%3===1?5:i%3===2?-4:0))
-   if(i)q=offset(q,a+Math.PI/2,(i%2?1:-1)*Math.min(3.2,d*.24))
+  if(!visible)goal=h.trail.findLast(q=>streets.clear(u,q))||u
+  else if(v>2||i){
+   const q=offset(offset(p,dir,ahead),dir+Math.PI/2,sign*lane)
    if(streets.clear(u,q)&&streets.clear(p,q))goal=q
+  }
+  const closing=pass&&!wide&&Math.abs(side)<1.9
+  const delta=ahead-along
+  const sprint=wide||d>24||(h.age+i*2)%7<3
+  const top=sprint?76:Math.max(46,v+3)
+  let wanted=Math.min(top,Math.max(0,v+delta*1.6))
+  if(!visible||Math.abs(side)>7||along>12||v<2)
+   wanted=Math.min(top,dist(u,goal)*2+v)
+  else if(closing)wanted=Math.max(0,v-9)
+  else if(!i&&along<0)wanted=Math.min(top,v+8)
+  // Steer towards a moving point so a parallel escort keeps its heading.
+  if(visible&&v>2&&along<12&&Math.abs(side)<=7){
+   const q=offset(goal,dir,Math.max(4,v*.29,2-delta))
+   if(streets.clear(u,q))goal=q
   }
   const facing=Math.atan2(goal.z-u.z,goal.x-u.x)
   const turn=Math.atan2(Math.sin(facing-u.a),Math.cos(facing-u.a))
-  const limit=dt*clamp(16/(u.v+2),.65,3.8)
+  const limit=dt*clamp(28/(u.v+2),.85,4.6)
   u.a+=clamp(turn,-limit,limit)
-  const top=Math.min(60,33+heat*2.7+h.age*.045)
-  const wanted=Math.min(top,Math.abs(speed)+Math.max(0,d-4)*1.25,dist(u,goal)*3)
-    *clamp(1-Math.abs(turn)*.52,.08,1)
-  u.v+=clamp(wanted-u.v,-21*dt,(8+heat*.55)*dt)
+  wanted*=clamp(1-Math.abs(turn)*.44,.05,1)
+  u.v+=clamp(wanted-u.v,-32*dt,15*dt)
   const next=offset(u,u.a,u.v*dt)
-  if((dist(next,p)<3.7&&dist(next,p)<d)||!streets.clear(u,next)||
-    h.units.some(v=>v!==u&&dist(v,next)<4.7&&dist(v,next)<dist(v,u))){
-   u.v=0
-   return
+  if(!streets.clear(u,next)){u.v=0;return}
+  // Swept contact in the player's frame, including a fast head-on pass.
+  const x=along+Math.cos(u.a-dir)*u.v*dt
+  const z=side+Math.sin(u.a-dir)*u.v*dt
+  const t=clamp(-along/(x-along||.001),0,1)
+  if(visible&&Math.min(Math.abs(along),Math.abs(x),Math.abs(along+t*(x-along)))<4.6&&
+     Math.min(Math.abs(side),Math.abs(z))<2.25){
+   if(v>1&&h.age>=(h.cool||0)){
+    h.ram={id:(h.ram?.id||0)+1,retain:along>1 ? .42 : .78,push:-Math.sign(side)*Math.sign(speed)*Math.min(3,v*.22)}
+    h.cool=h.age+(along<0?2.6:1.2)
+   }
+   if(dist(next,p)<d){u.v=Math.min(u.v,v);return}
+  }
+  if(h.units.some(b=>b!==u&&dist(b,next)<3.1&&dist(b,next)<dist(b,u))){
+   u.v=Math.max(0,u.v-32*dt);return
   }
   Object.assign(u,next)
  }
@@ -155,18 +183,24 @@ module.exports=function pursuit(map){
     const q=streets.start(p,angle,q=>[...targets.values()].some(t=>t.units.some(u=>dist(q,u)<8))||
      [...online.values()].some(t=>dist(q,point(t))<10))
     if(q){
-     h.units.push({...q,id:--serial,a:Math.atan2(p.z-q.z,p.x-q.x),v:Math.min(24,Math.abs(speed)+7)})
-     h.next=h.age+Math.max(12,24-i*3)
+     h.units.push({...q,id:--serial,a:Math.atan2(p.z-q.z,p.x-q.x),v:Math.min(68,Math.abs(speed)+10)})
+     h.next=h.age+6+i*2
     }else h.next=h.age+1
    }
    h.units.forEach((u,i)=>drive(u,h,p,a,speed,dt,i))
    h.distance=Math.min(999,...h.units.map(u=>dist(u,p)))
-   const pinned=Math.abs(speed)<1.8&&dist(h.p,p)<.65&&h.units.some(u=>dist(u,p)<6.2&&streets.clear(u,p))
-   h.held=pinned?h.held+dt:0
-   h.away=h.distance>95?h.away+dt:0
+   const near=h.units.filter(u=>dist(u,p)<7.5&&streets.clear(u,p)).length
+   let rate=0
+   if(near&&dist(h.p,p)<1.5){
+    if(Math.abs(speed)<1.8)rate=1
+    else if(Math.abs(speed)<(near>1?6:3.5))rate=.55
+   }
+   h.held=rate?h.held+dt*rate:0
+   h.rate=rate
+   h.away=h.distance>145?h.away+dt:0
    h.p=p
-   if(h.held>=3||h.away>=4){
-    h.result=h.held>=3?'caught':'escaped'
+   if(h.held>=1||h.away>=8){
+    h.result=h.held>=1?'caught':'escaped'
     h.units=[]
    }
   }
@@ -174,7 +208,7 @@ module.exports=function pursuit(map){
  function packet(s,out){
   const h=targets.get(s.player.id)
   if(h)out.pursuit={round:h.round,result:h.result,seconds:Math.floor(h.age),
-   count:h.units.length,distance:Math.round(h.distance??0),hold:+(h.held/3).toFixed(2),away:+(h.away/4).toFixed(2)}
+   count:h.units.length,distance:Math.round(h.distance??0),ram:h.ram,rate:h.rate,hold:+(Math.min(1,h.held)).toFixed(2),away:+(h.away/8).toFixed(2)}
   else if(s.inPursuit)out.pursuit=null
   s.inPursuit=!!h
   if(!s.pos||!out.patrols||!targets.size)return
@@ -190,3 +224,4 @@ module.exports=function pursuit(map){
  }
  return {begin,accept,tick,packet}
 }
+

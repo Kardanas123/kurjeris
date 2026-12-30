@@ -27,38 +27,38 @@ function setup(n=1,map={}){
  }
  return {drivers,run,packet,accept:pos=>chase.accept(drivers[0],pos,time)}
 }
-test('An approaching patrol must hold a stationary player for three seconds',()=>{
+test('An approaching patrol must hold a stationary player for one second',()=>{
  const {run,packet,accept}=setup()
- run(3.6)
+ run(1.8)
  assert.equal(packet().pursuit.result,undefined)
  assert.ok(packet().pursuit.hold>0)
- run(3)
+ run(.6)
  assert.equal(packet().pursuit.result,'caught')
  assert.equal(packet().patrols.length,0)
  assert.equal(accept([500,0,0,0,0]),false)
  assert.equal(accept([1814,832,2.5,0,0]),true)
- run(4)
+ run(5.5)
  assert.equal(packet().pursuit,null)
 })
 test('Escaping and capture resolve separately in multiplayer',()=>{
  const {drivers,run,packet}=setup(2)
- drivers[1].pos[3]=56
- run(4)
+ drivers[1].pos[3]=100
+ run(5.5)
  assert.ok(packet(1).pursuit.away>0)
  assert.equal(packet(1).pursuit.result,undefined)
- run(3)
  assert.equal(packet(0).pursuit.result,'caught')
+ run(8)
  assert.equal(packet(1).pursuit.result,'escaped')
  assert.equal(packet(1).patrols.length,0)
 })
 test('Sustained moving pursuit adds units up to six without arresting on contact',()=>{
  const {drivers,run,packet}=setup()
  drivers[0].pos[3]=16
- run(10)
+ run(5)
  assert.equal(packet().pursuit.count,1)
- run(16)
+ run(6)
  assert.equal(packet().pursuit.count,2)
- run(85)
+ run(52)
  assert.equal(packet().pursuit.count,6)
  assert.equal(packet().pursuit.result,undefined)
  assert.equal(new Set(packet().patrols.map(p=>p[0])).size,6)
@@ -80,7 +80,7 @@ test('Police choose an unobstructed road approach',()=>{
 
 test('Driving out of a pin cancels the arrest clock',()=>{
  const {drivers,run,packet}=setup()
- run(4)
+ run(1.8)
  assert.ok(packet().pursuit.hold>0)
  drivers[0].pos[3]=9
  run(2)
@@ -99,7 +99,10 @@ test('HUD locks reset, handles a result once and ignores a previous map destinat
  const streets=read('streets')
  vm.runInContext(streets.slice(streets.indexOf('let driving=false'))+'\n'+read('pursuit'),ctx)
  const hud=vm.runInContext('pursuitHUD',ctx)
- hud.receive({round:1,count:1,seconds:0,hold:0,away:0,distance:40})
+ const hit={round:1,count:1,seconds:0,hold:0,away:0,distance:4,ram:{id:1,retain:.5,push:2}}
+ vm.runInContext('car={v:20,side:0}',ctx)
+ hud.receive(hit);hud.receive(hit)
+ assert.equal(vm.runInContext('car.v===10 && car.side===2',ctx),true)
  vm.runInContext("spawn('')",ctx)
  assert.equal(spawns,0)
  const result={round:1,result:'caught',seconds:6}
@@ -123,4 +126,28 @@ test('Grass slows a coasting car gently while keeping lower grip and a speed lim
  assert.ok(grass>23.7&&grass<simulate(1,false,25))
  assert.ok(simulate(0,true,0)<simulate(1,true,0))
  assert.equal(simulate(0,true,17),17)
+})
+
+
+test('Patrol rams on open grass and backup passes then cuts in',()=>{
+ const {drivers,run,packet}=setup()
+ drivers[0].pos[3]=17
+ run(5)
+ assert.ok(packet().pursuit.ram.retain<1)
+ let passed=false,blocked=false
+ for(let j=0;j<130;j++){
+  run(.06)
+  const unit=packet().patrols.find(u=>u[0]===-2)
+  if(!unit)continue
+  const gap=unit[1]-drivers[0].pos[0]
+  if(gap>5&&Math.abs(unit[2])>2.25)passed=true
+  if(passed&&gap>0&&Math.abs(unit[2])<2&&unit[6]<17)blocked=true
+ }
+ assert.ok(blocked)
+})
+test('Crawling across grass cannot prevent capture',()=>{
+ const {drivers,run,packet}=setup()
+ drivers[0].pos[3]=3
+ run(5.5)
+ assert.equal(packet().pursuit.result,'caught')
 })
