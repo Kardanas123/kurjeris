@@ -1,4 +1,17 @@
-const handling297={mass:1390,power:153000,force:6030,maxSpeed:220/3.6,wheelbase:2.7}
+const handling297={mass:1390,power:153000,force:6030,maxSpeed:220/3.6,wheelbase:2.7,layout:'fwd'}
+// Which axle carries the driving force, as front and rear shares per layout.
+const DRIVE_LAYOUT={fwd:[1,0],rwd:[0,1],awd:[.42,.58]}
+// Cornering grip left on each axle once its tyres are also driving or sliding.
+// Front-wheel drive loses front grip under power (understeer) and must lean on
+// the handbrake or a lift to rotate; rear-wheel drive trades rear grip for
+// throttle (power oversteer); all-wheel drive splits the loss between axles.
+function axleGrip(tune,demand,lift,drift){
+ const [frontDrive,rearDrive]=DRIVE_LAYOUT[tune.layout]||DRIVE_LAYOUT.fwd
+ return [
+  clip(1-demand*frontDrive*1.05,0,1),
+  clip(1-demand*rearDrive*1.2-.5*lift*(1-rearDrive*.4)-.62*drift,0,1)
+ ]
+}
 function step(dt, tiltTurn=0){
  let b=car,{x,y,a,v}=b,dx=Math.cos(a),dy=Math.sin(a),road=surface(x,y)==1
  let grade=(elev(x+dx*10,y+dy*10)-elev(x-dx*10,y-dy*10))/20
@@ -7,8 +20,8 @@ function step(dt, tiltTurn=0){
  const turn=left||right ? Number(!!right)-Number(!!left) : tiltTurn
  // Yield warnings are advisory. Pedals always belong to the driver.
  const wet=clip(Math.max(env.wet,env.water*.8),0,1)
- let grip=(road?.9:.46)*(1-wet*.36),brake=gas*v<-.12,hand=keys.Space
  const tune=b.handling||handling297
+ let grip=(road?.9:.46)*(1-wet*.36)*(tune.grip||1),brake=gas*v<-.12,hand=keys.Space
  const pedals=(keys.KeyW||keys.ArrowUp)&&(keys.KeyS||keys.ArrowDown)
  b.burnout=!!(pedals&&Math.abs(v)<1.2)
  if(b.burnout){v=0;b.burnAngle=((b.burnAngle||0)+59*dt)%(2*Math.PI)}
@@ -58,6 +71,16 @@ function step(dt, tiltTurn=0){
  const blend=clip((v-4)/4,0,1)
  const steps=Math.ceil(dt*120)||1,h=dt/steps
  const traction=grip*17.8*(1-.65*skid)*(brake?.82:1)
+ // The driving force already spent on an axle eats into its cornering budget.
+ const demand=clip(Math.abs(b.throttle)*Math.abs(acceleration)/(traction||1),0,1)
+ // Closing the throttle while cornering moves weight forward and unloads the rear.
+ const cornering=Math.min(1,Math.abs(b.side||0)*.25+Math.abs(b.yaw||0)*.8+Math.abs(b.steer||0)*1.4)
+ const liftTarget=gas<=0&&!brake&&Math.abs(v)>8?cornering:0
+ b.lift=(b.lift||0)+(liftTarget-(b.lift||0))*(1-Math.exp(-dt*(liftTarget?6:3)))
+ // A slide keeps the rear tyres loose for a moment so a drift can be held.
+ const slide=clip(Math.abs(b.side||0)*.16+Math.abs(b.yaw||0)*.5+(hand?1:0),0,1)
+ b.drift=Math.max(slide,(b.drift||0)-dt*.9)
+ const [frontGrip,rearGrip]=axleGrip(tune,demand,b.lift,b.drift)
  let yaw=b.yaw||0
  for(let i=0;i<steps;i++){
   b.steer+=(steer-b.steer)*(1-Math.exp(-response*h))
@@ -67,8 +90,8 @@ function step(dt, tiltTurn=0){
   if(blend){
    const af=b.steer-Math.atan2(b.side+front*yaw,v)
    const ar=-Math.atan2(b.side-rear*yaw,v)
-   const f=.59*traction*Math.tanh(10*af)*Math.cos(b.steer)
-   const r=.41*traction*(1-.67*b.slip)*Math.tanh(13*ar)
+   const f=.59*traction*frontGrip*Math.tanh(10*af)*Math.cos(b.steer)
+   const r=.41*traction*rearGrip*Math.tanh(13*ar)
    lateral=f+r
    torque=(front*f-rear*r)/1.65-yaw*(.35+speed*.011)
   }
