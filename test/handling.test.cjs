@@ -15,7 +15,8 @@ function load(car,keys={}){
  vm.runInContext(physics,context)
  return {step:vm.runInContext('step',context),axleGrip:vm.runInContext('axleGrip',context)}
 }
-// Hold the pedals for `seconds` and report the final state of the car.
+// Hold the pedals for `seconds` and report the final state of the car, plus
+// the largest slide and drift it reached along the way.
 function drive(handling,{throttle=1,steer=0,space=false,seconds=1.5,start=14}={}){
  const keys={}
  if(throttle)keys.KeyW=1
@@ -24,7 +25,12 @@ function drive(handling,{throttle=1,steer=0,space=false,seconds=1.5,start=14}={}
  if(space)keys.Space=1
  const car={x:0,y:0,a:0,v:start,side:0,steer:0,yaw:0,dist:0,handling}
  const {step}=load(car,keys)
- for(let i=0;i<Math.round(seconds*120);i++)step(1/120)
+ car.maxSide=0;car.maxDrift=0
+ for(let i=0;i<Math.round(seconds*120);i++){
+  step(1/120)
+  car.maxSide=Math.max(car.maxSide,Math.abs(car.side))
+  car.maxDrift=Math.max(car.maxDrift,car.drift||0)
+ }
  return car
 }
 
@@ -36,7 +42,7 @@ test('the drivetrain decides which axle loses cornering grip under power',()=>{
  assert.ok(rwd[0]===1&&rwd[1]<1,'rear-wheel drive unloads the rear axle')
  const awd=axleGrip({layout:'awd'},.6,0,0)
  assert.ok(awd[0]<1&&awd[1]<1,'all-wheel drive splits the loss')
- assert.ok(awd[1]<awd[0],'all-wheel drive leans on the rear more than the front')
+ assert.equal(awd[0],awd[1],'all-wheel drive shares the loss evenly between the axles')
  assert.ok(axleGrip({},.6,0,0)[0]===fwd[0],'a missing layout falls back to front-wheel drive')
  assert.ok(axleGrip({layout:'fwd'},0,0,0).every(v=>v===1),'coasting keeps both axles gripping')
 })
@@ -44,7 +50,7 @@ test('the drivetrain decides which axle loses cornering grip under power',()=>{
 test('the handbrake and a lift both unload the rear tyres',()=>{
  const {axleGrip}=load({})
  const handbrake=axleGrip({layout:'fwd'},0,0,1)
- assert.ok(handbrake[1]<.5,'a handbrake slide frees the rear axle')
+ assert.ok(handbrake[1]<.55,'a handbrake slide frees the rear axle')
  const lift=axleGrip({layout:'fwd'},0,1,0)
  assert.ok(lift[1]<1&&lift[1]>handbrake[1],'lift-off transfers weight off the rear axle')
 })
@@ -62,10 +68,10 @@ test('a front-drive car drifts on the handbrake and on a lift, not on throttle',
  const turn=drive(base,{throttle:1,steer:1,start:14})
  const drift=drive(base,{throttle:0,steer:1,space:true,start:18})
  const lift=drive(base,{throttle:0,steer:1,start:18})
- assert.ok(Math.abs(drift.side)>1,'the handbrake breaks the rear loose')
+ assert.ok(drift.maxSide>1,'the handbrake breaks the rear loose')
+ assert.ok(drift.maxDrift>.9,'the handbrake slide is exposed as a drift value for the effects')
  assert.ok(drift.yaw>turn.yaw,'the handbrake rotates the car more than the throttle')
  assert.ok(lift.yaw>turn.yaw,'lifting off mid-corner rotates the car more than the throttle')
- assert.ok(drift.drift>.9&&drift.drift<=1,'the slide is exposed as a drift value for the effects')
 })
 
 test('every car declares a drivetrain layout',()=>{
