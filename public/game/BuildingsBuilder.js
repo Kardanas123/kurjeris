@@ -8,7 +8,9 @@ function loadK75(T){
  return cachedK75??=readK75(T).catch(error=>{cachedK75=null;throw error})
 }
 async function readK75(T){
- const response=await fetch('/game/Kniaudiskiu75.glb',{signal:AbortSignal.timeout(20000)})
+ const response=await fetch('/game/Kniaudiskiu75.glb?v=965e063e',{
+  cache:'no-cache',signal:globalThis.AbortSignal?.timeout?.(20000)
+ })
  if(!response.ok)throw Error('Kniaudiskiu75.glb '+response.status)
  const data=await response.arrayBuffer(),header=new DataView(data)
  if(header.getUint32(0,true)!==0x46546c67||header.getUint32(4,true)!==2)throw Error('Expected GLB 2')
@@ -34,8 +36,23 @@ async function readK75(T){
   const p=m.pbrMetallicRoughness,img=doc.images[doc.textures[p.baseColorTexture.index].source]
   const view=doc.bufferViews[img.bufferView]
   const bytes=new Uint8Array(data,offset+view.byteOffset,view.byteLength)
-  const bitmap=await createImageBitmap(new Blob([bytes],{type:img.mimeType}),{colorSpaceConversion:'none'})
-  const map=new T.Texture(bitmap)
+  const blob=new Blob([bytes],{type:img.mimeType})
+  let image
+  try{
+   image=await createImageBitmap(blob,{colorSpaceConversion:'none'})
+  }catch{
+   const url=URL.createObjectURL(blob)
+   try{
+    image=new Image()
+    await new Promise((resolve,reject)=>{
+     image.onload=resolve;image.onerror=reject;image.src=url
+    })
+   }catch{
+    console.warn('Kniaudiškių 75: JPEG',m.name)
+    return new T.MeshStandardMaterial({name:m.name,color:0x986548,side:T.DoubleSide})
+   }finally{URL.revokeObjectURL(url)}
+  }
+  const map=new T.Texture(image)
   map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.needsUpdate=true
   return new T.MeshStandardMaterial({name:m.name,map,roughness:p.roughnessFactor,metalness:p.metallicFactor,side:T.DoubleSide})
  }))
@@ -161,6 +178,7 @@ const BuildingsBuilder=(()=>{
    group.visible=!!buildingsOn&&(tour||dist<260)
    if(!group.visible)return
    const {x,y:z}=focus
+   if(retry75&&performance.now()>=retry75){retry75=0;lastX=Infinity}
    if(Math.hypot(lastX-x,lastZ-z)>12||lastScale!==mult){
     lastX=x;lastZ=z;lastScale=mult
     const radius=245,keep=new Set()
@@ -173,10 +191,10 @@ const BuildingsBuilder=(()=>{
      if(custom&&!k75&&!pending75&&performance.now()>=retry75){
       pending75=true
       loadK75(T).then(asset=>{
-       k75=asset
+       k75=asset;retry75=0
        lastX=Infinity
       }).catch(error=>{
-       retry75=performance.now()+30000
+       retry75=performance.now()+8000
        console.warn('Kniaudiškių g. 75',error)
       }).finally(()=>{pending75=false})
      }
@@ -200,7 +218,15 @@ const BuildingsBuilder=(()=>{
     const dx=camera.position.x-x,dz=camera.position.z-z
     if(o.path&&!tour&&dist<95&&o.a<=Math.max(x,x+dx)&&o.d>=Math.min(x,x+dx)&&o.b<=Math.max(z,z+dz)&&o.e>=Math.min(z,z+dz))
      for(let t=.05;t<1&&!hide;t+=.05)hide=detector.isPointInPath(o.path,x+dx*t,z+dz*t,'evenodd')
-    m.material=hide?faded:m.base
+    // Preserve the GLB's per-group textures when the camera crosses the building.
+    if(k75&&m.geometry===k75.geometry&&hide){
+     k75.faded??=k75.materials.map(base=>{
+      const transparent=base.clone()
+      transparent.transparent=true;transparent.opacity=.25;transparent.depthWrite=false
+      return transparent
+     })
+     m.material=k75.faded
+    }else m.material=hide?faded:m.base
     for(const child of m.children)child.visible=!hide
    }
   }
