@@ -15,7 +15,6 @@ function motorSound(cars){
  const drivingVetra=garage33.id===4
  const throttle=clip(car.throttle||0,0,1)
  playerSportMotor(ac,volume,t,drivingVetra?{id:'local',x:car.x,z:car.y,v:car.v,angle:Math.PI/2-car.a}:null,car,throttle)
- if(!hybridVoice)hybridVoice=hybridDrive(ac,volume)
  const drivingSilas=garage33.id===5
  localSilasMotor(ac,volume,t,drivingSilas?car:null,car)
  let nearestSilas=null,nearestDistance=120
@@ -24,7 +23,8 @@ function motorSound(cars){
   if(d<nearestDistance){nearestSilas=c;nearestDistance=d}
  }
  remoteSilasMotor(ac,volume,t,nearestSilas,car)
- hybridVoice(drivingVetra||drivingSilas)
+ if(!hybridVoice&&!drivingSilas)hybridVoice=hybridDrive(ac,volume)
+ hybridVoice?.(drivingVetra||drivingSilas,drivingSilas?.32:1)
  if(!voices){
   voices=[]
   Promise.all(engineSamples.map(async data=>{

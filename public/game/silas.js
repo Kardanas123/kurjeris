@@ -25,22 +25,18 @@ function silasDrivetrain(state,speed,throttle,grip){
  return Math.min(adhesion,demand)
 }
 
-// Reference RPMs align each perspective's sampled firing rate to the drivetrain.
+// Both perspectives use the same engine take. Distance and cabin filtering
+// change how it is heard without changing the engine's exhaust timbre.
 const silasSamples=['idle','low','vtec','pop']
-const silasSoundProfiles={
- cabin:{prefix:'Silas-cab-',referenceRpm:[880,3210,5370]},
- outside:{prefix:'Silas-',referenceRpm:[1440,3960,5640]}
-}
+const silasSampleRpm=[1470,4320,6320]
 const silasBanks=new WeakMap()
-function silasSoundBank(ac,t,profile){
- let banks=silasBanks.get(ac)
- if(!banks){banks=new Map();silasBanks.set(ac,banks)}
- let bank=banks.get(profile)
- if(!bank){bank={retry:0};banks.set(profile,bank)}
+function silasSoundBank(ac,t){
+ let bank=silasBanks.get(ac)
+ if(!bank){bank={retry:0};silasBanks.set(ac,bank)}
  if(!bank.buffers&&!bank.loading&&t>=bank.retry){
   bank.loading=true
   Promise.all(silasSamples.map(async name=>{
-   const url='game/'+profile.prefix+name+'.wav'
+   const url='game/Silas-'+name+'.wav'
    const response=await fetch(url,{signal:AbortSignal.timeout(10000)})
    if(!response.ok)throw Error(url+' '+response.status)
    return ac.decodeAudioData(await response.arrayBuffer())
@@ -73,10 +69,9 @@ function silasSampleVoice(ac,bus,buffers){
 }
 
 function silasAudio(local=false){
- const profile=local?silasSoundProfiles.cabin:silasSoundProfiles.outside
  const remote={}
  let voice,load=0,previousThrottle=0,lastTime=-Infinity,lastPop=-Infinity,lastShift=-Infinity
- let lastId,lastSpeed=0,lastDistance=0,lastGear,radial=0,onCam=false
+ let lastId,lastSpeed=0,lastDistance=0,lastGear,radial=0,onCam=false,soundRpm=950
  return function update(ac,bus,t,vehicle,listener){
   const x=vehicle&&!local?vehicle.x-listener.x:0
   const z=vehicle&&!local?vehicle.z-listener.y:0
@@ -91,7 +86,7 @@ function silasAudio(local=false){
    return
   }
   if(!voice){
-   const buffers=silasSoundBank(ac,t,profile)
+   const buffers=silasSoundBank(ac,t)
    if(!buffers)return
    voice=silasSampleVoice(ac,bus,buffers)
   }
@@ -112,20 +107,27 @@ function silasAudio(local=false){
   if(!local)silasDrivetrain(remote,speed,load,.9)
   const {rpm=950,gear=1}=local?vehicle:remote
   const revs=Math.max(950,rpm)
-  if(lastGear!==undefined&&lastGear!==gear&&load>.45)lastShift=t
+  const shifted=lastGear!==undefined&&lastGear!==gear
+  if(shifted&&load>.45)lastShift=t
   onCam=revs>=(onCam?silasHandling.vtecRpm-120:silasHandling.vtecRpm)
 
-  const idle=1-clip((revs-1450)/1550,0,1)
-  const mix=[Math.sqrt(idle),onCam?0:Math.sqrt(1-idle),onCam?1.31:0]
+  // The physics uses extra RPM at zero speed for launch and wheelspin.
+  // Fade that into the actual wheel-driven RPM for the sound of clutch take-up.
+  const launch=gear===1&&speed<5
+  const launchRpm=950+650*load+Math.max(0,speed-2.1)*475
+  const targetRpm=launch?Math.min(revs,launchRpm):revs
+  soundRpm=fresh?targetRpm:soundRpm+(targetRpm-soundRpm)*(1-Math.exp(-elapsed/(shifted?.047:.082)))
+  const idle=1-clip((soundRpm-1500)/920,0,1)
+  const mix=[Math.sqrt(idle),onCam?0:Math.sqrt(1-idle),onCam?1.26:0]
   const doppler=343/(343+clip(radial,-58,58))
   const exhaust=(.22+.58*load)*(1-.20*Math.exp(-(t-lastShift)/.10))
   voice.loops.forEach(({src,gain},i)=>{
-   src.playbackRate.setTargetAtTime(clip(revs/profile.referenceRpm[i],.42,2.25)*doppler,t,.037)
+   src.playbackRate.setTargetAtTime(clip(soundRpm/silasSampleRpm[i],.33,2.25)*doppler,t,.028)
    gain.gain.setTargetAtTime(exhaust*mix[i],t,i===0?.063:.028)
   })
   const resonance=load*(onCam?900:0)
-  const cutoff=local?1250+revs*.22+load*950+resonance:
-   (1900+revs*.29+load*2100+resonance)/(1+distance/34)
+  const cutoff=local?1500+soundRpm*.24+load*850+resonance:
+   (1900+soundRpm*.29+load*2100+resonance)/(1+distance/34)
   voice.filter.frequency.setTargetAtTime(cutoff,t,.055)
   const rear=vehicle.a==null?0:(x*Math.cos(vehicle.a)+z*Math.sin(vehicle.a))/Math.max(3,distance)
   const direction=local?1:.86+.14*clip(rear,-1,1)
