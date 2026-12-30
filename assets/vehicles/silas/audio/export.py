@@ -1,12 +1,18 @@
-"""Build the Silas R engine loops from the dry field recording in this folder.
+"""Build the Silas R engine loops from the Honda B18C Type R samples in b18c/.
 
-The take (Silas-take.wav) is a single steady dyno pull with plateaus at idle,
-low cam and high cam. Each plateau is varispeeded down so the engine note sits
-deeper, cut into a loop whose start and end are matched with correlation search
-plus a cosine crossfade, softly saturated for exhaust growl, then voiced with a
-periodic zero-phase equalizer so the loop seam stays sample-exact. The high cam
-gets more body and a rolled-off top and is not normalized louder than the low
-cam, which keeps the VTEC change audible without a loud, sharp kick.
+The FiveM sound mod aq22honb18c ("Honda B18C Type R I4 Engine Sound by
+Aquaphobic") stores the engine as a granular synth: one long loaded exhaust
+pull (0x03AB9171, 1860-7600 rpm) and one steady exhaust idle (0x179DDCAA,
+942 rpm), plus a rev limiter pop (0x1050E468). The pull covers both cams, so
+the loops are cut from it by pitch: autocorrelation gives the firing
+frequency of the four-cylinder four-stroke (rpm = 30 * f0), the section
+around the wanted rpm is varispeeded flat, and a seam-matched loop is cut
+from it. Every loop therefore carries the real cam character of the B18C at
+the reference rpm listed in `silasSampleRpm` (public/game/silas.js), and the
+game's playbackRate = soundRpm / reference scales it from there.
+
+Sources are 32 kHz mono PCM from aq22honb18c.awc (see README.md); the game
+files are 48 kHz like before.
 
 Run with Python 3 and numpy + scipy:  python3 export.py [output directory]
 """
@@ -18,21 +24,24 @@ from scipy.io import wavfile
 from scipy.signal import butter, sosfiltfilt, correlate, resample_poly
 
 here = Path(__file__).resolve().parent
-record = here/'Silas-take.wav'
+sources = here/'b18c'
 out = Path(sys.argv[1]) if len(sys.argv) > 1 else here.parents[3]/'public'/'game'
 out.mkdir(parents=True, exist_ok=True)
 rate = 48000
-DEPTH = 23/25  # varispeed down: about -1.25 semitones, loops 25/23 longer
-SCALE = 1/DEPTH
+SRC_RATE = 32000
+SPAN = 2.4  # seconds of flattened pull around the wanted rpm
 
 
 def read(path):
     fs, audio = wavfile.read(path)
-    assert fs == rate
     data = audio.astype('float64')
     if data.ndim > 1:
         data = data.mean(1)
-    return data/32768
+    data /= 32768
+    if fs != rate:
+        assert fs == SRC_RATE, fs
+        data = resample_poly(data, rate, fs)
+    return data
 
 
 def frames(seconds):
@@ -41,6 +50,67 @@ def frames(seconds):
 
 def highpass(audio, hz):
     return sosfiltfilt(butter(2, hz, btype='high', fs=rate, output='sos'), audio)
+
+
+def periodicity(audio, lo=18, hi=340, min_corr=.35):
+    """Firing frequency: shortest lag that repeats (strongest period peak)."""
+    n = len(audio)
+    nfft = 1 << int(np.ceil(np.log2(2*n)))
+    spec = np.fft.rfft(audio, nfft)
+    ac = np.fft.irfft(spec*np.conj(spec))[:n]
+    ac /= ac[0] + 1e-12
+    first, last = int(rate/hi), min(n - 2, int(rate/lo))
+    peaks = [(k, ac[k]) for k in range(first, last)
+             if ac[k] > ac[k - 1] and ac[k] >= ac[k + 1] and ac[k] > min_corr]
+    if not peaks:
+        return 0.0, 0.0
+    top = max(c for _, c in peaks)
+    lag = min(k for k, c in peaks if c >= .8*top)
+    a, b, c = ac[lag - 1], ac[lag], ac[lag + 1]
+    d = .5*(a - c)/(a - 2*b + c) if (a - 2*b + c) != 0 else 0
+    return rate/(lag + d), top
+
+
+def rpm_curve(audio, win=.4, hop=.1, min_corr=.55):
+    """Smoothed rpm(t) of a pull, fitted to the autocorrelation measurements."""
+    n, h = frames(win), frames(hop)
+    times, rpms = [], []
+    for i in range(0, len(audio) - n + 1, h):
+        seg = audio[i:i + n]
+        if np.sqrt((seg**2).mean()) < .004:
+            continue
+        f0, corr = periodicity(seg)
+        if f0 and corr > min_corr:
+            times.append((i + n/2)/rate)
+            rpms.append(f0*30)
+    times, rpms = np.array(times), np.array(rpms)
+    keep = np.ones(len(times), bool)
+    for _ in range(4):
+        coef = np.polyfit(times[keep], rpms[keep], 3)
+        fit = np.polyval(coef, times)
+        keep = np.abs(rpms - fit) < .08*fit
+    return coef
+
+
+def flatten(audio, curve, target, center, span=SPAN):
+    """Varispeed around `center` so the local rpm becomes `target`."""
+    half = frames(span/2)
+    times = np.empty(2*half)
+    times[half] = center
+    for k in range(half, 2*half - 1):
+        times[k + 1] = times[k] + target/np.polyval(curve, times[k])/rate
+    for k in range(half, 0, -1):
+        times[k - 1] = times[k] - target/np.polyval(curve, times[k])/rate
+    return np.interp(times, np.arange(len(audio))/rate, audio)
+
+
+def center_of(curve, target):
+    """Time on the pull where the fitted rpm equals `target`."""
+    grid = np.arange(0, 12, .01)
+    rpms = np.polyval(curve, grid)
+    rising = np.where(np.diff(rpms) > 0)[0]
+    hit = rising[np.argmin(np.abs(rpms[rising] - target))]
+    return grid[hit]
 
 
 def biquad_response(freqs, kind, hz, db, q):
@@ -96,16 +166,27 @@ def save(name, pcm, rms, peak=.9):
     scale = min(rms/np.std(pcm), peak/np.max(np.abs(pcm)))
     output = np.round(pcm*scale*32767).astype('<i2')
     wavfile.write(out/(name+'.wav'), rate, output)
-    print(f'{name:17s} {len(pcm)/rate:.3f}s  peak {np.max(abs(output))/32767:.3f}  RMS {np.std(output)/32767:.3f}')
+    report(name, pcm, output)
 
 
-def loop(name, raw, start_times, end, rms, low_cut, pre=(), drive=None, post=(), min_length=.45):
+def report(name, pcm, output):
+    f0, corr = periodicity(highpass(pcm, 24))
+    spec = np.abs(np.fft.rfft(pcm*np.hanning(len(pcm))))
+    freqs = np.fft.rfftfreq(len(pcm), 1/rate)
+    centroid = (spec*freqs).sum()/spec.sum()
+    print(f'{name:12s} {len(pcm)/rate:.3f}s  peak {np.max(abs(output))/32767:.3f}  '
+          f'RMS {np.std(output)/32767:.3f}  centroid {centroid:.0f} Hz  '
+          f'firing {f0:.1f} Hz ({corr:.2f}) -> {f0*30:.0f} rpm')
+
+
+def seam_loop(name, raw, start_times, ends, rms, low_cut, pre=(), drive=None, post=(), min_length=.45):
+    """Cut a loop: correlation finds the best start/end pair, cosine joins them."""
     clean = shape(highpass(raw, low_cut), pre)
     fade = frames(.05)
     weights = .5-.5*np.cos(np.linspace(0, np.pi, fade))
     search = frames(.08)
     best = (-1, None)
-    ends = end if isinstance(end, tuple) else (end,)
+    ends = ends if isinstance(ends, tuple) else (ends,)
     for time in ends:
         stop_time = frames(time)
         region = clean[stop_time-search:stop_time+search+fade]
@@ -116,9 +197,9 @@ def loop(name, raw, start_times, end, rms, low_cut, pre=(), drive=None, post=(),
             norm = np.sqrt(np.maximum(1e-14, energy[fade:]-energy[:-fade]))*np.linalg.norm(head)
             corr = correlate(region, head, mode='valid')/norm
             idx = np.argmax(corr)
-            length = stop_time-search+idx-start
-            if corr[idx] > best[0] and length > frames(min_length):
-                stop = stop_time-search+idx
+            stop = stop_time-search+idx
+            length = stop-start
+            if corr[idx] > best[0] and length > frames(min_length) and stop+fade <= len(clean):
                 join = clean[stop:stop+fade]*(1-weights)+head*weights
                 best = (corr[idx], np.concatenate((clean[start+fade:stop], join)))
     if best[0] < .55:
@@ -131,44 +212,42 @@ def loop(name, raw, start_times, end, rms, low_cut, pre=(), drive=None, post=(),
     save(name, pcm, rms)
 
 
-take = resample_poly(read(record), 25, 23)
-shift = lambda values: np.asarray(values)*SCALE
+idle = read(sources/'exhaust-idle.wav')
+engine = read(sources/'engine-idle.wav')
+pull = read(sources/'exhaust-accel.wav')
+pop = read(sources/'pop.wav')
+curve = rpm_curve(pull)
 
-loop('Silas-idle', take, shift(np.arange(.28, .46, .02)),
-     tuple(shift((.95, 1.00, 1.05))), .16, 26,
-     pre=[('peak', 140, 1.0, 1)],
-     drive=(1.3, .16),
-     post=[('low', 90, 1.5, .7), ('peak', 300, 2.2, 1.1), ('peak', 620, 2.6, 1.2)],
-     min_length=.55)
+# Idle: the exhaust burble carries the note; the engine-bay layer, pitched to
+# the same firing frequency, adds the mechanical rattle the mod also mixes in.
+idle_f0, _ = periodicity(idle, min_corr=.6)
+engine_f0, _ = periodicity(engine, min_corr=.3)
+print(f'idle firing: exhaust {idle_f0:.1f} Hz, engine {engine_f0:.1f} Hz')
+engine = resample_poly(engine, 1000, round(1000*idle_f0/engine_f0))
+n = min(len(idle), len(engine))
+idle = idle[:n] + engine[:n]*(np.std(idle[:n])/np.std(engine[:n]))*.06
 
-loop('Silas-low', take, shift(np.arange(6.98, 7.21, .01)),
-     tuple(shift((7.60, 7.65, 7.70, 7.75))), .21, 38,
-     pre=[('peak', 280, 1.5, 1.2)],
-     drive=(2.8, .2),
-     post=[('low', 120, 1.6, .7), ('peak', 330, 3.2, 1.0), ('peak', 700, 4.2, 1.1),
-           ('peak', 1500, 2.4, 1.2), ('high', 2500, 3.5, .7)], min_length=.60)
+seam_loop('Silas-idle', idle, np.arange(.15, 1.0, .02),
+          (2.45, 2.5, 2.55, 2.6, 2.65, 2.7), .16, 24,
+          pre=[('peak', 140, 1.0, 1)],
+          drive=(1.3, .10),
+          post=[('peak', 600, 1.5, 1.2)],
+          min_length=.9)
 
-loop('Silas-vtec', take, shift(np.arange(13.64, 14.11, .01)),
-     tuple(shift((15.45, 15.50, 15.60, 15.65))), .215, 46,
-     pre=[('peak', 560, .8, 1.7)],
-     drive=(1.3, .12),
-     post=[('low', 120, 4.2, .7), ('peak', 240, 2.0, 1.0), ('peak', 600, 1.0, 1.1),
-           ('peak', 1100, 1.2, 1.2), ('high', 1300, -0.5, .7),
-           ('high', 3500, -1.0, .7), ('high', 7500, -3.0, .7)],
-     min_length=1.2)
+for name, target, rms_, min_len, drive, post in [
+    ('Silas-low', 4290, .21, .6, (1.6, .12),
+     [('low', 140, 2.5, .8), ('peak', 700, 1.2, 1.2)]),
+    ('Silas-vtec', 6300, .215, .9, (1.2, .08),
+     [('low', 150, 1.0, .8), ('peak', 430, 1.2, 1.2)]),
+]:
+    seg = flatten(pull, curve, target, center_of(curve, target))
+    seam_loop(name, seg, np.arange(.4, 1.1, .02),
+              (len(seg)/rate - .55, len(seg)/rate - .5, len(seg)/rate - .45), rms_, 38,
+              drive=drive, post=post, min_length=min_len)
 
-# Tailpipe crackle: the original dry transient from the same take,
-# varispeeded down slightly, with the harsh top rolled off for a rounder pop.
-pop_source = read(record)
-impulse = highpass(pop_source, 100)[frames(16.547):frames(16.704)].copy()
-impulse[:frames(.006)] *= np.linspace(0, 1, frames(.006))
-impulse[-frames(.078):] *= np.cos(np.linspace(0, np.pi/2, frames(.078)))**2
-impulse = resample_poly(impulse, 25, 23)
-second = resample_poly(impulse, 9, 8)
-offset = frames(.081)
-double = np.zeros(offset+len(second))
-double[:len(impulse)] += impulse
-double[offset:] += second*.64
-pop = shape(double, [('peak', 300, 2.4, .9), ('high', 2400, -1.2, .7),
-                     ('high', 6500, -2.2, .7)])
-save('Silas-pop', saturate(pop, 1.15, .14), .13, .87)
+# Rev limiter pop: the single dry crackle from the mod, trimmed and rounded off.
+impulse = highpass(pop, 60).copy()
+impulse[:frames(.004)] *= np.linspace(0, 1, frames(.004))
+impulse[-frames(.06):] *= np.cos(np.linspace(0, np.pi/2, frames(.06)))**2
+pop_eq = [('peak', 350, 2.0, .9), ('high', 1800, -3.0, .7)]
+save('Silas-pop', shape(saturate(impulse, 1.05, .10), pop_eq), .13, .87)

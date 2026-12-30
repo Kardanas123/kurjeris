@@ -25,10 +25,12 @@ function silasDrivetrain(state,speed,throttle,grip){
  return Math.min(adhesion,demand)
 }
 
-// Both perspectives use the same engine take. Distance and cabin filtering
-// change how it is heard without changing the engine's exhaust timbre.
+// Both perspectives use the same Honda B18C exhaust take, see
+// assets/vehicles/silas/audio. Distance and cabin filtering change how it
+// is heard without changing the engine's exhaust timbre. The reference rpms
+// are the measured firing frequencies (rpm = 30 * f0) of the loops.
 const silasSamples=['idle','low','vtec','pop']
-const silasSampleRpm=[1470,4320,6320]
+const silasSampleRpm=[940,4260,6280]
 const silasBanks=new WeakMap()
 function silasSoundBank(ac,t){
  let bank=silasBanks.get(ac)
@@ -132,7 +134,9 @@ function silasAudio(local=false){
   const overrun=clip((soundRpm-2800)/3500,0,1)*(1-load)
   const exhaust=(.22+.58*load+.14*overrun)*(1-.30*Math.exp(-(t-lastUp)/.12))*(1+.22*blip)
   voice.loops.forEach(({src,gain},i)=>{
-   src.playbackRate.setTargetAtTime(clip(soundRpm/silasSampleRpm[i],.33,2.25)*doppler,t,.028)
+   // The idle take sits at 940 rpm and is faded out by 2420 rpm, so its
+   // playback rate needs to reach 2.57 before the low cam takes over.
+   src.playbackRate.setTargetAtTime(clip(soundRpm/silasSampleRpm[i],.33,2.6)*doppler,t,.028)
    gain.gain.setTargetAtTime(exhaust*mix[i],t,i===0?.063:.028)
   })
   const resonance=load*(cam*650)
