@@ -1,3 +1,59 @@
+// OSM way 188172612. The local survey grid differs from WGS84 by ~0.7 m.
+function isK75(o){
+ return o.p?.length===5&&Math.abs(o.a+2476.1)<1.5&&Math.abs(o.b-521.5)<1.5&&
+  Math.abs(o.d+2453.9)<1.5&&Math.abs(o.e-608)<1.5
+}
+let cachedK75
+function loadK75(T){
+ return cachedK75??=readK75(T).catch(error=>{cachedK75=null;throw error})
+}
+async function readK75(T){
+ const response=await fetch('/game/Kniaudiskiu75.glb',{signal:AbortSignal.timeout(20000)})
+ if(!response.ok)throw Error('Kniaudiskiu75.glb '+response.status)
+ const data=await response.arrayBuffer(),header=new DataView(data)
+ if(header.getUint32(0,true)!==0x46546c67||header.getUint32(4,true)!==2)throw Error('Expected GLB 2')
+ const size=header.getUint32(12,true),offset=28+size
+ const doc=JSON.parse(new TextDecoder().decode(new Uint8Array(data,20,size)))
+ const parts=doc.meshes[0].primitives
+ const geometry=new T.BufferGeometry()
+ // This export has twenty non-indexed triangle groups and packed float attributes.
+ const count=parts.reduce((n,p)=>n+doc.accessors[p.attributes.POSITION].count,0)
+ for(const [key,name,width] of [['POSITION','position',3],['NORMAL','normal',3],['TEXCOORD_0','uv',2]]){
+  const values=new Float32Array(count*width)
+  let start=0
+  for(const p of parts){
+   const a=doc.accessors[p.attributes[key]],view=doc.bufferViews[a.bufferView]
+   if(p.indices!=null||view.byteStride||a.componentType!==5126)throw Error('Unexpected K75 layout')
+   values.set(new Float32Array(data,offset+(view.byteOffset||0)+(a.byteOffset||0),width*a.count),start*width)
+   if(key==='POSITION')geometry.addGroup(start,a.count,p.material)
+   start+=a.count
+  }
+  geometry.setAttribute(name,new T.BufferAttribute(values,width))
+ }
+ const materials=await Promise.all(doc.materials.map(async m=>{
+  const p=m.pbrMetallicRoughness,img=doc.images[doc.textures[p.baseColorTexture.index].source]
+  const view=doc.bufferViews[img.bufferView]
+  const bytes=new Uint8Array(data,offset+view.byteOffset,view.byteLength)
+  const bitmap=await createImageBitmap(new Blob([bytes],{type:img.mimeType}),{colorSpaceConversion:'none'})
+  const map=new T.Texture(bitmap)
+  map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.needsUpdate=true
+  return new T.MeshStandardMaterial({name:m.name,map,roughness:p.roughnessFactor,metalness:p.metallicFactor,side:T.DoubleSide})
+ }))
+ return {geometry,materials}
+}
+function placeK75(T,o,asset){
+ const mesh=new T.Mesh(asset.geometry,asset.materials)
+ const [a,b,c]=o.p
+ // +Z is the entrance facade. Direct local +X south along the long wall.
+ const dx=a[0]-b[0],dz=a[1]-b[1]
+ mesh.rotation.y=-Math.atan2(dz,dx)
+ mesh.scale.set(Math.hypot(dx,dz)/84,1,Math.hypot(c[0]-b[0],c[1]-b[1])/12)
+ mesh.position.set((o.a+o.d)/2,0,(o.b+o.e)/2)
+ mesh.name='Kniaudiškių g. 75'
+ mesh.userData={id:'w188172612',type:'apartments',address:mesh.name,levels:5,height:15.22,model:'Kniaudiskiu75.glb'}
+ mesh.castShadow=mesh.receiveShadow=true
+ return mesh
+}
 const BuildingsBuilder=(()=>{
  function info(t={}){
   const type=t.shop==='yes'?'shop':t.shop||t.amenity||t.building||'yes'
@@ -65,6 +121,7 @@ const BuildingsBuilder=(()=>{
   const siteMaterial=new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.82})
   const group=new T.Group(),active=new Map(),cells=new Map()
   scene.add(group)
+  let k75=null,pending75=false,retry75=0
   let revision=0,lastX=Infinity,lastZ=Infinity,lastScale,loaded=false
   function add(o){
    const key=Math.floor(o.a/100)*10000+Math.floor(o.b/100)
@@ -98,7 +155,7 @@ const BuildingsBuilder=(()=>{
    }
    loaded=true;revision++;lastX=Infinity
   }).catch(err=>console.warn('OSM detail',err))
-  function drop(o,m){group.remove(m);m.traverse(c=>c.geometry?.dispose());active.delete(o)}
+  function drop(o,m){group.remove(m);if(m.geometry!==k75?.geometry)m.traverse(c=>c.geometry?.dispose());active.delete(o)}
   function show(camera,focus,dist,mult){
    if(!camera){for(const [o,m] of active)drop(o,m);lastX=Infinity;return}
    group.visible=!!buildingsOn&&(tour||dist<260)
@@ -112,12 +169,24 @@ const BuildingsBuilder=(()=>{
     for(const o of cells.get(i*10000+j)||[]){
      if(o.d<x-radius||o.a>x+radius||o.e<z-radius||o.b>z+radius||o.p?.length<3)continue
      keep.add(o)
+     const custom=isK75(o)
+     if(custom&&!k75&&!pending75&&performance.now()>=retry75){
+      pending75=true
+      loadK75(T).then(asset=>{
+       k75=asset
+       lastX=Infinity
+      }).catch(error=>{
+       retry75=performance.now()+30000
+       console.warn('Kniaudiškių g. 75',error)
+      }).finally(()=>{pending75=false})
+     }
      let m=active.get(o)
+     if(m&&custom&&k75&&m.geometry!==k75.geometry){drop(o,m);m=null}
      if(m&&m.rev!==revision){drop(o,m);m=null}
      const site=autoservisasData[o.autoservisas||o.p[0].join(',')]
      if(m&&site&&m.amp!==mult){drop(o,m);m=null}
      if(!m){
-      m=site?autoservisasModel(T,site,height,siteMaterial):build(T,o,mat,line)
+      m=custom&&k75?placeK75(T,o,k75):site?autoservisasModel(T,site,height,siteMaterial):build(T,o,mat,line)
       if(site)m.userData=info(o.t)
       m.rev=revision;m.amp=mult;m.base=m.material
       active.set(o,m);group.add(m)
@@ -135,7 +204,7 @@ const BuildingsBuilder=(()=>{
     for(const child of m.children)child.visible=!hide
    }
   }
-  return {show,update:()=>loaded,stats:()=>({loaded,visible:group.visible,buildings:active.size})}
+  return {show,update:()=>loaded,stats:()=>({loaded,visible:group.visible,buildings:active.size,k75:!!k75})}
  }
  return {info,build,mount}
 })()
