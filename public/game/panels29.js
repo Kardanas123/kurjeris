@@ -38,8 +38,7 @@ const panels=(()=>{
   $('sky29').selectedIndex=env.override
   $('saved29').textContent=''
   if(!summon.disabled)vetraStatus.textContent=''
-  driveButton.textContent=garage33.id===4?'Grįžti į savo automobilį':'Vairuoti „Vėtrą“'
-  if(!driveButton.disabled)driveStatus.textContent=''
+  refreshAdminGarage()
   panel.showModal()
   return true
  }
@@ -103,36 +102,35 @@ const panels=(()=>{
  }
  const summon=$('summonVetra'),vetraStatus=$('vetraStatus')
  const driveButton=$('driveVetra'),driveStatus=$('vetraDriveStatus')
- let summonTimer,driveTimer
- function finishDriveRequest(message){
-  clearTimeout(driveTimer)
-  driveTimer=null
-  driveButton.disabled=false
-  driveStatus.textContent=message
- }
- function vetraDrive(allowed){
-  if(!driveTimer)return
-  finishDriveRequest(allowed?'':'Serveris neleido pasirinkti „Vėtros“.')
-  if(!allowed||!entry.admin||!driving)return
-  garage33.takeVetra()
-  pause();panel.close()
- }
- driveButton.onclick=async()=>{
-  if(!entry.admin||!driving||driveButton.disabled)return
-  if(garage33.id===4){garage33.returnVetra();pause();panel.close();return}
-  driveButton.disabled=true
-  driveStatus.textContent='Įkeliamas „Vėtros“ modelis…'
-  try{
-   await prepareVetraModel(THREE)
-  }catch{
-   return finishDriveRequest('Nepavyko įkelti „Vėtros“ modelio.')
+ let summonTimer
+ function bindGarage(button,status,visible,close){
+  function refresh(){
+   button.textContent=garage33.id===4?'Grįžti į savo automobilį':'Vairuoti „Vėtrą“'
+   if(!button.disabled)status.textContent=''
   }
-  if(!entry.admin||!driving||!liveDrivers.send({driveVetra:true})){
-   return finishDriveRequest('Prisijunk prie žaidimo ir sėsk į automobilį.')
+  button.onclick=async()=>{
+   if(!visible()||!driving||button.disabled)return
+   if(garage33.id===4)garage33.returnVetra()
+   else{
+    button.disabled=true
+    status.textContent='Įkeliamas „Vėtros“ modelis…'
+    const account=entry.active
+    try{
+     await prepareVetraModel(THREE)
+    }catch{
+     status.textContent='Nepavyko įkelti „Vėtros“ modelio. Bandyk dar kartą.'
+     return
+    }finally{button.disabled=false}
+    status.textContent=''
+    if(!visible()||!driving||entry.active!==account)return
+    garage33.takeVetra()
+   }
+   refresh()
+   close()
   }
-  driveStatus.textContent='Tikrinamos administratoriaus teisės…'
-  driveTimer=setTimeout(()=>finishDriveRequest('Serveris neatsakė.'),6000)
+  return refresh
  }
+ const refreshAdminGarage=bindGarage(driveButton,driveStatus,()=>panel.open&&entry.admin,()=>{pause();panel.close()})
 
  function vetraResult(status){
   clearTimeout(summonTimer)
@@ -217,8 +215,8 @@ const panels=(()=>{
    if(!e.repeat&&['KeyM','Escape'].includes(e.code))toggle()
   }
  },true)
- return {fly,vetraResult,vetraDrive,get free(){return !!flight},blips,showAdmin,closeMap(){if(!map.hidden)toggle()},get mapOpen(){return !map.hidden},get paused(){return !!flight||!entry.active||panel.open||!map.hidden||tour},
-  unlock(){hud296.clear();admin.hidden=false},lock(){leave();garage33.returnVetra();finishDriveRequest('');admin.hidden=true;panel.close();if(tour)stopTour()},
+ return {fly,vetraResult,bindGarage,get free(){return !!flight},blips,showAdmin,closeMap(){if(!map.hidden)toggle()},get mapOpen(){return !map.hidden},get paused(){return !!flight||!entry.active||panel.open||!map.hidden||tour},
+  unlock(){hud296.clear();admin.hidden=false},lock(){leave();admin.hidden=true;panel.close();if(tour)stopTour()},
   saved(ok){$('saved29').textContent=ok?'Pritaikyta visiems':'Nepavyko. Patikrink teises.'}}
 })()
 function spawnFlag(ctx,r){
