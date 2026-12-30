@@ -1,7 +1,24 @@
-// OSM way 188172612. The local survey grid differs from WGS84 by ~0.7 m.
+// Kniaudiškių block: first survey vertex, oriented centre, heading, length, width (metres).
+// Three street-side buildings, six rows (including stepped pairs), three south buildings.
+const kniaudiskiai75=new Map([
+ [-2659.9,475.1,-2644.8,483.45,0.14583,32.38,12.13],
+ [-2551.8,488.8,-2536.38,496.3,0.12016,32.53,11.19],
+ [-2445.9,516.6,-2428.41,513.41,0.1398,33.76,14.46],
+ [-2681.4,492.1,-2681.15,535.08,1.68948,85.3,10.68],
+ [-2617.6,534.5,-2620.95,517.36,1.70714,33.13,11.3],
+ [-2624.8,533.5,-2622.9,559.31,1.70543,50.68,10.69],
+ [-2570.6,507.4,-2571.05,550.26,1.69777,85.29,10.18],
+ [-2518.4,566.4,-2513.9,541.44,1.69956,50.67,10.58],
+ [-2511.9,567.2,-2515.55,583.54,1.69739,33.33,9.98],
+ [-2476.1,606.6,-2465,564.75,1.70396,85.91,10.89],
+ [-2405.7,529.8,-2401.95,546.49,1.69207,32.24,11.49],
+ [-2398.3,563.1,-2404.25,588.13,1.69248,51.13,11.58],
+ [-2685.6,605,-2659.4,603.2,0.13859,51.4,10.8],
+ [-2575.3,620.3,-2549.75,617.8,0.11176,50.22,10.67],
+ [-2468.8,622.4,-2443.94,631.4,0.13588,51.69,11.3]
+].map(([a,b,x,z,angle,length,width])=>[a+','+b,{x,z,angle,length,width,original:a===-2476.1}]))
 function isK75(o){
- return o.p?.length===5&&Math.abs(o.a+2476.1)<1.5&&Math.abs(o.b-521.5)<1.5&&
-  Math.abs(o.d+2453.9)<1.5&&Math.abs(o.e-608)<1.5
+ return kniaudiskiai75.get(o.p[0].join(','))
 }
 let cachedK75
 function loadK75(T){
@@ -58,16 +75,52 @@ async function readK75(T){
  }))
  return {geometry,materials}
 }
+// Keep both end walls and remove whole 18 m stairwell bays from the middle.
+// Clip triangles spanning a seam, interpolating their normals and texture coordinates.
+function blockGeometry75(T,asset,cut){
+ const cache=asset.variants??=new Map()
+ if(cache.has(cut))return cache.get(cut)
+ const src=asset.geometry,out=new T.BufferGeometry(),pos=[],norm=[],uv=[]
+ function emit(v,shift){
+  pos.push(v[0]+shift,v[1],v[2]);norm.push(...v.slice(3,6));uv.push(v[6],v[7])
+ }
+ function half(tri,x,sign){
+  const poly=[]
+  for(let i=0;i<3;i++){
+   const a=tri[i],b=tri[(i+1)%3],da=(a[0]-x)*sign,db=(b[0]-x)*sign
+   if(da>=0)poly.push(a)
+   if(da*db<0)poly.push(a.map((v,j)=>v+(b[j]-v)*da/(da-db)))
+  }
+  for(let i=2;i<poly.length;i++)for(const p of [poly[0],poly[i-1],poly[i]])emit(p,-sign*cut/2)
+ }
+ const {position,normal,uv:tex}=src.attributes
+ for(const g of src.groups){
+  if(asset.materials[g.materialIndex].name==='num')continue
+  const start=pos.length/3
+  for(let j=g.start;j<g.start+g.count;j+=3){
+   const tri=[j,j+1,j+2].map(i=>[position.getX(i),position.getY(i),position.getZ(i),
+    normal.getX(i),normal.getY(i),normal.getZ(i),tex.getX(i),tex.getY(i)])
+   if(!cut)tri.forEach(v=>emit(v,0))
+   else{half(tri,-24,-1);half(tri,-24+cut,1)}
+  }
+  if(pos.length/3>start)out.addGroup(start,pos.length/3-start,g.materialIndex)
+ }
+ out.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ out.setAttribute('normal',new T.Float32BufferAttribute(norm,3))
+ out.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ cache.set(cut,out)
+ return out
+}
 function placeK75(T,o,asset){
- const mesh=new T.Mesh(asset.geometry,asset.materials)
- const [a,b,c]=o.p
- // +Z is the entrance facade. Direct local +X south along the long wall.
- const dx=a[0]-b[0],dz=a[1]-b[1]
- mesh.rotation.y=-Math.atan2(dz,dx)
- mesh.scale.set(Math.hypot(dx,dz)/84,1,Math.hypot(c[0]-b[0],c[1]-b[1])/12)
- mesh.position.set((o.a+o.d)/2,0,(o.b+o.e)/2)
- mesh.name='Kniaudiškių g. 75'
- mesh.userData={id:'w188172612',type:'apartments',address:mesh.name,levels:5,height:15.22,model:'Kniaudiskiu75.glb'}
+ const {x,z,angle,length,width,original}=isK75(o)
+ const cut=length<42?54:length<70?36:0
+ const mesh=new T.Mesh(original?asset.geometry:blockGeometry75(T,asset,cut),asset.materials)
+ mesh.rotation.y=-angle
+ mesh.scale.set(length/(84-cut),1,width/12)
+ mesh.position.set(x,0,z)
+ mesh.name=original?'Kniaudiškių g. 75':'Kniaudiškių daugiabutis'
+ mesh.userData={id:original?'w188172612':o.id||o.p[0].join(','),type:'apartments',
+  address:original?mesh.name:'',levels:5,height:15.22,model:'Kniaudiskiu75.glb'}
  mesh.castShadow=mesh.receiveShadow=true
  return mesh
 }
@@ -172,7 +225,7 @@ const BuildingsBuilder=(()=>{
    }
    loaded=true;revision++;lastX=Infinity
   }).catch(err=>console.warn('OSM detail',err))
-  function drop(o,m){group.remove(m);if(m.geometry!==k75?.geometry)m.traverse(c=>c.geometry?.dispose());active.delete(o)}
+  function drop(o,m){group.remove(m);if(m.base!==k75?.materials)m.traverse(c=>c.geometry?.dispose());active.delete(o)}
   function show(camera,focus,dist,mult){
    if(!camera){for(const [o,m] of active)drop(o,m);lastX=Infinity;return}
    group.visible=!!buildingsOn&&(tour||dist<260)
@@ -199,7 +252,7 @@ const BuildingsBuilder=(()=>{
       }).finally(()=>{pending75=false})
      }
      let m=active.get(o)
-     if(m&&custom&&k75&&m.geometry!==k75.geometry){drop(o,m);m=null}
+     if(m&&custom&&k75&&m.base!==k75.materials){drop(o,m);m=null}
      if(m&&m.rev!==revision){drop(o,m);m=null}
      const site=autoservisasData[o.autoservisas||o.p[0].join(',')]
      if(m&&site&&m.amp!==mult){drop(o,m);m=null}
@@ -219,7 +272,7 @@ const BuildingsBuilder=(()=>{
     if(o.path&&!tour&&dist<95&&o.a<=Math.max(x,x+dx)&&o.d>=Math.min(x,x+dx)&&o.b<=Math.max(z,z+dz)&&o.e>=Math.min(z,z+dz))
      for(let t=.05;t<1&&!hide;t+=.05)hide=detector.isPointInPath(o.path,x+dx*t,z+dz*t,'evenodd')
     // Preserve the GLB's per-group textures when the camera crosses the building.
-    if(k75&&m.geometry===k75.geometry&&hide){
+    if(k75&&m.base===k75.materials&&hide){
      k75.faded??=k75.materials.map(base=>{
       const transparent=base.clone()
       transparent.transparent=true;transparent.opacity=.25;transparent.depthWrite=false
