@@ -18,6 +18,8 @@ const kniaudiskiai75=new Map([
  [-2468.8,622.4,-2443.94,631.4,0.13588,51.69,11.3]
 ].map(([a,b,x,z,angle,length,width])=>[a+','+b,{x,z,angle,length,width,original:a===-2476.1}]))
 function isK75(o){
+ // Service yard meshes have bounds but no survey polygon.
+ if(!o.p?.length||o.a> -2370||o.d< -2700||o.b>650||o.e<470)return
  return kniaudiskiai75.get(o.p[0].join(','))
 }
 let cachedK75
