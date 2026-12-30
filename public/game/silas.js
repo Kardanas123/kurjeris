@@ -6,7 +6,9 @@ const silasHandling={
  // Honda-style front-wheel drive with a limited-slip diff and sticky tyres:
  // there is no rear drive to power-slide on, so the handling model rotates it
  // with the handbrake or a lift and then asks the front tyres to pull it straight.
- layout:'fwd',grip:1.04
+ // It is the most planted car in the garage: a strong arcade grip assist keeps
+ // the nose locked to the line, while a lift still tucks the rear in.
+ layout:'fwd',grip:1.04,gripAssist:9,steerKick:.7,handBrake:3.8
 }
 
 function silasDrivetrain(state,speed,throttle,grip){

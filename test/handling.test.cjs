@@ -13,7 +13,7 @@ function load(car,keys={}){
  const context=vm.createContext({car,keys,env:{wet:0,water:0},clip,elev:()=>0,surface:()=>1,
   glass301:{bump(){}},console,Math,WeakMap,Map,performance:{now:()=>0}})
  vm.runInContext(physics,context)
- return {step:vm.runInContext('step',context),axleGrip:vm.runInContext('axleGrip',context)}
+ return {step:vm.runInContext('step',context),axleGrip:vm.runInContext('axleGrip',context),headingAssist:vm.runInContext('headingAssist',context)}
 }
 // Hold the pedals for `seconds` and report the final state of the car, plus
 // the largest slide and drift it reached along the way.
@@ -87,4 +87,50 @@ test('every car declares a drivetrain layout',()=>{
  assert.equal(vetra.layout,'awd','Vėtra GT is the all-wheel-drive coupe')
  assert.equal(silas.layout,'fwd','Šilas R is the front-wheel-drive hatch')
  assert.equal(handling297.layout,'fwd','the Prius handling is front-wheel drive')
+})
+
+test('the arcade heading assist is planted, layout-aware and lets a drift through',()=>{
+ const {headingAssist}=load({})
+ // Turning the wheel adds a little direct yaw, so the nose bites where it is
+ // pointed instead of losing all of the turn-in to the speed-sensitive steering.
+ const straight=headingAssist({layout:'fwd'},0,0,1,.4)
+ assert.ok(straight.kick>0,'turning the wheel adds a bite of direct yaw')
+ assert.ok(headingAssist({layout:'fwd'},0,0,1,0).kick===0,'a centred wheel adds nothing')
+ // A handbrake slide or a lift-off fades the pull so the driver can rotate the car.
+ const grip=headingAssist({layout:'fwd'},0,0,1,0).rate
+ assert.ok(headingAssist({layout:'fwd'},1,0,1,0).rate<grip,'a handbrake drift fades the assist')
+ assert.ok(headingAssist({layout:'fwd'},0,1,1,0).rate<grip,'a lift-off fades the assist')
+ // The drivetrain decides how planted the car is: front-drive keeps the most,
+ // rear-drive the least, so a power slide still rotates the car.
+ assert.ok(grip>headingAssist({layout:'rwd'},0,0,1,0).rate,'front-drive is more planted than rear-drive')
+ assert.ok(grip>headingAssist({layout:'awd'},0,0,1,0).rate,'front-drive is more planted than all-wheel drive')
+ // A car may override or switch the pull off completely.
+ assert.equal(headingAssist({layout:'fwd',gripAssist:0},0,0,1,0).rate,0)
+ assert.equal(headingAssist({layout:'fwd',gripAssist:5},0,0,1,0).rate,5)
+})
+
+test('the arcade assist keeps a full-lock corner taut and carries speed',()=>{
+ const base={mass:1200,power:150000,force:6000,maxSpeed:240/3.6,wheelbase:2.5,layout:'fwd'}
+ const arcade=drive(base,{throttle:0,steer:1,start:20,seconds:3})
+ const plain=drive({...base,gripAssist:0,steerKick:0},{throttle:0,steer:1,start:20,seconds:3})
+ assert.ok(arcade.maxSide<plain.maxSide,'the assist stops the tail sliding all the way out')
+ assert.ok(arcade.v>plain.v,'and the car carries its speed through the corner')
+})
+
+test('the two arcade cars are tuned apart and hold their speed in a drift',()=>{
+ const handling297=vm.runInNewContext(physics+';handling297',{clip,WeakMap,Map,Math,performance:{now:()=>0}})
+ const silasHandling=vm.runInNewContext(fs.readFileSync(path.join(game,'silas.js'),'utf8')+';silasHandling',{clip})
+ const context=vm.createContext({handling297,silasHandling,addEventListener(){},console})
+ vm.runInContext(fs.readFileSync(path.join(game,'garage33.js'),'utf8'),context)
+ const cars=vm.runInContext('garageCars',context)
+ const vetra=cars.find(c=>c[0]==='Vėtra GT')[2]
+ const silas=cars.find(c=>c[0]==='Šilas R')[2]
+ for(const [name,car] of [['Vėtra GT',vetra],['Šilas R',silas]]){
+  assert.ok(Number.isFinite(car.gripAssist),name+' needs a gripAssist')
+  assert.ok(Number.isFinite(car.handBrake),name+' needs a handBrake')
+ }
+ // The hatch is the most planted, the coupe keeps a little more slide to play with.
+ assert.ok(silas.gripAssist>vetra.gripAssist,'Šilas R is more planted than Vėtra GT')
+ // The handbrake is a drift tool, not a brake: it should not scrub speed away.
+ assert.ok(vetra.handBrake<5.2&&silas.handBrake<5.2,'the handbrake keeps momentum')
 })

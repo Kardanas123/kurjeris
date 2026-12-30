@@ -12,6 +12,27 @@ function axleGrip(tune,demand,lift,drift){
   clip(1-demand*rearDrive*.6-.25*lift*(1-rearDrive*.4)-.5*drift,0,1)
  ]
 }
+// Arcade layer on top of the tyre model. A faithful tyre lets a slip angle grow
+// until the car spins and scrubs off its speed; the feel most drivers expect from
+// an arcade racer keeps pulling the nose back under the velocity vector, so the
+// car stays taut, carries its speed through a corner and corrects itself.
+// `gripAssist` is that pull rate in 1/s, scaled by how much cornering grip the
+// rear axle still has: a loaded rear keeps the car planted, while power oversteer,
+// a handbrake or a lift-off fades the assist so the car can still be rotated on
+// purpose. `steerKick` adds the direct bite of the steering that a heavy sim car
+// loses to the speed-sensitive steering.
+const arcade={gripAssist:7,steerKick:1,handBrake:3.2}
+// How much of the arcade pull each drivetrain keeps. Rear-wheel drive keeps the
+// least so a power slide still rotates the car; front- and all-wheel drive stay
+// planted, which is what makes each car feel different through a corner.
+const ASSIST_LAYOUT={fwd:1,rwd:.35,awd:.7}
+function headingAssist(tune,drift,lift,rearGrip,steer){
+ const base=tune.gripAssist??arcade.gripAssist,kick=tune.steerKick??arcade.steerKick
+ return {
+  rate:base*(ASSIST_LAYOUT[tune.layout]??1)*rearGrip*(1-.7*drift)*(1-.4*lift),
+  kick:kick*steer
+ }
+}
 function step(dt, tiltTurn=0){
  let b=car,{x,y,a,v}=b,dx=Math.cos(a),dy=Math.sin(a),road=surface(x,y)==1
  let grade=(elev(x+dx*10,y+dy*10)-elev(x-dx*10,y-dy*10))/20
@@ -54,7 +75,7 @@ function step(dt, tiltTurn=0){
  // Keep the service brake decisive at city speeds while preserving the
  // reduced grip on wet roads and loose surfaces.
  const pedalBraking=grip*(road?18:15)*(tune.brakeScale||1)
- const decel=(road?.15:.52)+(brake?pedalBraking:hand?grip*5.2:gas?0:.46)
+ const decel=(road?.15:.52)+(brake?pedalBraking:hand?grip*(tune.handBrake??arcade.handBrake):gas?0:.46)
  v=Math.sign(v)*Math.max(0,Math.abs(v)-decel*dt)
  v=clip(v,-8,road?(tune.maxSpeed??46):Math.max(17,Math.abs(b.v)-1.15*dt))
  if(b.burnout)v=0
@@ -82,6 +103,7 @@ function step(dt, tiltTurn=0){
  const liftTarget=gas<=0&&!brake&&speed>8&&Math.abs(b.steer||0)>.15?1:0
  b.lift=(b.lift||0)+(liftTarget-(b.lift||0))*(1-Math.exp(-dt*(liftTarget?5:3)))
  const [frontGrip,rearGrip]=axleGrip(tune,demand,b.lift,b.drift)
+ const arc=headingAssist(tune,b.drift,b.lift,rearGrip,b.steer)
  let yaw=b.yaw||0
  for(let i=0;i<steps;i++){
   b.steer+=(steer-b.steer)*(1-Math.exp(-response*h))
@@ -94,7 +116,10 @@ function step(dt, tiltTurn=0){
    const f=.59*traction*frontGrip*Math.tanh(10*af)*Math.cos(b.steer)
    const r=.41*traction*rearGrip*Math.tanh(13*ar)
    lateral=f+r
-   torque=(front*f-rear*r)/1.65-yaw*(.35+speed*.011)
+   // Pull the heading back under the velocity vector so a slip angle heals, and
+   // add the bite of the steering so the car turns in as sharply as it is pointed.
+   const slip=Math.atan2(b.side,Math.max(3,v))
+   torque=(front*f-rear*r)/1.65-yaw*(.35+speed*.011)+slip*arc.rate+arc.kick*blend
   }
   yaw+=blend*torque*h+(1-blend)*(parking-yaw)*(1-Math.exp(-18*h))
   yaw=clip(yaw,-2.1,2.1)
