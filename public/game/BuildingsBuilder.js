@@ -20,7 +20,15 @@ const kniaudiskiai75=new Map([
 function isK75(o){
  // Service yard meshes have bounds but no survey polygon.
  if(!o.p?.length||o.a> -2370||o.d< -2700||o.b>650||o.e<470)return
- return kniaudiskiai75.get(o.p[0].join(','))
+ const direct=kniaudiskiai75.get(o.p[0].join(','))
+ if(direct)return direct
+ // Updated survey polygons may start on a different corner or have rounded coordinates.
+ for(const site of kniaudiskiai75.values()){
+  if(Math.abs((o.a+o.d)/2-site.x)>2||Math.abs((o.b+o.e)/2-site.z)>2)continue
+  const c=Math.abs(Math.cos(site.angle)),s=Math.abs(Math.sin(site.angle))
+  if(Math.abs(o.d-o.a-site.length*c-site.width*s)<3&&
+     Math.abs(o.e-o.b-site.length*s-site.width*c)<3)return site
+ }
 }
 let cachedK75
 function loadK75(T){
@@ -285,7 +293,7 @@ const BuildingsBuilder=(()=>{
     for(const child of m.children)child.visible=!hide
    }
   }
-  return {show,update:()=>loaded,stats:()=>({loaded,visible:group.visible,buildings:active.size,k75:!!k75})}
+  return {show,update:()=>loaded,stats:()=>({loaded,visible:group.visible,buildings:active.size,k75:!!k75,k75Placed:k75?[...active.values()].filter(m=>m.base===k75.materials).length:0})}
  }
  return {info,build,mount}
 })()
