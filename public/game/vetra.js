@@ -178,7 +178,7 @@ function vetraAudio(){
    return
   }
   if(!voice){
-   const src=ac.createBufferSource(),gain=ac.createGain(),pan=ac.createStereoPanner(),filter=ac.createBiquadFilter()
+   const src=ac.createBufferSource(),gain=ac.createGain(),pan=motorPanner(ac,c.id==='local'),filter=ac.createBiquadFilter()
    src.buffer=buffer;src.loop=true;gain.gain.value=0;filter.type='lowpass'
    src.connect(filter).connect(gain).connect(pan).connect(output);src.start()
    voice={src,gain,pan,filter}
@@ -225,6 +225,6 @@ function vetraAudio(){
    lastPop=t
   }
   filter.frequency.setTargetAtTime((390+(740+v*116)/(1+d/18))*motorSpace(x,z,d).cutoff,t,.08)
-  pan.pan.setTargetAtTime(motorSpace(x,z,d).pan,t,.05)
+  placeMotor(pan,motorSpace(x,z,d),t)
  }
 }
