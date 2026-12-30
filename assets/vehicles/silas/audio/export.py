@@ -22,7 +22,7 @@ record = here/'Silas-take.wav'
 out = Path(sys.argv[1]) if len(sys.argv) > 1 else here.parents[3]/'public'/'game'
 out.mkdir(parents=True, exist_ok=True)
 rate = 48000
-DEPTH = 9/10  # varispeed down: about -1.8 semitones, loops 10/9 longer
+DEPTH = 23/25  # varispeed down: about -1.25 semitones, loops 25/23 longer
 SCALE = 1/DEPTH
 
 
@@ -131,7 +131,7 @@ def loop(name, raw, start_times, end, rms, low_cut, pre=(), drive=None, post=(),
     save(name, pcm, rms)
 
 
-take = resample_poly(read(record), 10, 9)
+take = resample_poly(read(record), 25, 23)
 shift = lambda values: np.asarray(values)*SCALE
 
 loop('Silas-idle', take, shift(np.arange(.28, .46, .02)),
@@ -146,14 +146,15 @@ loop('Silas-low', take, shift(np.arange(6.98, 7.21, .01)),
      pre=[('peak', 280, 1.5, 1.2)],
      drive=(2.8, .2),
      post=[('low', 120, 1.6, .7), ('peak', 330, 3.2, 1.0), ('peak', 700, 4.2, 1.1),
-           ('peak', 1500, 2.4, 1.2)], min_length=.60)
+           ('peak', 1500, 2.4, 1.2), ('high', 2500, 3.5, .7)], min_length=.60)
 
 loop('Silas-vtec', take, shift(np.arange(13.64, 14.11, .01)),
      tuple(shift((15.45, 15.50, 15.60, 15.65))), .215, 46,
      pre=[('peak', 560, .8, 1.7)],
      drive=(1.3, .12),
      post=[('low', 120, 4.2, .7), ('peak', 240, 2.0, 1.0), ('peak', 600, 1.0, 1.1),
-           ('high', 1200, -2.0, .7), ('high', 2800, -3.5, .7), ('high', 7000, -5.0, .7)],
+           ('peak', 1100, 1.2, 1.2), ('high', 1300, -0.5, .7),
+           ('high', 3500, -1.0, .7), ('high', 7500, -3.0, .7)],
      min_length=1.2)
 
 # Tailpipe crackle: the original dry transient from the same take,
@@ -162,12 +163,12 @@ pop_source = read(record)
 impulse = highpass(pop_source, 100)[frames(16.547):frames(16.704)].copy()
 impulse[:frames(.006)] *= np.linspace(0, 1, frames(.006))
 impulse[-frames(.078):] *= np.cos(np.linspace(0, np.pi/2, frames(.078)))**2
-impulse = resample_poly(impulse, 10, 9)
+impulse = resample_poly(impulse, 25, 23)
 second = resample_poly(impulse, 9, 8)
 offset = frames(.081)
 double = np.zeros(offset+len(second))
 double[:len(impulse)] += impulse
 double[offset:] += second*.64
-pop = shape(double, [('peak', 300, 3.0, .9), ('high', 1800, -2.5, .7),
-                     ('high', 4500, -6.0, .7), ('high', 8000, -4.0, .7)])
-save('Silas-pop', saturate(pop, 1.2, .16), .12, .88)
+pop = shape(double, [('peak', 300, 2.4, .9), ('high', 2400, -1.2, .7),
+                     ('high', 6500, -2.2, .7)])
+save('Silas-pop', saturate(pop, 1.15, .14), .13, .87)
