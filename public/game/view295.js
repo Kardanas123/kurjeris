@@ -24,8 +24,8 @@ const look295=(()=>{
   tilt=clip(42+18*(1-Math.exp(-forward/9))+pitch,20,59)
   const narrowTouch=$('ride')?.classList?.contains('touch29')
    ? clip((.58-window.innerWidth/Math.max(1,window.innerHeight))*26,0,6) : 0
-  range=36+fast*2+narrowTouch
-  const lead=6.7+fast*7.7+loadShift*.7
+  range=36+fast*4.5+narrowTouch
+  const lead=5.8+fast*4.4+loadShift*.45
   X=car.x+Math.cos(follow-yaw)*lead
   Y=car.y+Math.sin(follow-yaw)*lead
  }
