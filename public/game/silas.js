@@ -50,8 +50,8 @@ function silasSoundBank(ac,t){
  return bank.buffers
 }
 
-function silasSampleVoice(ac,bus,buffers){
- const out=ac.createGain(),pan=ac.createStereoPanner(),filter=ac.createBiquadFilter()
+function silasSampleVoice(ac,bus,buffers,local){
+ const out=ac.createGain(),pan=motorPanner(ac,local),filter=ac.createBiquadFilter()
  out.gain.value=0
  filter.type='lowpass';filter.Q.value=.4
  filter.connect(out).connect(pan).connect(bus)
@@ -90,7 +90,7 @@ function silasAudio(local=false){
   if(!voice){
    const buffers=silasSoundBank(ac,t)
    if(!buffers)return
-   voice=silasSampleVoice(ac,bus,buffers)
+   voice=silasSampleVoice(ac,bus,buffers,local)
   }
   const elapsed=t-lastTime,fresh=elapsed>.35||lastId!==vehicle.id
   const speed=Math.abs(vehicle.v)
@@ -148,7 +148,7 @@ function silasAudio(local=false){
   const direction=local?1:.86+.14*clip(rear,-1,1)
   const level=local?.91:(1-distance/120)/(1+(distance/19)**1.45)*direction
   voice.out.gain.setTargetAtTime(level,t,.036)
-  voice.pan.pan.setTargetAtTime(space.pan,t,.06)
+  placeMotor(voice.pan,space,t)
   const lifted=local?previousThrottle>.60&&throttle<.18:load>.63&&acceleration<-2.5
   if(!fresh&&t-lastPop>.34){
    const downshiftPop=change<0&&revs>3000

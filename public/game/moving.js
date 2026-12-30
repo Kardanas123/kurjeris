@@ -64,7 +64,7 @@ function cityTraffic(T,scene,height){
   const stats=hud296.data
   stats.cars=cars.length;stats.remote=online.length;stats.parked=0
   stats.crashes=0;for(const c of cars)if(c.wreck)stats.crashes++
-  const allCars=cars.concat(online);dashboard(allCars,dt);streetLife(focus,allCars)
+  const allCars=cars.concat(online);dashboard(cars,dt);streetLife(focus,allCars)
   for(let m of [...meshes,shade])m.instanceMatrix.needsUpdate=true
  }
 }
