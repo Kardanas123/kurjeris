@@ -71,7 +71,7 @@ function silasSampleVoice(ac,bus,buffers){
 function silasAudio(local=false){
  const remote={}
  let voice,load=0,previousThrottle=0,lastTime=-Infinity,lastPop=-Infinity,lastShift=-Infinity
- let lastId,lastSpeed=0,lastDistance=0,lastGear,radial=0,onCam=false,soundRpm=950
+ let lastId,lastSpeed=0,lastDistance=0,lastGear,radial=0,onCam=false,cam=0,soundRpm=950
  return function update(ac,bus,t,vehicle,listener){
   const x=vehicle&&!local?vehicle.x-listener.x:0
   const z=vehicle&&!local?vehicle.z-listener.y:0
@@ -96,7 +96,7 @@ function silasAudio(local=false){
   const throttle=local?clip(Math.abs(vehicle.throttle||0),0,1):
    clip(.25+.28*Math.min(1,speed/28)+acceleration*.17,.05,1)
   if(fresh){
-   remote.gear=1;onCam=false;lastGear=undefined
+   remote.gear=1;onCam=false;cam=0;lastGear=undefined
    load=throttle;previousThrottle=throttle;radial=0
    lastShift=lastPop=-Infinity
   }else{
@@ -117,15 +117,19 @@ function silasAudio(local=false){
   const launchRpm=950+650*load+Math.max(0,speed-2.1)*475
   const targetRpm=launch?Math.min(revs,launchRpm):revs
   soundRpm=fresh?targetRpm:soundRpm+(targetRpm-soundRpm)*(1-Math.exp(-elapsed/(shifted?.047:.082)))
+  // Blend into the high cam instead of switching: the change should be heard
+  // as the engine coming alive, not as a hard step in level or brightness.
+  cam=fresh?+onCam:cam+((onCam?1:0)-cam)*(1-Math.exp(-elapsed/.11))
   const idle=1-clip((soundRpm-1500)/920,0,1)
-  const mix=[Math.sqrt(idle),onCam?0:Math.sqrt(1-idle),onCam?1.26:0]
+  const blend=Math.sqrt(1-idle)
+  const mix=[Math.sqrt(idle),blend*(1-cam),blend*cam*1.1]
   const doppler=343/(343+clip(radial,-58,58))
   const exhaust=(.22+.58*load)*(1-.20*Math.exp(-(t-lastShift)/.10))
   voice.loops.forEach(({src,gain},i)=>{
    src.playbackRate.setTargetAtTime(clip(soundRpm/silasSampleRpm[i],.33,2.25)*doppler,t,.028)
    gain.gain.setTargetAtTime(exhaust*mix[i],t,i===0?.063:.028)
   })
-  const resonance=load*(onCam?900:0)
+  const resonance=load*(cam*420)
   const cutoff=local?1500+soundRpm*.24+load*850+resonance:
    (1900+soundRpm*.29+load*2100+resonance)/(1+distance/34)
   voice.filter.frequency.setTargetAtTime(cutoff,t,.055)
@@ -139,7 +143,7 @@ function silasAudio(local=false){
   if(!fresh&&lifted&&revs>3450&&t-lastShift>.18&&t-lastPop>.55){
    const src=ac.createBufferSource(),gain=ac.createGain()
    src.buffer=voice.pop;src.playbackRate.value=doppler
-   gain.gain.value=local?.28:.39
+   gain.gain.value=local?.25:.32
    src.connect(gain).connect(voice.out)
    src.onended=()=>{src.disconnect();gain.disconnect()}
    src.start(t+.024)
