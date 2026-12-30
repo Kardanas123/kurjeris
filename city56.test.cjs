@@ -67,9 +67,12 @@ test('lane offsets meet at the same vertex on a 90 degree bend',()=>{
   assert.deepEqual([-d,offset],[-offset,d])
  }
 })
-test('the game loads the vector city without retired surface assets',()=>{
+test('the game loads the surveyed road layers before the street renderer',()=>{
  const page=fs.readFileSync(__dirname+'/public/index.html','utf8')
  for(const [,file] of page.matchAll(/<script defer[^>]*src="(game\/[^"?]+)/g))
   assert.ok(fs.existsSync(__dirname+'/public/'+file),file)
- assert.doesNotMatch(page,/surveyData|residential56|textures\/photos|materials\.js|landscape\.js/)
+ for(const name of ['surveyData','residential56','textures/photos','landscape','roadLots','materials','bays334']){
+  const index=page.indexOf('game/'+name+'.js')
+  assert.ok(index>=0&&index<page.indexOf('game/streets.js'),name)
+ }
 })
