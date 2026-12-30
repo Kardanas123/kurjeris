@@ -191,12 +191,41 @@ function facade75(T,asset,number){
  sets.set(number,materials)
  return materials
 }
+// The model's entrances face local +Z. Choose the side facing the surveyed
+// service lane (OpenStreetMap), keeping the footprint centred.
+// North: both street-parallel rows and Vaitkaus 4. East: three stepped pairs.
+// 95, 87 and 75 already face their access lanes on the west.
+const reverseEntrance75=new Set([93,85,73,97,79,77,4,91,89,83,81,71,69])
+function windowSet75(asset,base,number){
+ const sets=asset.windowSets??=new Map()
+ if(sets.has(number))return sets.get(number)
+ const materials=base.map(m=>{
+  if(!/^win[0-3]_[23]$/.test(m.name)||!m.map)return m
+  // Each exported texture covers several scattered apartments. Keep the
+  // pattern stable when the building leaves and re-enters the visible area.
+  const seed=Math.sin(number*127.1+Number(m.name[3])*311.7+Number(m.name[5])*74.7)*43758.5453
+  const value=seed-Math.floor(seed)
+  const first=(number*3+Number(m.name[5]))%4
+  const second=(first+1+Math.floor(number/3)%3)%4
+  if(Number(m.name[3])!==first&&Number(m.name[3])!==second)return m
+  const lit=m.clone()
+  lit.emissiveMap=m.map
+  lit.emissive.setHex(value>.85?0xffe6be:0xffb565)
+  lit.emissiveIntensity=0
+  lit.userData.power=.95+value*.95
+  return lit
+ })
+ materials.windows=materials.filter(m=>m.userData.power)
+ sets.set(number,materials)
+ return materials
+}
 function placeK75(T,o,asset){
  const {x,z,angle,length,width,original,number,street='Kniaudiškių g.'}=isK75(o)
  const cut=length<42?54:length<70?36:0
- const mesh=new T.Mesh(original?asset.geometry:blockGeometry75(T,asset,cut),original?asset.materials:facade75(T,asset,number))
+ const surfaces=windowSet75(asset,original?asset.materials:facade75(T,asset,number),number)
+ const mesh=new T.Mesh(original?asset.geometry:blockGeometry75(T,asset,cut),surfaces)
  mesh.isK75=true
- mesh.rotation.y=-angle
+ mesh.rotation.y=-angle+(reverseEntrance75.has(number)?Math.PI:0)
  mesh.scale.set(length/(84-cut),1,width/12)
  mesh.position.set(x,0,z)
  mesh.name=street+' '+number
@@ -348,6 +377,8 @@ const BuildingsBuilder=(()=>{
     }
     for(const [o,m] of active)if(!keep.has(o))drop(o,m)
    }
+   const darkness=typeof env==='undefined'?0:(env.night||0)
+   const dusk=T.MathUtils.smoothstep(darkness,.15,.85)
    for(const [o,m] of active){
     let hide=false
     const dx=camera.position.x-x,dz=camera.position.z-z
@@ -362,6 +393,10 @@ const BuildingsBuilder=(()=>{
      })
      m.material=m.base.faded
     }else m.material=hide?faded:m.base
+    if(m.isK75){
+     const windows=m.material.windows??=m.material.filter(mat=>mat.userData.power)
+     for(const mat of windows)mat.emissiveIntensity=dusk*mat.userData.power
+    }
     for(const child of m.children)child.visible=!hide
    }
   }
