@@ -4,12 +4,29 @@ const localSilasMotor=silasAudio(true),remoteSilasMotor=silasAudio()
 // Keep the listener at the driver's position even when zooming out.
 function motorSpace(x,z,d){
  const side=x*Math.cos(azimuth)-z*Math.sin(azimuth)
- const rear=Math.max(0,(x*Math.sin(azimuth)+z*Math.cos(azimuth))/Math.max(3,d))
+ const back=x*Math.sin(azimuth)+z*Math.cos(azimuth)
+ const rear=Math.max(0,back/Math.max(3,d))
  const far=Math.min(1,d/46)
  return {
-  pan:clip(side/Math.max(5,d),-.95,.95),
+  side,back,pan:clip(side/Math.max(5,d),-.95,.95),
   cutoff:(1-.24*rear)*(1-far*(.18+.10*env.wet+.12*env.storm))
  }
+}
+
+// Web Audio faces -Z. Distance gain is already handled by each motor.
+function motorPanner(ac,local=false){
+ if(local||!ac.createPanner)return ac.createStereoPanner()
+ const node=ac.createPanner()
+ if(!node.positionX)return ac.createStereoPanner()
+ node.panningModel='HRTF'
+ node.rolloffFactor=0
+ node.positionY.value=-.6
+ return node
+}
+function placeMotor(node,space,t){
+ if(node.pan)return node.pan.setTargetAtTime(space.pan,t,.05)
+ node.positionX.setTargetAtTime(space.side,t,.04)
+ node.positionZ.setTargetAtTime(space.back,t,.04)
 }
 
 // Shared noise buffer, independent rolling noise for each moving vehicle.
@@ -32,13 +49,18 @@ function tireSpray(ac,output){
  }
 }
 let voices=null,nextMotorUpdate=0
-function motorSound(cars){
+function motorSound(traffic){
  if(!soundBus||!volume||tour||env.muted)return
  const ac=soundBus,t=ac.currentTime
  if(ac.state!=='running'||t<nextMotorUpdate)return
  nextMotorUpdate=t+1/30
  if(!driverSpray)driverSpray=tireSpray(ac,volume)
  driverSpray(t,car.v)
+ // Network positions remain valid even when their meshes are culled.
+ const cars=traffic.slice()
+ for(const p of liveDrivers.players()){
+  if((p.x-car.x)**2+(p.z-car.y)**2<127**2)cars.push(p)
+ }
  const nearbyVetra=cars.filter(c=>(c.vetra||c.vehicle===4)&&!c.wreck).reduce((nearest,c)=>{
   const distance=(c.x-car.x)**2+(c.z-car.y)**2
   return distance<(nearest?.distance??Infinity)?{c,distance}:nearest
@@ -68,7 +90,7 @@ function motorSound(cars){
    return {buffer,trim:Math.min(3,.61/peak)}
   })).then(buffers=>{
    for(let i=0;i<4;i++){
-    const pan=ac.createStereoPanner(),filter=ac.createBiquadFilter()
+    const pan=motorPanner(ac),filter=ac.createBiquadFilter()
     filter.type='lowpass';filter.connect(pan).connect(volume)
     let loops=buffers.map(({buffer,trim})=>{
      let src=ac.createBufferSource(),gain=ac.createGain()
@@ -82,17 +104,20 @@ function motorSound(cars){
  if(!voices.length)return
  const near=[]
  for(const c of cars){
-  if(c.vetra||c.vehicle===4||c.vehicle===5||c.name||c.parking===2)continue
+  if(c.vetra||c.vehicle===4||c.vehicle===5||c.parking===2)continue
   const d2=(c.x-car.x)**2+(c.z-car.y)**2
-  if(d2>=46**2||near.length===4&&d2>=near[3].d2)continue
+  const peer=c.vehicle!=null,range=peer?110:46
+  // Keep racing opponents audible in dense traffic.
+  const score=peer?d2-range**2:d2
+  if(d2>=range**2||near.length===4&&score>=near[3].score)continue
   let i=near.length
-  while(i&&near[i-1].d2>d2)i--
-  near.splice(i,0,{c,d2,d:Math.sqrt(d2)})
+  while(i&&near[i-1].score>score)i--
+  near.splice(i,0,{c,range,score,d:Math.sqrt(d2)})
   if(near.length>4)near.pop()
  }
  // Retain a vehicle's voice when two cars swap distance order.
  for(const entry of near){
-  entry.key=entry.c.id??entry.c
+  entry.key=entry.c.vehicle!=null?'peer:'+entry.c.id:(entry.c.id??entry.c)
   entry.voice=voices.find(v=>v.key===entry.key&&!v.entry)
   if(entry.voice)entry.voice.entry=entry
  }
@@ -107,15 +132,15 @@ function motorSound(cars){
   }
   const {c,d}=entry,v=Math.abs(c.v),model=[.98,.83,1.14,.72,.92,.79,.55,.59][c.i]
   const rpm=clip(v*.14+Math.min(1,v/5)*(v%9)*.14,0,5)
-  const gain=.36*(1-d/46)**2
+  const gain=.36*(1-d/entry.range)**2
   const space=motorSpace(c.x-car.x,c.z-car.y,d)
   const dt=t-voice.time
   const radial=voice.key===entry.key&&dt>0&&dt<.2?clip((d-voice.distance)/dt,-42,42):0
   const doppler=343/(343+radial)
   voice.key=entry.key;voice.distance=d;voice.time=t
-  spray(t,v,d)
+  spray(t,v,Math.min(d,46))
   filter.frequency.setTargetAtTime((1100*model+rpm*365)*space.cutoff,t,.12)
-  pan.pan.setTargetAtTime(space.pan,t,.06)
+  placeMotor(pan,space,t)
   const idle=[6,7,0,6,7,6,7,7][c.i]
   loops.forEach(({src,gain:g,trim},j)=>{
    let blend=j===idle?Math.max(0,1-rpm):j>0&&j<6?Math.max(0,1-Math.abs(rpm-j)):0
