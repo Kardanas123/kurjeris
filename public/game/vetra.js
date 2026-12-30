@@ -224,7 +224,7 @@ function vetraAudio(){
    playVetraPop(ac,filter,t+.045,.29*distanceGain,doppler)
    lastPop=t
   }
-  filter.frequency.setTargetAtTime(390+(740+v*116)/(1+d/18),t,.08)
-  pan.pan.setTargetAtTime(clip((z*dx-x*dz)/Math.max(6,d),-.96,.96),t,.05)
+  filter.frequency.setTargetAtTime((390+(740+v*116)/(1+d/18))*motorSpace(x,z,d).cutoff,t,.08)
+  pan.pan.setTargetAtTime(motorSpace(x,z,d).pan,t,.05)
  }
 }

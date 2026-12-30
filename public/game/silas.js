@@ -142,13 +142,13 @@ function silasAudio(local=false){
   const resonance=load*(cam*650)
   const cutoff=local?1500+soundRpm*.24+load*850+resonance+600*blip:
    (1900+soundRpm*.29+load*2100+resonance+600*blip)/(1+distance/34)
-  voice.filter.frequency.setTargetAtTime(cutoff,t,.055)
+  const space=motorSpace(x,z,distance)
+  voice.filter.frequency.setTargetAtTime(cutoff*space.cutoff,t,.055)
   const rear=vehicle.a==null?0:(x*Math.cos(vehicle.a)+z*Math.sin(vehicle.a))/Math.max(3,distance)
   const direction=local?1:.86+.14*clip(rear,-1,1)
   const level=local?.91:(1-distance/120)/(1+(distance/19)**1.45)*direction
   voice.out.gain.setTargetAtTime(level,t,.036)
-  const side=z*Math.cos(listener.a)-x*Math.sin(listener.a)
-  voice.pan.pan.setTargetAtTime(clip(side/Math.max(5,distance),-.95,.95),t,.06)
+  voice.pan.pan.setTargetAtTime(space.pan,t,.06)
   const lifted=local?previousThrottle>.60&&throttle<.18:load>.63&&acceleration<-2.5
   if(!fresh&&t-lastPop>.34){
    const downshiftPop=change<0&&revs>3000
