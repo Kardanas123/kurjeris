@@ -1,23 +1,24 @@
 // Kniaudiškių block: first survey vertex, oriented centre, heading, length, width (metres).
 // Three street-side buildings, six rows (including stepped pairs), three south buildings.
-const extraApartment75={x:-1602.95,z:23.15,angle:Math.atan2(13.5,88.1),length:Math.hypot(88.1,13.5),width:Math.hypot(2,13)}
+const extraApartment75={number:4,street:'F. Vaitkaus g.',x:-1602.95,z:23.15,angle:Math.atan2(13.5,88.1),length:Math.hypot(88.1,13.5),width:Math.hypot(2,13)}
+// House numbers from OpenStreetMap contributors (ODbL), matched by footprint.
 const kniaudiskiai75=new Map([
- [-2659.9,475.1,-2644.8,483.45,0.14583,32.38,12.13],
- [-2551.8,488.8,-2536.38,496.3,0.12016,32.53,11.19],
- [-2445.9,516.6,-2428.41,513.41,0.1398,33.76,14.46],
- [-2681.4,492.1,-2681.15,535.08,1.68948,85.3,10.68],
- [-2617.6,534.5,-2620.95,517.36,1.70714,33.13,11.3],
- [-2624.8,533.5,-2622.9,559.31,1.70543,50.68,10.69],
- [-2570.6,507.4,-2571.05,550.26,1.69777,85.29,10.18],
- [-2518.4,566.4,-2513.9,541.44,1.69956,50.67,10.58],
- [-2511.9,567.2,-2515.55,583.54,1.69739,33.33,9.98],
- [-2476.1,606.6,-2465,564.75,1.70396,85.91,10.89],
- [-2405.7,529.8,-2401.95,546.49,1.69207,32.24,11.49],
- [-2398.3,563.1,-2404.25,588.13,1.69248,51.13,11.58],
- [-2685.6,605,-2659.4,603.2,0.13859,51.4,10.8],
- [-2575.3,620.3,-2549.75,617.8,0.11176,50.22,10.67],
- [-2468.8,622.4,-2443.94,631.4,0.13588,51.69,11.3]
-].map(([a,b,x,z,angle,length,width])=>[a+','+b,{x,z,angle,length,width,original:a===-2476.1}]))
+ [-2659.9,475.1,-2644.8,483.45,0.14583,32.38,12.13,93],
+ [-2551.8,488.8,-2536.38,496.3,0.12016,32.53,11.19,85],
+ [-2445.9,516.6,-2428.41,513.41,0.1398,33.76,14.46,73],
+ [-2681.4,492.1,-2681.15,535.08,1.68948,85.3,10.68,95],
+ [-2617.6,534.5,-2620.95,517.36,1.70714,33.13,11.3,91],
+ [-2624.8,533.5,-2622.9,559.31,1.70543,50.68,10.69,89],
+ [-2570.6,507.4,-2571.05,550.26,1.69777,85.29,10.18,87],
+ [-2518.4,566.4,-2513.9,541.44,1.69956,50.67,10.58,83],
+ [-2511.9,567.2,-2515.55,583.54,1.69739,33.33,9.98,81],
+ [-2476.1,606.6,-2465,564.75,1.70396,85.91,10.89,75],
+ [-2405.7,529.8,-2401.95,546.49,1.69207,32.24,11.49,71],
+ [-2398.3,563.1,-2404.25,588.13,1.69248,51.13,11.58,69],
+ [-2685.6,605,-2659.4,603.2,0.13859,51.4,10.8,97],
+ [-2575.3,620.3,-2549.75,617.8,0.11176,50.22,10.67,79],
+ [-2468.8,622.4,-2443.94,631.4,0.13588,51.69,11.3,77]
+].map(([a,b,x,z,angle,length,width,number])=>[a+','+b,{x,z,angle,length,width,number,original:number===75}]))
 function isK75(o){
  if(o.k75Site)return o.k75Site
  if(o.id==='w188172612')return kniaudiskiai75.get('-2476.1,606.6')
@@ -128,22 +129,79 @@ function blockGeometry75(T,asset,cut){
   }
   if(pos.length/3>start)out.addGroup(start,pos.length/3-start,g.materialIndex)
  }
+ // Front faces of the entrance panels. The shortened variants remove whole 18 m bays.
+ const labelStart=pos.length/3
+ for(let i=0;i<5-cut/18;i++){
+  const x=-38.775+cut/2+18*i
+  for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+   pos.push(x+(u-.5)*1.58,1.9+(v-.5)*1.1,7.63)
+   norm.push(0,0,1);uv.push(u,v)
+  }
+ }
+ out.addGroup(labelStart,pos.length/3-labelStart,asset.materials.findIndex(m=>m.name==='num'))
  out.setAttribute('position',new T.Float32BufferAttribute(pos,3))
  out.setAttribute('normal',new T.Float32BufferAttribute(norm,3))
  out.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  cache.set(cut,out)
  return out
 }
+function facade75(T,asset,number){
+ const sets=asset.facades??=new Map()
+ if(sets.has(number))return sets.get(number)
+ const yellow=number%4===1
+ const palettes=asset.palettes??=new Map()
+ if(!palettes.has(yellow)){
+  const colors=yellow?{plinth:0x947139,stair:0xe9b547,wedge:0xb78730,rail:0xd9a03b,grey:0xf0cd75}
+                     :{plinth:0x555d64,stair:0x8e979d,wedge:0x59646c,rail:0x727d84,grey:0xb3babd}
+  palettes.set(yellow,asset.materials.map(m=>{
+   if(!Object.hasOwn(colors,m.name))return m
+   const mat=m.clone(),image=m.map?.image
+   if(!image){mat.color.setHex(colors[m.name]);return mat}
+   const canvas=document.createElement('canvas')
+   canvas.width=image.width;canvas.height=image.height
+   const ctx=canvas.getContext('2d')
+   ctx.drawImage(image,0,0)
+   const pixels=ctx.getImageData(0,0,canvas.width,canvas.height),p=pixels.data
+   let mean=0
+   for(let i=0;i<p.length;i+=4)mean+=p[i]*.3+p[i+1]*.6+p[i+2]*.1
+   mean/=p.length/4
+   const rgb=colors[m.name]
+   for(let i=0;i<p.length;i+=4){
+    const shade=p[i]*.3+p[i+1]*.6+p[i+2]*.1-mean
+    p[i]=(rgb>>16)+shade;p[i+1]=((rgb>>8)&255)+shade;p[i+2]=(rgb&255)+shade
+   }
+   ctx.putImageData(pixels,0,0)
+   mat.map=new T.CanvasTexture(canvas)
+   mat.map.flipY=false;mat.map.colorSpace=T.SRGBColorSpace
+   mat.map.wrapS=mat.map.wrapT=T.RepeatWrapping
+   return mat
+  }))
+ }
+ const materials=palettes.get(yellow).slice()
+ const sign=document.createElement('canvas')
+ sign.width=256;sign.height=180
+ const ctx=sign.getContext('2d')
+ ctx.fillStyle='#192e43';ctx.fillRect(0,0,256,180)
+ ctx.strokeStyle='#fffcf2';ctx.lineWidth=5;ctx.strokeRect(7,7,242,166)
+ ctx.fillStyle='#fffcf2';ctx.font='bold 146px Arial';ctx.textAlign='center'
+ ctx.fillText(String(number),128,141,222)
+ const map=new T.CanvasTexture(sign)
+ map.colorSpace=T.SRGBColorSpace
+ materials[materials.findIndex(m=>m.name==='num')]=new T.MeshBasicMaterial({name:'num',map})
+ sets.set(number,materials)
+ return materials
+}
 function placeK75(T,o,asset){
- const {x,z,angle,length,width,original}=isK75(o)
+ const {x,z,angle,length,width,original,number,street='Kniaudiškių g.'}=isK75(o)
  const cut=length<42?54:length<70?36:0
- const mesh=new T.Mesh(original?asset.geometry:blockGeometry75(T,asset,cut),asset.materials)
+ const mesh=new T.Mesh(original?asset.geometry:blockGeometry75(T,asset,cut),original?asset.materials:facade75(T,asset,number))
+ mesh.isK75=true
  mesh.rotation.y=-angle
  mesh.scale.set(length/(84-cut),1,width/12)
  mesh.position.set(x,0,z)
- mesh.name=original?'Kniaudiškių g. 75':'Kniaudiškių daugiabutis'
+ mesh.name=street+' '+number
  mesh.userData={id:original?'w188172612':o.id||o.p[0].join(','),type:'apartments',
-  address:original?mesh.name:'',levels:5,height:15.22,model:'Kniaudiskiu75.glb'}
+  address:mesh.name,levels:5,height:15.22,model:'Kniaudiskiu75.glb'}
  mesh.castShadow=mesh.receiveShadow=true
  return mesh
 }
@@ -249,7 +307,7 @@ const BuildingsBuilder=(()=>{
    }
    loaded=true;revision++;lastX=Infinity
   }).catch(err=>console.warn('OSM detail',err))
-  function drop(o,m){group.remove(m);if(m.base!==k75?.materials)m.traverse(c=>c.geometry?.dispose());active.delete(o)}
+  function drop(o,m){group.remove(m);if(!m.isK75)m.traverse(c=>c.geometry?.dispose());active.delete(o)}
   function show(camera,focus,dist,mult){
    if(!camera){for(const [o,m] of active)drop(o,m);lastX=Infinity;return}
    group.visible=!!buildingsOn&&(tour||dist<260)
@@ -276,7 +334,7 @@ const BuildingsBuilder=(()=>{
       }).finally(()=>{pending75=false})
      }
      let m=active.get(o)
-     if(m&&custom&&k75&&m.base!==k75.materials){drop(o,m);m=null}
+     if(m&&custom&&k75&&!m.isK75){drop(o,m);m=null}
      if(m&&m.rev!==revision){drop(o,m);m=null}
      const site=autoservisasData[o.autoservisas||o.p[0].join(',')]
      if(m&&site&&m.amp!==mult){drop(o,m);m=null}
@@ -296,18 +354,18 @@ const BuildingsBuilder=(()=>{
     if(o.path&&!tour&&dist<95&&o.a<=Math.max(x,x+dx)&&o.d>=Math.min(x,x+dx)&&o.b<=Math.max(z,z+dz)&&o.e>=Math.min(z,z+dz))
      for(let t=.05;t<1&&!hide;t+=.05)hide=detector.isPointInPath(o.path,x+dx*t,z+dz*t,'evenodd')
     // Preserve the GLB's per-group textures when the camera crosses the building.
-    if(k75&&m.base===k75.materials&&hide){
-     k75.faded??=k75.materials.map(base=>{
+    if(k75&&m.isK75&&hide){
+     m.base.faded??=m.base.map(base=>{
       const transparent=base.clone()
       transparent.transparent=true;transparent.opacity=.25;transparent.depthWrite=false
       return transparent
      })
-     m.material=k75.faded
+     m.material=m.base.faded
     }else m.material=hide?faded:m.base
     for(const child of m.children)child.visible=!hide
    }
   }
-  return {show,update:()=>loaded,stats:()=>({loaded,visible:group.visible,buildings:active.size,k75:!!k75,k75Placed:k75?[...active.values()].filter(m=>m.base===k75.materials).length:0})}
+  return {show,update:()=>loaded,stats:()=>({loaded,visible:group.visible,buildings:active.size,k75:!!k75,k75Placed:k75?[...active.values()].filter(m=>m.isK75).length:0})}
  }
  return {info,build,mount}
 })()
