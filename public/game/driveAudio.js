@@ -1,5 +1,6 @@
 // Engine samples by domasx2, RichieMcMullen and Pól (CC0), see motors.js.
 const sportMotor=vetraAudio(),playerSportMotor=vetraAudio()
+const localSilasMotor=silasAudio(),remoteSilasMotor=silasAudio()
 let voices=null,nextMotorUpdate=0
 function motorSound(cars){
  if(!soundBus||!volume||tour||env.muted)return
@@ -15,7 +16,15 @@ function motorSound(cars){
  const throttle=clip(car.throttle||0,0,1)
  playerSportMotor(ac,volume,t,drivingVetra?{id:'local',x:car.x,z:car.y,v:car.v,angle:Math.PI/2-car.a}:null,car,throttle)
  if(!hybridVoice)hybridVoice=hybridDrive(ac,volume)
- hybridVoice(drivingVetra)
+ const drivingSilas=garage33.id===5
+ localSilasMotor(ac,volume,t,drivingSilas?car:null,car,true)
+ let nearestSilas=null,nearestDistance=90
+ for(const c of cars)if(c.vehicle===5&&!c.wreck){
+  const d=Math.hypot(c.x-car.x,c.z-car.y)
+  if(d<nearestDistance){nearestSilas=c;nearestDistance=d}
+ }
+ remoteSilasMotor(ac,volume,t,nearestSilas,car)
+ hybridVoice(drivingVetra||drivingSilas)
  if(!voices){
   voices=[]
   Promise.all(engineSamples.map(async data=>{

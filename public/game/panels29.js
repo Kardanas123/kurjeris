@@ -103,27 +103,29 @@ const panels=(()=>{
  const summon=$('summonVetra'),vetraStatus=$('vetraStatus')
  const driveButton=$('driveVetra'),driveStatus=$('vetraDriveStatus')
  let summonTimer
- function bindGarage(button,status,visible,close){
+ function bindGarage(button,status,visible,close,index=4){
+  const name=index===5?'„Šilą R“':'„Vėtrą“'
+  const prepare=index===5?prepareSilasModel:prepareVetraModel
   function refresh(){
-   button.textContent=garage33.id===4?'Grįžti į savo automobilį':'Vairuoti „Vėtrą“'
+   button.textContent=garage33.id===index?'Grįžti į savo automobilį':'Vairuoti '+name
    if(!button.disabled)status.textContent=''
   }
   button.onclick=async()=>{
    if(!visible()||!driving||button.disabled)return
-   if(garage33.id===4)garage33.returnVetra()
+   if(garage33.id===index)garage33.toggleSpecial(index)
    else{
     button.disabled=true
-    status.textContent='Įkeliamas „Vėtros“ modelis…'
+    status.textContent='Įkeliamas automobilio modelis…'
     const account=entry.active
     try{
-     await prepareVetraModel(THREE)
+     await prepare(THREE)
     }catch{
-     status.textContent='Nepavyko įkelti „Vėtros“ modelio. Bandyk dar kartą.'
+     status.textContent='Nepavyko įkelti automobilio modelio. Bandyk dar kartą.'
      return
     }finally{button.disabled=false}
     status.textContent=''
     if(!visible()||!driving||entry.active!==account)return
-    garage33.takeVetra()
+    garage33.toggleSpecial(index)
    }
    refresh()
    close()

@@ -1,11 +1,11 @@
 // Fixed layout from assets/vehicles/vetra/export_game.py: shared wheel mesh,
 // one material, tightly packed positions, normals, UVs and embedded PNG swatches.
-async function loadVetra(T){
- const res=await fetch('game/Vetra.glb',{signal:AbortSignal.timeout(10000)})
- if(!res.ok)throw Error('Vetra.glb '+res.status)
+async function loadStreetCar(T,file){
+ const res=await fetch('game/'+file,{signal:AbortSignal.timeout(10000)})
+ if(!res.ok)throw Error(file+' '+res.status)
  const data=await res.arrayBuffer()
  const header=new DataView(data)
- if(data.byteLength<28||header.getUint32(0,true)!==0x46546c67)throw Error('Invalid Vetra.glb')
+ if(data.byteLength<28||header.getUint32(0,true)!==0x46546c67)throw Error('Invalid '+file)
  const size=header.getUint32(12,true)
  const doc=JSON.parse(new TextDecoder().decode(new Uint8Array(data,20,size)))
  const offset=28+size
@@ -63,11 +63,20 @@ function prepareVetraExhaust(){
 
 let vetraModel,vetraModelAsset
 function prepareVetraModel(T){
- vetraModel??=loadVetra(T).then(asset=>vetraModelAsset=asset).catch(error=>{
+ vetraModel??=loadStreetCar(T,'Vetra.glb').then(asset=>vetraModelAsset=asset).catch(error=>{
   vetraModel=null
   throw error
  })
  return vetraModel
+}
+
+let silasModel,silasModelAsset
+function prepareSilasModel(T){
+ silasModel??=loadStreetCar(T,'Silas.glb').then(asset=>silasModelAsset=asset).catch(error=>{
+  silasModel=null
+  throw error
+ })
+ return silasModel
 }
 
 function vetraView(T,scene){

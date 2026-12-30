@@ -37,7 +37,7 @@ module.exports=function contacts(){
    if(!s.contacts||s.readyState!==1||!s.pos||now-s.last>(Math.abs(s.pos[3])<.1?1600:450))continue
    const [x,z,angle,v]=s.pos,old=previous.get(s.id)
    const sweep=old&&Math.hypot(x-old.x,z-old.z)<10
-   cars.push({ws:s,x,z,px:sweep?old.x:x,pz:sweep?old.z:z,c:Math.cos(angle),s:Math.sin(angle),v,m:[1390,1140,1910,1435][s.vehicle]||1390})
+   cars.push({ws:s,x,z,px:sweep?old.x:x,pz:sweep?old.z:z,c:Math.cos(angle),s:Math.sin(angle),v,m:[1390,1140,1910,1435,1390,980][s.vehicle]||1390})
   }
   previous.clear()
   for(const a of cars)previous.set(a.ws.id,a)

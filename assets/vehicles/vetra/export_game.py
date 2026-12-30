@@ -1,8 +1,8 @@
 """Pack the editable paint, trim and lights into a small material atlas for glTF."""
 import bpy
 
-def atlas(materials):
-    mat=bpy.data.materials.new('Vetra • Finish')
+def atlas(materials,name):
+    mat=bpy.data.materials.new(name)
     mat.use_nodes=True
     graph=mat.node_tree
     bs=graph.nodes.get('Principled BSDF')
@@ -34,7 +34,7 @@ def atlas(materials):
     bs.inputs['Emission Strength'].default_value=1
     return mat
 
-def export(root,path):
+def export(root,path,*,finish_name='Vetra • Finish'):
     bpy.ops.object.select_all(action='DESELECT')
     for o in root.children:
         if not o.name.startswith('Wheel_'):
@@ -43,8 +43,12 @@ def export(root,path):
     bpy.ops.object.join()
     meshes=list(dict.fromkeys(o.data for o in root.children))
     mats=list(dict.fromkeys(m for mesh in meshes for m in mesh.materials))
-    finish=atlas(mats)
+    finish=atlas(mats,finish_name)
     for mesh in meshes:
+        # Joined detail meshes can bring their own UVs. The game reads the atlas
+        # from TEXCOORD_0, so make the swatch layer the mesh's only UV layer.
+        while mesh.uv_layers:
+            mesh.uv_layers.remove(mesh.uv_layers[0])
         uv=mesh.uv_layers.new(name='Swatch')
         slots=[(mats.index(m)+.5)/len(mats) for m in mesh.materials]
         for poly in mesh.polygons:

@@ -110,8 +110,7 @@ function makeWorld(){
  const b=car,front=new T.Vector3(Math.cos(b.a),0,Math.sin(b.a)),up=new T.Vector3(height(b.x-1,b.y)-height(b.x+1,b.y),2,height(b.x,b.y-1)-height(b.x,b.y+1)).normalize()
  const right=new T.Vector3().crossVectors(front,up).normalize();front.crossVectors(up,right)
  van.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(front,up,right))
- garage33.update(b)
- const audi=skin33(van,garage33.id,b.dist,b.steer)
+ const audi=skin33(van,garage33.id,b.dist,b.steer,b.burnAngle)
  if(audi)for(const m of audi.children.slice(1,5)){
   m.rotation.order='YXZ'
   m.rotation.y=(m.position.z>0?Math.PI:0)-(m.position.x>0?b.steer:0)
@@ -161,6 +160,7 @@ function tick(t){
  hud296.frame(t,t-last)
  let dt=clip((t-last)/1000,0,.1);last=t
  const n=Math.max(1,Math.ceil(dt*90))
+ garage33.update(car)
  if(!panels.paused){
   const tiltTurn=tiltSteering.turn
   for(let i=0;i<n;i++)step(dt/n,tiltTurn)

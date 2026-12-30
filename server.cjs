@@ -48,7 +48,7 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       })
     }
     const file = path==='/' ? '/index.html' : path
-    if(file!=='/game/Kniaudiskiu75.glb' && file!=='/game/Vetra.glb' && file!=='/data/panevezys_city.json' && file!=='/data/katedros-ortofoto.json' && file!=='/game/kurjeris.webmanifest' && file!=='/index.html' && !/^\/game\/(textures\/)?[\w.-]+\.(js|css|avif|wav)$/.test(file))
+    if(file!=='/game/Kniaudiskiu75.glb' && file!=='/game/Vetra.glb' && file!=='/game/Silas.glb' && file!=='/data/panevezys_city.json' && file!=='/data/katedros-ortofoto.json' && file!=='/game/kurjeris.webmanifest' && file!=='/index.html' && !/^\/game\/(textures\/)?[\w.-]+\.(js|css|avif|wav)$/.test(file))
       return res.writeHead(404).end()
     const types={glb:'model/gltf-binary',json:'application/json',webmanifest:'application/manifest+json',js:'text/javascript',html:'text/html',css:'text/css',avif:'image/avif',wav:'audio/wav'}
     if(file==='/index.html'){
@@ -194,7 +194,7 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       }
       if(Array.isArray(p)&&p.length===6){
         const vehicle=p.pop()
-        if(![0,1,2,3,4].includes(vehicle))return ws.terminate()
+        if(![0,1,2,3,4,5].includes(vehicle))return ws.terminate()
         ws.vehicle=vehicle
       }
       if(p!==null && (!Array.isArray(p)||p.length!==5||!p.every(Number.isFinite)||

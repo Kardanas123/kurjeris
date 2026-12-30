@@ -48,10 +48,12 @@
  radioLabel.textContent = 'Radijo garsumas'
  $('phoneRadioVolume').append(radioLabel,radioInput,$('phoneRadioLevel'))
 
- const carApp = app('car','Garažas','<button type="button" id="phoneVetra">Vairuoti „Vėtrą“</button><output id="phoneVetraStatus" aria-live="polite"></output><button id="phoneReturn">Grąžinti automobilį</button><div id="phoneReturnConfirm" hidden><p>Grąžinti automobilį į pradinę vietą?</p><button id="phoneReturnYes">Grąžinti</button><button id="phoneReturnNo">Atšaukti</button></div>',()=>refreshGarage())
- const refreshGarage=panels.bindGarage($('phoneVetra'),$('phoneVetraStatus'),
-  ()=>!phone.hidden&&!carApp.page.hidden&&!panels.paused,
-  ()=>{ $('phoneReturnConfirm').hidden=true; gamePhone.close() })
+ const carApp = app('car','Garažas','<button type="button" id="phoneVetra">Vairuoti „Vėtrą“</button><output id="phoneVetraStatus" aria-live="polite"></output><button type="button" id="phoneSilas">Vairuoti „Šilą R“</button><output id="phoneSilasStatus" aria-live="polite"></output><button id="phoneReturn">Grąžinti automobilį</button><div id="phoneReturnConfirm" hidden><p>Grąžinti automobilį į pradinę vietą?</p><button id="phoneReturnYes">Grąžinti</button><button id="phoneReturnNo">Atšaukti</button></div>',()=>refreshGarage())
+ const garageVisible=()=>!phone.hidden&&!carApp.page.hidden&&!panels.paused
+ const closeGarage=()=>{ $('phoneReturnConfirm').hidden=true; gamePhone.close() }
+ const refreshVetra=panels.bindGarage($('phoneVetra'),$('phoneVetraStatus'),garageVisible,closeGarage)
+ const refreshSilas=panels.bindGarage($('phoneSilas'),$('phoneSilasStatus'),garageVisible,closeGarage,5)
+ function refreshGarage(){refreshVetra();refreshSilas()}
  $('phoneReturn').onclick = () => { $('phoneReturnConfirm').hidden = false }
  $('phoneReturnNo').onclick = () => { $('phoneReturnConfirm').hidden = true }
  $('phoneReturnYes').onclick = () => {

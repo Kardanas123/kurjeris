@@ -22,8 +22,17 @@ function step(dt, tiltTurn=0){
  if(gas*v<0&&!brake)v=0
  b.brake56=!!(hand||brake)
  const target=brake||hand?0:gas
- b.throttle=target?target+(Math.sign(b.throttle)===target?b.throttle-target:-target)*Math.exp(-dt*16):0
- const drive=b.throttle*Math.min(grip*7.7,gas>0?tune.force/tune.mass:3.1,tune.power/tune.mass/Math.max(1,Math.abs(v)))
+ let acceleration
+ if(tune.ratios){
+  b.throttle=target
+  const forward=silasDrivetrain(b,v,Math.max(0,target),grip)
+  acceleration=target<0?Math.min(grip*7.7,3.1):forward
+  if(b.wheelspin>0)b.burnAngle=((b.burnAngle||0)+b.wheelspin*28*dt)%(2*Math.PI)
+ }else{
+  b.throttle=target?target+(Math.sign(b.throttle)===target?b.throttle-target:-target)*Math.exp(-dt*16):0
+  acceleration=Math.min(grip*7.7,gas>0?tune.force/tune.mass:3.1,tune.power/tune.mass/Math.max(1,Math.abs(v)))
+ }
+ const drive=b.throttle*acceleration
  // Hill start assist prevents small backward rolls from re-engaging the brake.
  const slope=9.81*grade/Math.hypot(1,grade)
  const assist=target*slope>0?clip(1-Math.abs(v)/2,0,1):0
@@ -31,7 +40,7 @@ function step(dt, tiltTurn=0){
  v+=(drive-resistance)*dt
  // Keep the service brake decisive at city speeds while preserving the
  // reduced grip on wet roads and loose surfaces.
- const pedalBraking=grip*(road?18:15)
+ const pedalBraking=grip*(road?18:15)*(tune.brakeScale||1)
  const decel=(road?.15:1.04)+(brake?pedalBraking:hand?grip*5.2:gas?0:.46)
  v=Math.sign(v)*Math.max(0,Math.abs(v)-decel*dt)
  v=clip(v,-8,road?(tune.maxSpeed??46):Math.max(9,Math.abs(b.v)-3*dt))
@@ -40,8 +49,8 @@ function step(dt, tiltTurn=0){
 
  // Single-track model. Blend parking geometry into axle forces at 4–8 m/s.
  const L=tune.wheelbase,front=L*.41,rear=L-front
- const steer=turn*.61/(1+.008*speed*speed)
- const response=!turn?19:b.steer*turn<0?15:9
+ const steer=turn*(tune.steerAngle??.61)/(1+.008*speed*speed)
+ const response=(!turn?19:b.steer*turn<0?15:9)*(tune.steerRate||1)
  const skid=clip(b.skid296||0,0,1)
  b.skid296=Math.max(0,skid-dt*.96)
  b.spin296=(b.spin296||0)*Math.exp(-dt*(2.45+grip))
