@@ -47,7 +47,19 @@ function sidewalkLife(T,scene,height){
   if(stains.length>=32)stains.shift()
   stains.push({x,z,t,f})
  })
- const signsAndPeople=roadside(T,batch,put,height,poles,people,lenses,falls)
+ const variants=[],files=["ped01_m_smoke.glb","ped02_f_hips.glb","ped03_m_swag.glb","ped04_f_walk.glb","ped05_m_pocket.glb","ped06_f_old.glb","ped07_m_old.glb","ped08_m_brisk.glb","ped09_f_look.glb","ped10_m_smoke.glb","ped11_m_walk.glb","ped12_f_pocket.glb","ped13_m_swag.glb","ped14_f_smoke.glb","ped15_m_drunk.glb","ped16_f_phone.glb","ped17_m_look.glb","ped18_f_hips.glb","ped19_m_phone.glb","ped20_f_old.glb"]
+ files.forEach(async(file,i)=>{
+  try{
+   const res=await fetch('/game/peds/'+file)
+   if(!res.ok)throw Error(res.status)
+   variants[i]=pedestrianGLB(T,await res.arrayBuffer(),batch)
+  }catch(e){console.warn('Pedestrian fallback',file,e)}
+ })
+ function choose(seed,waiting=false){
+  const m=variants[seed%files.length]
+  return m?(waiting?m.idle:m.walk):people[seed%3]
+ }
+ const signsAndPeople=roadside(T,batch,put,height,poles,people,lenses,falls,choose)
  function glow(beam){
   const canvas=document.createElement('canvas');canvas.width=canvas.height=128
   const g=canvas.getContext('2d')
@@ -126,9 +138,9 @@ function sidewalkLife(T,scene,height){
     continue
    }
    let scale=.93+.025*(seed%6)
-   const model=people[seed%3],stride=model.geometry.attributes.stride33
-   if(model.count<64){stride.setX(model.count,wait&&age%19>17?0:1);stride.needsUpdate=true}
-   falls.walk(key,people[seed%3],u,v,scale,Math.atan2(s.dx,s.dy)+(t<len?0:Math.PI))
+   const model=choose(seed,wait&&age%19>17),stride=model.geometry.attributes.stride33
+   if(stride&&model.count<64){stride.setX(model.count,wait&&age%19>17?0:1);stride.needsUpdate=true}
+   falls.walk(key,model,u,v,scale,Math.atan2(s.dx,s.dy)+(t<len?0:Math.PI))
   }
   falls.finish()
   for(let i=stains.length-1;i>=0;i--){
@@ -182,6 +194,72 @@ function sidewalkLife(T,scene,height){
    }
   }
   stats.people=people.reduce((n,m)=>n+m.count,0)
+  variants.forEach((m,i)=>{
+   stats.people+=m.walk.count+m.idle.count
+   if(m.walk.count)m.pose(clock.value+i*.137)
+  })
   for(let m of groups){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}
  }
+}
+
+// These GLBs contain rigid parts, vertex colours and linear rotation/translation tracks.
+// Merge parts into one instanced draw per visible model, sharing its pose across walkers.
+function pedestrianGLB(T,buffer,batch){
+ const bytes=new DataView(buffer),size=bytes.getUint32(12,true)
+ if(bytes.getUint32(0,true)!==0x46546c67)throw Error('Invalid pedestrian GLB')
+ const g=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,size)))
+ function read(i){
+  const a=g.accessors[i],b=g.bufferViews[a.bufferView]
+  const Type={5123:Uint16Array,5125:Uint32Array,5126:Float32Array}[a.componentType]
+  return new Type(buffer,28+size+(b.byteOffset||0)+(a.byteOffset||0),a.count*({SCALAR:1,VEC3:3,VEC4:4}[a.type]))
+ }
+ const nodes=g.nodes.map(n=>{
+  const o=new T.Object3D()
+  if(n.translation)o.position.fromArray(n.translation)
+  if(n.rotation)o.quaternion.fromArray(n.rotation)
+  if(n.scale)o.scale.fromArray(n.scale)
+  return o
+ })
+ const parts=[],indices=[],colors=[]
+ g.nodes.forEach((n,i)=>{
+  for(const child of n.children||[])nodes[i].add(nodes[child])
+  if(n.mesh==null)return
+  for(const p of g.meshes[n.mesh].primitives){
+   const start=colors.length/3
+   for(const k of read(p.indices))indices.push(start+k)
+   colors.push(...read(p.attributes.COLOR_0))
+   parts.push({node:nodes[i],pos:read(p.attributes.POSITION),normal:read(p.attributes.NORMAL)})
+  }
+ })
+ const clip=g.animations[0],root=nodes[g.scenes[g.scene||0].nodes[0]]
+ const tracks=clip.channels.map(c=>{
+  const s=clip.samplers[c.sampler],rot=c.target.path==='rotation'
+  const Track=rot?T.QuaternionKeyframeTrack:T.VectorKeyframeTrack
+  const frames=new Track(c.target.path,read(s.input),read(s.output))
+  return {target:rot?nodes[c.target.node].quaternion:nodes[c.target.node].position,sample:frames.createInterpolant(),end:frames.times[frames.times.length-1]}
+ })
+ const duration=Math.max(...tracks.map(t=>t.end))
+ const geo=new T.BufferGeometry(),v=new T.Vector3(),normalMatrix=new T.Matrix3()
+ const xyz=new Float32Array(colors.length),normals=new Float32Array(colors.length)
+ geo.setIndex(indices)
+ geo.setAttribute('position',new T.BufferAttribute(xyz,3))
+ geo.setAttribute('normal',new T.BufferAttribute(normals,3))
+ geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ function pose(time){
+  for(const t of tracks)t.target.fromArray(t.sample.evaluate(time%duration))
+  root.updateMatrixWorld(true)
+  let k=0
+  for(const {node,pos,normal} of parts){
+   normalMatrix.getNormalMatrix(node.matrixWorld)
+   for(let j=0;j<pos.length;j+=3,k+=3){
+    v.fromArray(pos,j).applyMatrix4(node.matrixWorld).toArray(xyz,k)
+    v.fromArray(normal,j).applyMatrix3(normalMatrix).normalize().toArray(normals,k)
+   }
+  }
+  geo.attributes.position.needsUpdate=geo.attributes.normal.needsUpdate=true
+ }
+ pose(0)
+ const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+ const walk=batch(geo,mat,64),idle=batch(geo.clone(),mat,64)
+ return {walk,idle,pose}
 }

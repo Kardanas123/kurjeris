@@ -30,7 +30,7 @@ function signTexture(T,kind){
  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
  return new T.MeshBasicMaterial({map,alphaTest:.45,side:T.DoubleSide})
 }
-function roadside(T,batch,put,height,poles,people,lenses,falls){
+function roadside(T,batch,put,height,poles,people,lenses,falls,choose){
  const icons=new Map()
  const panel=new T.PlaneGeometry()
  let boards=[],paths=[],ox=Infinity,oz=Infinity
@@ -104,7 +104,7 @@ function roadside(T,batch,put,height,poles,people,lenses,falls){
    const off=side*(progress*2-1)*half
    const a=u-s.dy*off,b=v+s.dx*off
    if(progress>0&&progress<1)activeWalkers.push([a,b])
-   falls.walk('cross'+u+','+v,people[seed%3],a,b,.96,Math.atan2(-s.dy*side,s.dx*side))
+   falls.walk('cross'+u+','+v,choose(seed),a,b,.96,Math.atan2(-s.dy*side,s.dx*side))
   }
  }
 }
