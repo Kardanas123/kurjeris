@@ -12,29 +12,6 @@ function sidewalkLife(T,scene,height){
  for(let [r,c] of [[0,'#fffbd9'],[.11,'#ffb729fa'],[.27,'#ff7902aa'],[.55,'#ff740038'],[1,'#ff600000']])shine.addColorStop(r,c)
  pen.fillStyle=shine;pen.fillRect(0,0,96,96)
  const halo=batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:new T.CanvasTexture(haloCanvas),transparent:true,blending:T.AdditiveBlending,side:T.DoubleSide,depthWrite:false}),200)
- const clock={value:0}
- const people=peopleData.map(([data,ids])=>{
-  let geo=new T.BufferGeometry(),pts=[],rgb=[]
-  for(let i=0;i<data.length;i+=5){
-   let x=data[i]/1000,y=data[i+1]/1000,z=data[i+2]/1000
-   if(Math.abs(x)>.3&&y<1.17){y-=(Math.abs(x)-.3)*.84;x=Math.sign(x)*(.3+(Math.abs(x)-.3)*.12)}
-   pts.push(x*.84,y,z*.81)
-   color.setHex(peoplePalette[(data[i+4]>>9)*16+(data[i+3]>>12)])
-   rgb.push(color.r,color.g,color.b)
-  }
-  geo.setAttribute('position',new T.Float32BufferAttribute(pts,3));geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
-  geo.setIndex(ids);geo.computeVertexNormals()
-  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  mat.onBeforeCompile=s=>{
-   s.uniforms.walkTime=clock
-   s.vertexShader='attribute float stride33; uniform float walkTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-    float swing=stride33*sin(walkTime*6.8+float(gl_InstanceID)*2.34)*sign(position.x)*smoothstep(.65,.98,abs(instanceMatrix[1].y));
-    transformed.z+=swing*max(0.,.49-position.y)*.45;
-    transformed.y+=.023*abs(swing)*smoothstep(.6,1.0,position.y);transformed.y+=max(0.,swing)*max(0.,.44-position.y)*.13;
-    if(abs(position.x)>.23 && position.y<1.07)transformed.z-=swing*.13;`)
-  }
-  geo.setAttribute('stride33',new T.InstancedBufferAttribute(new Float32Array(64).fill(1),1));return batch(geo,mat,64)
- })
  const cycle=cyclists303(T,batch,put,height)
  const stains=[],stain=batch(new T.CircleGeometry(1,21),new T.MeshBasicMaterial({transparent:true,opacity:.78,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}),96)
  const fade=new T.InstancedBufferAttribute(new Float32Array(96),1)
@@ -48,18 +25,25 @@ function sidewalkLife(T,scene,height){
   stains.push({x,z,t,f})
  })
  const variants=[],files=["ped01_m_smoke.glb","ped02_f_hips.glb","ped03_m_swag.glb","ped04_f_walk.glb","ped05_m_pocket.glb","ped06_f_old.glb","ped07_m_old.glb","ped08_m_brisk.glb","ped09_f_look.glb","ped10_m_smoke.glb","ped11_m_walk.glb","ped12_f_pocket.glb","ped13_m_swag.glb","ped14_f_smoke.glb","ped15_m_drunk.glb","ped16_f_phone.glb","ped17_m_look.glb","ped18_f_hips.glb","ped19_m_phone.glb","ped20_f_old.glb"]
- files.forEach(async(file,i)=>{
-  try{
-   const res=await fetch('/game/peds/'+file)
-   if(!res.ok)throw Error(res.status)
-   variants[i]=pedestrianGLB(T,await res.arrayBuffer(),batch)
-  }catch(e){console.warn('Pedestrian fallback',file,e)}
- })
- function choose(seed,waiting=false){
-  const m=variants[seed%files.length]
-  return m?(waiting?m.idle:m.walk):people[seed%3]
+ async function loadPedestrians(){
+  let buffers
+  try{buffers=await unpackPedestrians()}
+  catch(error){
+   console.warn('Using individual pedestrian assets',error)
+   buffers=await Promise.all(files.map(async file=>{
+    const res=await fetch('/game/peds/'+file)
+    if(!res.ok)throw Error(file+' '+res.status)
+    return res.arrayBuffer()
+   }))
+  }
+  for(const buffer of buffers)variants.push(pedestrianGLB(T,buffer,batch))
  }
- const signsAndPeople=roadside(T,batch,put,height,poles,people,lenses,falls,choose)
+ loadPedestrians().catch(error=>console.error('Pedestrian load failed',error))
+ function choose(seed,waiting=false){
+  const m=variants[seed%variants.length]
+  return m&&(waiting?m.idle:m.walk)
+ }
+ const signsAndPeople=roadside(T,batch,put,height,poles,lenses,falls,choose)
  function glow(beam){
   const canvas=document.createElement('canvas');canvas.width=canvas.height=128
   const g=canvas.getContext('2d')
@@ -119,7 +103,7 @@ function sidewalkLife(T,scene,height){
   if(Math.hypot(x-ox,z-oz)>25){populate(x,z)
   }
   glass.material.color.setScalar(fx36.bloom?1+night*1.65:1)
-  clock.value=env.elapsed
+
   for(let m of groups)m.count=0
   const stats=hud296.data;stats.props=stats.lamps=stats.signs=0
   falls.begin(cars)
@@ -138,9 +122,8 @@ function sidewalkLife(T,scene,height){
     continue
    }
    let scale=.93+.025*(seed%6)
-   const model=choose(seed,wait&&age%19>17),stride=model.geometry.attributes.stride33
-   if(stride&&model.count<64){stride.setX(model.count,wait&&age%19>17?0:1);stride.needsUpdate=true}
-   falls.walk(key,model,u,v,scale,Math.atan2(s.dx,s.dy)+(t<len?0:Math.PI))
+   const model=choose(seed,wait&&age%19>17)
+   if(model)falls.walk(key,model,u,v,scale,Math.atan2(s.dx,s.dy)+(t<len?0:Math.PI))
   }
   falls.finish()
   for(let i=stains.length-1;i>=0;i--){
@@ -193,10 +176,10 @@ function sidewalkLife(T,scene,height){
     put(beams,p,height(p,q)+.09,q,5.6,1,12,a,0xffe6a8,Math.atan((height(p+dx*6,q+dz*6)-height(p-dx*6,q-dz*6))/12))
    }
   }
-  stats.people=people.reduce((n,m)=>n+m.count,0)
+  stats.people=0
   variants.forEach((m,i)=>{
    stats.people+=m.walk.count+m.idle.count
-   if(m.walk.count)m.pose(clock.value+i*.137)
+   if(m.walk.count)m.pose(env.elapsed+i*.137)
   })
   for(let m of groups){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}
  }
