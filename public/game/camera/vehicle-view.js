@@ -1,6 +1,14 @@
 const look295=(()=>{
  let forward=0,held=false,lastX=0,lastY=0,yaw=0,pitch=0
+ let heightSetting=0,heightBlend=0
  const enabled=()=>driving&&!tour&&!panels.paused&&!entry.flying
+ window.addEventListener('wheel',e=>{
+  if(!enabled()||e.defaultPrevented||e.ctrlKey||e.metaKey||!e.deltaY)return
+  if(e.target.closest?.('button,input,select,textarea,dialog,label,[contenteditable],#phone'))return
+  e.preventDefault()
+  const pixels=e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?120:1)
+  heightSetting=clip(heightSetting+clip(pixels/1200,-.15,.15),-1,1)
+ },{passive:false})
  window.addEventListener('contextmenu',e=>{if(enabled())e.preventDefault()})
  window.addEventListener('pointerdown',e=>{
   if(e.button!==2||!enabled()||e.target.closest?.('button,input,dialog,label'))return
@@ -21,11 +29,16 @@ const look295=(()=>{
   }
   azimuth+=yaw
   forward+=(Math.max(0,car.v)-forward)*(1-Math.exp(-dt*2.2))
-  tilt=clip(42+18*(1-Math.exp(-forward/9))+pitch,20,59)
+  const motion=1-Math.exp(-forward/9)
+  const autoTilt=42+20*motion
+  // Tilt is measured from vertical. Keep the whole wheel range usable at any speed.
+  heightBlend+=(heightSetting-heightBlend)*(-Math.expm1(-dt*10))
+  const target=heightBlend<0?76:24
+  tilt=clip(autoTilt+(target-autoTilt)*Math.abs(heightBlend)+pitch,20,76)
   const narrowTouch=$('ride')?.classList?.contains('touch29')
    ? clip((.58-window.innerWidth/Math.max(1,window.innerHeight))*26,0,6) : 0
   range=36+fast*4.5+narrowTouch
-  const lead=5.8+fast*4.4+loadShift*.45
+  const lead=(5.8+fast*4.4+motion*.8+loadShift*.45)*(1-.24*Math.max(0,heightBlend))
   X=car.x+Math.cos(follow-yaw)*lead
   Y=car.y+Math.sin(follow-yaw)*lead
  }
