@@ -228,8 +228,10 @@ function pedestrianGLB(T,buffer,batch){
  geo.setAttribute('position',new T.BufferAttribute(xyz,3))
  geo.setAttribute('normal',new T.BufferAttribute(normals,3))
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
- function pose(time){
+ const rig=Object.fromEntries(g.nodes.map((node,i)=>[node.name,nodes[i]]))
+ function pose(time,adjust){
   for(const t of tracks)t.target.fromArray(t.sample.evaluate(time%duration))
+  if(adjust)adjust(rig)
   root.updateMatrixWorld(true)
   let k=0
   for(const {node,pos,normal} of parts){

@@ -2,6 +2,12 @@
 
 Daugelio žaidėjų vairavimo žaidimas Panevėžyje. Naršyklės klientas atvaizduoja miestą ir skaičiuoja vairavimą. „Node.js“ serveris tvarko paskyras, užsakymus, NPC eismą ir bendrą žaidimo būseną.
 
+## Išlipimas ir ėjimas
+
+Sustok ir spausk **F**. Eik **W A S D** arba rodyklėmis. Vienu metu spausk du gretimų krypčių klavišus, kad eitum įstrižai. Pele suk žvilgsnį į šonus. **Esc** atlaisvina pelės žymeklį, o spustelėjimas žaidimo vaizde jį vėl užfiksuoja.
+
+Automobilio vietą radare žymi geltonas stačiakampis. Prieik prie vairuotojo durelių ir vėl spausk **F**. **Shift + F** grąžina į pradinę vietą.
+
 ## Paleidimas ir testai
 
 1. Įdiek priklausomybes su `npm ci`. Projektas palaiko „Node.js“ 20 ar naujesnę versiją. Patikrinta su 22 versija.

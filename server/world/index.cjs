@@ -39,7 +39,7 @@ module.exports=function world(hub){
   return s=>{
    const server=s.player?.isAdmin?totals:undefined
    if(!s.pos||!sendCars)return {state:sendCars?state:undefined,server}
-   const [x,y]=s.pos,npcs=[]
+   const [x,y]=s.walker||s.pos,npcs=[]
    for(const c of cars){
     if((x-c.x)**2+(y-c.z)**2>145**2)continue
     const turn=c.turn?.bend>0&&c.turn.d<30?c.turn:null

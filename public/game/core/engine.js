@@ -5,6 +5,7 @@ async function makeWorld(){
  await pause()
  const T=THREE,renderer=new T.WebGLRenderer({canvas:$('scene'),antialias:false,powerPreference:"high-performance",alpha:false})
  await pause()
+ renderer.localClippingEnabled=true
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(48,1,.25,40000)
  scene.background=new T.Color(0xc9dcd9);scene.fog=new T.Fog(0xc9dcd9,200,440)
  const key=new T.DirectionalLight(0xffefd7,2.65);key.position.set(-5,8,-4)
@@ -86,6 +87,7 @@ async function makeWorld(){
 
  tail.name='brake56';front299.name='front56'
  await pause()
+ const driver=walkingDriver(T,scene,height)
  const onlineCars=liveDrivers.world(T,scene,height,van,paint,skin33)
  await pause()
  const signals=traffic17(T,legacy,height),moving=cityTraffic(T,scene,height);let shadeAt=-100,ratio=0,shadowTour=null
@@ -149,6 +151,7 @@ async function makeWorld(){
  }
  van.position.set(b.x,height(b.x,b.y)+.017,b.y)
  liveDrivers.roll(van,b)
+ driver.update(onFoot.person,van,garage33.id,performance.now())
  shadow.visible=!b.flip&&garage33.id===0
  body.rotation.x=(b.roll||0)+(b.kick296||0);body.rotation.z=b.pitch||0
  for(let {wheel,i} of tires){wheel.rotation.order='YXZ';wheel.rotation.y=i>0?-b.steer:0;wheel.rotation.z=-(i>0?wheelTravel:rearWheelTravel)/.317-((i>0?frontDrive:rearDrive)?burnAngle:0)}
@@ -157,7 +160,7 @@ async function makeWorld(){
  for(let lamp of lights)lamp.material.emissive.setHex(b.brake56?0xf82714:env.night>.45?0xb60d03:0x360000)
  beacon.visible=!tour&&dist>110;beacon.position.copy(van.position);beacon.scale.setScalar(dist*.014)
  climate(x,h,y)
- const focus=tour||panels.free?{x,y,v:0}:car
+ const focus=tour||panels.free?{x,y,v:0}:onFoot.person||car
  if(!mapReady){houses(camera,focus,dist,mult,osmCity.update(focus,dist));signals(focus)}
  moving(focus,onlineCars())
  const mist=tour?0:env.mist,now=env.elapsed,day=tour?1:env.day
@@ -250,14 +253,20 @@ function tick(t){
  let dt=clip((t-last)/1000,0,.1);last=t
  if(panels.paused)physicsRemainder=0
  garage33.update(car)
- if(!panels.paused){
+ onFoot.update(dt)
+ if(onFoot.person&&!panels.paused)physicsRemainder=0
+ else if(!panels.paused){
   const tiltTurn=tiltSteering.turn
   physicsRemainder=advanceVehicle(physicsRemainder,dt,tiltTurn)
  }else if(tour||panels.free)citySync.clock(dt)
  showVehicleDebug?.(car)
  if(!tour){
- frameRate(t);updateWeather(dt);if(panels.free)panels.fly(dt);else{trail(dt);entry.camera(dt)}if(t-radarTime>32&&(!world||world.hasFrame())){radarTime=t;updateRadar()}
- let b=car,link=closest(b.x,b.y)
+ frameRate(t);updateWeather(dt)
+ if(panels.free)panels.fly(dt)
+ else if(onFoot.person)onFoot.camera()
+ else{trail(dt);entry.camera(dt)}
+ if(t-radarTime>32&&(!world||world.hasFrame())){radarTime=t;updateRadar()}
+ let b=car,focus=onFoot.person||b,link=closest(focus.x,focus.y)
  const name=link?.o.n
  if(name&&name!==b.street){
   if(name!==b.candidate){b.candidate=name;b.since=env.elapsed}
@@ -266,7 +275,8 @@ function tick(t){
   }
  }else b.candidate=null
  hudText('warning15',link&&link.o.direction&&Math.sign(b.v)*link.o.direction*(Math.cos(b.a)*link.s.dx+Math.sin(b.a)*link.s.dy)<-.5&&Math.abs(b.v)>1?'PRIEŠ EISMĄ':'')
- dash331(b);hudText('speed15',Math.round(Math.abs(b.v)*3.6))
+ dash331(focus);hudText('speed15',Math.round(Math.abs(focus.v)*3.6))
+ if(onFoot.person)hudText('gear331','–')
  hudText('dash',(b.dist<1000?Math.round(b.dist)+' m':(b.dist/1000).toFixed(2)+' km')+'　'+(100*b.grade).toFixed(1)+' %')
  }
  if(panels.mapOpen)dashboard([],dt)
@@ -302,10 +312,14 @@ function toggleDrive(){if(driving)return;stopTour();
 }
 $('drive').onclick=$('exit').onclick=toggleDrive
 c.addEventListener('pointermove',e=>{if(!driving){let x=X+(e.clientX-W/2)/z,y=Y+(e.clientY-H/2)/z;$('spot').textContent=x>=-8400&&x<=4800&&y>=-5100&&y<=5100?'≈ '+surveyElevation43(x,y).toFixed(1)+' m':'Už modelio ribų'}})
-addEventListener('keydown',e=>{if(!driving||!entry.active||e.code==='Tab'||$('phone')?.hidden===false)return;e.preventDefault();if(tour&&['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown'].includes(e.code))stopTour();if(tour&&e.code=='ArrowRight')viewPlace(spotIndex+1);if(tour&&e.code=='ArrowLeft')viewPlace(spotIndex-1);if(e.code==='KeyH'&&!e.repeat&&!tour){allowSound();liveDrivers.send({horn:true});horn(true)};if(e.code=='Escape'){if(tour)stopTour()}
+addEventListener('keydown',e=>{if(!driving||!entry.active||e.code==='Tab'||$('phone')?.hidden===false)return;e.preventDefault();if(tour&&['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown'].includes(e.code))stopTour();if(tour&&e.code=='ArrowRight')viewPlace(spotIndex+1);if(tour&&e.code=='ArrowLeft')viewPlace(spotIndex-1);if(e.code==='KeyH'&&!onFoot.person&&!e.repeat&&!tour){allowSound();liveDrivers.send({horn:true});horn(true)};if(e.code=='Escape'){if(tour)stopTour()}
  else if(!tour&&!e.repeat&&e.code==='KeyR'){allowSound();radioToggle()}
- else if(!tour&&!e.repeat&&(e.code==='KeyQ'||e.code==='KeyE')){allowSound();setIndicator(e.code==='KeyQ'?-1:1)}
- else if(!tour&&!e.repeat&&e.code==='KeyF'){if(pursuitHUD.blocked())return;spawn();resetCam()}else keys[e.code]=1})
+ else if(!tour&&!onFoot.person&&!e.repeat&&(e.code==='KeyQ'||e.code==='KeyE')){allowSound();setIndicator(e.code==='KeyQ'?-1:1)}
+ else if(!tour&&e.code==='KeyF'){
+  if(e.repeat||panels.paused||entry.flying)return
+  if(e.shiftKey){if(!pursuitHUD.blocked()){spawn();resetCam()}}
+  else if(onFoot.person||!pursuitHUD.blocked())onFoot.toggle()
+ }else keys[e.code]=1})
 addEventListener('keyup',e=>{keys[e.code]=0});addEventListener('blur',()=>keys={})
 document.addEventListener('visibilitychange',()=>{if(document.hidden)keys={}})
 

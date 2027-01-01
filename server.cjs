@@ -182,7 +182,7 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
     ws.id=++next
     ws.budget=40
     ws.last=Date.now()
-    ws.send(JSON.stringify({id:ws.id,player:ws.player,fast55:true,visual56:true}))
+    ws.send(JSON.stringify({id:ws.id,player:ws.player,fast55:true,visual56:true,walking:true}))
     orders.join(ws)
     ws.on('error',()=>ws.terminate())
     ws.on('close',()=>orders.leave(ws))
@@ -213,6 +213,14 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       if(p?.delta34===true){ws.codec??=delta34();ws.contacts=p.contacts===true;return}
       if(p&&typeof p==='object'&&p.order){void orders.command(ws,p.order);return}
       if(world.command(ws,p))return
+      // Keep the parked vehicle position for traffic, police and order logic.
+      let walker=null
+      if(Array.isArray(p)&&p.length===9){
+        walker=p.pop()
+        if(!Array.isArray(walker)||walker.length!==5||!walker.every(Number.isFinite)||
+           Math.abs(walker[0])>8400||Math.abs(walker[1])>5100||Math.abs(walker[2])>3.142||
+           walker[3]<0||walker[3]>2||walker[4]<0||walker[4]>1||p[3]!==0)return ws.terminate()
+      }
       if(Array.isArray(p)&&p.length===8){
         const flags=p.pop(),color=p.pop()
         if(!Number.isInteger(flags)||flags<0||flags>3||!Number.isInteger(color)||color<0||color>0xffffff)return ws.terminate()
@@ -228,6 +236,7 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
          Math.abs(p[3])>100||![-1,0,1].includes(p[4])))return ws.terminate()
       if(!chase.accept(ws,p,Date.now()))return
       if(ws.pos&&Date.now()-ws.last<250){ws.recent=ws.pos;ws.recentAt=ws.last}
+      ws.walker=walker
       ws.pos=p
       ws.last=Date.now()
     })
@@ -240,7 +249,7 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       ws.budget=Math.min(40,ws.budget+1.25)
       const age=Date.now()-ws.last
       if(age>12000)ws.terminate()
-      else if(ws.readyState===1&&ws.pos&&age<2500)players.push([ws.id,...ws.pos,ws.player.nickname,ws.vehicle??0,...(ws.color56===undefined?[]:[ws.color56,ws.flags56])])
+      else if(ws.readyState===1&&ws.pos&&age<2500)players.push([ws.id,...ws.pos,ws.player.nickname,ws.vehicle??0,...(ws.color56===undefined?[]:[ws.color56,ws.flags56]),...(ws.walker?[ws.walker]:[])])
     }
     // Deliver changed player positions between the 60 ms physics ticks.
     if(simulate){

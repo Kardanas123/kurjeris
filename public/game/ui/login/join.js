@@ -64,6 +64,7 @@ const entry=(()=>{
   player=null
   setAdmin(false)
   if(panels.mapOpen)panels.closeMap()
+  onFoot.reset()
   liveDrivers.stop()
   keys={}
   hornEnd?.()

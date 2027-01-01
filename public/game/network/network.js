@@ -14,8 +14,10 @@ const liveDrivers=(()=>{
     $('ride').append(l);labels.set(p.id,l)
    }
    if(l.textContent!==p.name)l.textContent=p.name
-   const pt=new T.Vector3(p.x,height(p.x,p.z)+3.6,p.z).project(camera)
-   l.hidden=tour||Math.hypot(p.x-car.x,p.z-car.y)>100||Math.max(Math.abs(pt.x),Math.abs(pt.y),Math.abs(pt.z))>1
+   const focus=onFoot.person||car
+   const x=p.walker?.x??p.x,z=p.walker?.y??p.z
+   const pt=new T.Vector3(x,height(x,z)+(p.walker?2.3:3.6),z).project(camera)
+   l.hidden=tour||Math.hypot(x-focus.x,z-focus.y)>100||Math.max(Math.abs(pt.x),Math.abs(pt.y),Math.abs(pt.z))>1
    if(!l.hidden)l.style.transform='translate('+((pt.x+1)*W/2)+'px,'+((1-pt.y)*H/2-9)+'px)'
   }
  }
@@ -46,12 +48,12 @@ const liveDrivers=(()=>{
    if(msg.vetraResult){panels.vetraResult(msg.vetraResult);return}
    if('saved' in msg){panels.saved(msg.saved);return}
    if(msg.player){
-    if(msg.id){pursuitHUD.receive(null);socket.visual56=msg.visual56;socket.fast=msg.fast55;hud296.data.rtt=null;self=msg.id;backoff=1000;connected=true}
+    if(msg.id){pursuitHUD.receive(null);socket.walking=msg.walking;socket.visual56=msg.visual56;socket.fast=msg.fast55;hud296.data.rtt=null;self=msg.id;backoff=1000;connected=true}
     entry.updatePlayer(msg.player)
     return
    }
    if(msg.contact){
-    if(!driving||!car||entry.flying||panels.paused)return
+    if(!driving||!car||onFoot.person||entry.flying||panels.paused)return
     const [nx,nz,push,dv,spin]=msg.contact,c=Math.cos(car.a),s=Math.sin(car.a)
     const lateral=c*nz-s*nx,tune=car.handling||handling297
     for(let i=0,n=Math.ceil(push/.24);i<n;i++){
@@ -74,7 +76,7 @@ const liveDrivers=(()=>{
     for(const id of [a,b]){
      const target=id===self?car:peers.get(id)
      const motion=motions.length?motions[id===a?0:1]:[(id===a?1:-1)*Math.sign(time),0,.45,1.5]
-     if(!target||!motion)continue
+     if(!target||!motion||target===car&&onFoot.person)continue
      const [dir,forward,power,duration]=motion
      target.flip={start:performance.now(),duration:duration*1000,dir,forward,power}
     }
@@ -86,7 +88,7 @@ const liveDrivers=(()=>{
    if(msg.beep)return
    if(!Array.isArray(msg.players))return
    const seen=new Set()
-   for(const [id,x,z,a,v,indicator,name,vehicle=0,color56=0x777b86,flags56=0] of msg.players){
+   for(const [id,x,z,a,v,indicator,name,vehicle=0,color56=0x777b86,flags56=0,walker] of msg.players){
     if(id===self)continue
     seen.add(id)
     let p=peers.get(id)
@@ -95,6 +97,11 @@ const liveDrivers=(()=>{
      peers.set(id,p)
     }
     Object.assign(p,{tx:x,tz:z,ta:a,v,indicator,name,vehicle,color56,flags56})
+    if(walker){
+     const [wx,wy,wa,speed,progress]=walker
+     p.walker??={x:wx,y:wy,a:wa}
+     Object.assign(p.walker,{tx:wx,ty:wy,ta:wa,v:speed,progress})
+    }else p.walker=null
    }
    for(const id of peers.keys())if(!seen.has(id))peers.delete(id)
    if(driving&&panels.mapOpen)panels.blips()
@@ -136,14 +143,14 @@ const liveDrivers=(()=>{
      if(tick-ws.checked<55)return
     }
     ws.checked=tick
-    const pos=JSON.stringify(driving&&car?[+car.x.toFixed(2),+car.y.toFixed(2),+car.a.toFixed(4),+(car.v||0).toFixed(2),car.indicator||0,garage33.id,...(ws.visual56?[vehicle56.color,vehicle56.flags()]:[])]:null),now=performance.now()
+    const pos=JSON.stringify(driving&&car?[+car.x.toFixed(2),+car.y.toFixed(2),+car.a.toFixed(4),+(car.v||0).toFixed(2),car.indicator||0,garage33.id,...(ws.visual56?[vehicle56.color,vehicle56.flags(),...(ws.walking?onFoot.packet():[])]:[])]:null),now=performance.now()
     if(pos!==ws.previous||now-ws.posAt>1000){ws.send(pos);ws.previous=pos;ws.posAt=now}
    }
  },30)
- function radar(ctx){
+ function radar(ctx,focus=car){
   ctx.save()
   for(const p of peers.values()){
-   const x=p.x-car.x,y=p.z-car.y,k=Math.min(1,149/(Math.hypot(x,y)||1))
+   const x=(p.walker?.x??p.x)-focus.x,y=(p.walker?.y??p.z)-focus.y,k=Math.min(1,149/(Math.hypot(x,y)||1))
    ctx.beginPath();ctx.arc(x*k,y*k,9,0,Math.PI*2)
    ctx.lineWidth=4;ctx.strokeStyle='#112531';ctx.stroke();ctx.fillStyle=p.color;ctx.fill()
   }
@@ -179,7 +186,7 @@ const liveDrivers=(()=>{
    const now=performance.now(),elapsed=(now-prev)/1000,k=1-Math.exp(-elapsed/.055)
    prev=now
    for(const [id,m] of models)if(!peers.has(id)){
-    scene.remove(m.obj);m.body.dispose();m.brake?.dispose();m.front?.dispose();m.pin.dispose();models.delete(id)
+    m.driver?.dispose();scene.remove(m.obj);m.body.dispose();m.brake?.dispose();m.front?.dispose();m.pin.dispose();models.delete(id)
    }
    const nearby=[]
    for(const p of peers.values()){
@@ -202,7 +209,15 @@ const liveDrivers=(()=>{
      arrow.rotation.z=Math.PI;arrow.position.y=2.65;obj.add(arrow)
      scene.add(obj);m={obj,body,pin,brake,front};models.set(p.id,m)
     }
-    m.obj.visible=!tour&&Math.hypot(p.x-car.x,p.z-car.y)<150&&!behind39(p.x,p.z,32)
+    const focus=onFoot.person||car,w=p.walker
+    if(w){
+     w.x+=(w.tx-w.x)*k;w.y+=(w.ty-w.y)*k
+     w.a+=Math.atan2(Math.sin(w.ta-w.a),Math.cos(w.ta-w.a))*k
+    }
+    const showWalker=w&&!tour&&Math.hypot(w.x-focus.x,w.y-focus.y)<150
+    if(showWalker)m.driver??=walkingDriver(T,scene,height)
+    m.obj.visible=!tour&&Math.hypot(p.x-focus.x,p.z-focus.y)<150&&!behind39(p.x,p.z,32)
+    if(!m.obj.visible)m.driver?.update(showWalker?w:null,m.obj,p.vehicle,now)
     if(!m.obj.visible)continue
     m.distance=(m.distance||0)+p.v*Math.min(elapsed,.1)
     skin33(m.obj,p.vehicle,m.distance)
@@ -214,6 +229,7 @@ const liveDrivers=(()=>{
     }
     m.obj.position.set(p.x,height(p.x,p.z)+.017,p.z)
     m.obj.rotation.set(0,-p.a,0);roll(m.obj,p)
+    m.driver?.update(showWalker?w:null,m.obj,p.vehicle,now)
     nearby.push(p)
    }
    return nearby

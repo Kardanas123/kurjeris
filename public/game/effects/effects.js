@@ -15,10 +15,10 @@ const radarArrow=new Path2D('M0 -26 L18 19 L0 11 L-18 19 Z')
 const chart=document.createElement('canvas'),mc=chart.getContext('2d')
 chart.width=chart.height=600
 let mx=Infinity,my=Infinity,radarTime=-1
-function drawVetraMarker(ctx,heading){
+function drawVetraMarker(ctx,heading,focus=car){
  const vetra=citySync.summonedVetra()
  if(!vetra)return
- const x=vetra.x-car.x,z=vetra.z-car.y
+ const x=vetra.x-focus.x,z=vetra.z-focus.y
  const scale=Math.min(1,138/(Math.hypot(x,z)||1))
  ctx.save()
  ctx.translate(x*scale,z*scale)
@@ -47,9 +47,10 @@ let radarSource=null
 function updateRadar(){
  if(panels.mapOpen)return
  const source=typeof activePNVZ==='undefined'?null:activePNVZ
- if(Math.hypot(car.x-mx,car.y-my)>120||radarSource!==source){
+ const focus=onFoot.person||car
+ if(Math.hypot(focus.x-mx,focus.y-my)>120||radarSource!==source){
  radarSource=source
- mx=car.x;my=car.y
+ mx=focus.x;my=focus.y
  if(source){mc.setTransform(1,0,0,1,0,0);mc.fillStyle="#98b781";mc.fillRect(0,0,600,600);source.radar(mc,mx,my)}
  else {
  paintGround(mc,mx,my,1,600,600,1)
@@ -59,18 +60,24 @@ function updateRadar(){
  }
  mini.setTransform(1,0,0,1,160,160)
  mini.rotate(-follow-Math.PI/2)
- mini.drawImage(chart,mx-car.x-300,my-car.y-300)
+ mini.drawImage(chart,mx-focus.x-300,my-focus.y-300)
  ordersClient.updateNavigation(car,chart,mx,my)
- mini.save();mini.translate(-car.x,-car.y)
+ mini.save();mini.translate(-focus.x,-focus.y)
  ordersClient.drawRoute(mini,car,.65)
  mini.restore()
- liveDrivers.radar(mini)
+ liveDrivers.radar(mini,focus)
+ if(onFoot.person){
+  const x=car.x-focus.x,y=car.y-focus.y,k=Math.min(1,138/(Math.hypot(x,y)||1))
+  mini.save();mini.translate(x*k,y*k);mini.rotate(car.a)
+  mini.fillStyle='#ffcb6e';mini.strokeStyle='#152833';mini.lineWidth=3
+  mini.fillRect(-10,-6,20,12);mini.strokeRect(-10,-6,20,12);mini.restore()
+ }
  mini.fillStyle='#152833';mini.beginPath();mini.arc(0,-132,20,0,7);mini.fill()
  mini.save();mini.translate(0,-132);mini.rotate(follow+Math.PI/2);mini.fillStyle='white';mini.font='bold 24px system-ui';mini.textAlign='center';mini.fillText('N',0,8);mini.restore()
- const sx=1814-car.x,sy=832-car.y,sd=Math.hypot(sx,sy),sk=Math.min(1,146/(sd||1))
+ const sx=1814-focus.x,sy=832-focus.y,sd=Math.hypot(sx,sy),sk=Math.min(1,146/(sd||1))
  mini.save();mini.translate(sx*sk,sy*sk);mini.rotate(follow+Math.PI/2);spawnFlag(mini,sd>146?14:17);mini.restore()
- drawVetraMarker(mini,follow+Math.PI/2)
- mini.rotate(car.a+Math.PI/2)
+ drawVetraMarker(mini,follow+Math.PI/2,focus)
+ mini.rotate(focus.a+Math.PI/2)
  mini.fillStyle='#50ffd3';mini.strokeStyle='#152833';mini.lineWidth=6;mini.lineJoin='round'
  mini.stroke(radarArrow);mini.fill(radarArrow)
 }

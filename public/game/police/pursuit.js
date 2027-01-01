@@ -19,6 +19,7 @@ const pursuitHUD=(()=>{
   if(!h){active=false;round=null;done=false;box.hidden=true;return}
   if(round!==h.round){
    round=h.round;lastRam=0;done=false;notice=0
+   if(typeof onFoot!=='undefined'&&onFoot.person)resetCam()
    panels.exitViews()
   }
   active=!h.result

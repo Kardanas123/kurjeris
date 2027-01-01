@@ -4,6 +4,7 @@ Pagal užduotį pasirink eilutę lentelėje. Pirmiausia ieškok reikiamo simboli
 
 | Užduotis | Kur pradėti | Tiksliniai testai |
 | --- | --- | --- |
+| Išlipimas, ėjimas, vairuotojo animacija | `public/game/controls/on-foot.js`, `public/game/pedestrians/driver.js`, `public/game/core/engine.js` | `test/client/on-foot.test.cjs`, `test/accounts/accounts.test.cjs` |
 | Vairavimas, stabdymas, automobilio parametrai | `public/game/vehicles/physics.js`, `vehicle-data.js` tame pačiame kataloge | `test/vehicles/*.test.cjs` |
 | Modelio ir garso paruošimas | [Automobilių kūrimas](assets/vehicles/README.md), `public/game/audio/` | `test/vehicles/*.test.cjs` |
 | NPC eismas, parkavimas, šviesoforai | `server/traffic/index.cjs`, `public/game/traffic/signal-phases.js` | `test/traffic/*.test.cjs`, `test/city/map-builders.test.cjs` |

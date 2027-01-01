@@ -1,6 +1,6 @@
 const look295=(()=>{
  let forward=0,held=false,lastX=0,lastY=0,yaw=0,pitch=0
- const enabled=()=>driving&&!tour&&!panels.paused&&!entry.flying
+ const enabled=()=>driving&&!(typeof onFoot!=='undefined'&&onFoot.person)&&!tour&&!panels.paused&&!entry.flying
  window.addEventListener('contextmenu',e=>{if(enabled())e.preventDefault()})
  window.addEventListener('pointerdown',e=>{
   if(e.button!==2||!enabled()||e.target.closest?.('button,input,dialog,label'))return

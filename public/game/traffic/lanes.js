@@ -123,7 +123,7 @@ function roadSound(crash=false,level=1,surface='vehicle'){
 }
 // Minimum translation along the separating axes of the two car bodies.
 function vehicleImpact(c,dt){
- if(tour)return
+ if(tour||typeof onFoot!=='undefined'&&onFoot.person)return
  const tune=car.handling||handling297
  const halfLength=tune.lengthM/2,halfWidth=tune.widthM/2
  const otherTune=c.vetra?garageCars[4][2]:null
