@@ -18,7 +18,7 @@ Visuose įrenginiuose naudojame tas pačias programėles ir piktogramas. Kompiut
 | Žemėlapis | Miesto planas ir aktyvus maršrutas |
 | Piniginė | Esamas balansas |
 | Radijas | Įjungimas, išjungimas, garsumas |
-| Automobilis | Grąžinimas su patvirtinimu |
+| Automobilis | Automobilių tinklelis su modeliu, pavadinimu ir techniniais duomenimis; bakstelėjus automobilis pasirenkamas. Pradinis automobilis žymimas „Pagrindinis“, dabartinis – „Dabartinis“. |
 | Profilis | Žaidėjo vardas, prisijungusiųjų skaičius ir atsijungimas |
 | Orai | Miesto laikas ir orai |
 | Nustatymai | Valdymas, grafika, garsas, visas ekranas, diagnostika ir šaltinių informacija |

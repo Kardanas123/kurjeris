@@ -48,31 +48,64 @@
  radioLabel.textContent = 'Radijo garsumas'
  $('phoneRadioVolume').append(radioLabel,radioInput,$('phoneRadioLevel'))
 
- const carApp = app('car','Garažas','<button type="button" id="phoneVetra">Vairuoti „Vėtrą“</button><output id="phoneVetraStatus" aria-live="polite"></output><button type="button" id="phoneSilas">Vairuoti „Šilą R“</button><output id="phoneSilasStatus" aria-live="polite"></output><button id="phoneReturn">Grąžinti automobilį</button><div id="phoneReturnConfirm" hidden><p>Grąžinti automobilį į pradinę vietą?</p><button id="phoneReturnYes">Grąžinti</button><button id="phoneReturnNo">Atšaukti</button></div>',()=>refreshGarage())
- const garageVisible=()=>!phone.hidden&&!carApp.page.hidden&&!panels.paused
- const closeGarage=()=>{ $('phoneReturnConfirm').hidden=true; gamePhone.close() }
- const refreshVetra=panels.bindGarage($('phoneVetra'),$('phoneVetraStatus'),garageVisible,closeGarage)
- const refreshSilas=panels.bindGarage($('phoneSilas'),$('phoneSilasStatus'),garageVisible,closeGarage,5)
- const garageRefreshers=[refreshVetra,refreshSilas]
- for(let index=6;index<garageCars.length;index++){
-  const button=document.createElement('button'),status=document.createElement('output')
-  button.type='button'
-  status.setAttribute('aria-live','polite')
-  $('phoneReturn').before(button,status)
-  garageRefreshers.push(panels.bindGarage(button,status,garageVisible,closeGarage,index))
- }
+ const garageRefreshers=[]
  function refreshGarage(){for(const refresh of garageRefreshers)refresh()}
- $('phoneReturn').onclick = () => { $('phoneReturnConfirm').hidden = false }
- $('phoneReturnNo').onclick = () => { $('phoneReturnConfirm').hidden = true }
- $('phoneReturnYes').onclick = () => {
-  $('phoneReturnConfirm').hidden = true
-  if (!driving || panels.paused) return
-  gamePhone.close()
-  if(pursuitHUD.blocked())return
-  spawn()
-  resetCam()
+ const carApp = app('car','Garažas',`
+  <div class="garageGrid" id="garageGrid"></div>
+  <p class="garageStatus" id="garageStatus" role="status" aria-live="polite"></p>`,()=>refreshGarage())
+ const garageVisible=()=>!phone.hidden&&!carApp.page.hidden&&!panels.paused
+ const garageGrid=$('garageGrid'),garageStatus=$('garageStatus')
+ const carColors=[0x828f9b,0x828f9b,0x828f9b,0x828f9b,0xd94b3a,0xe6e1d4,0x2f6fb0,0x3fae7a]
+ const carGlyph=color=>`<svg viewBox="0 0 128 64" aria-hidden="true" focusable="false"><circle cx="34" cy="46" r="11" fill="#0b1420"/><circle cx="34" cy="46" r="4.5" fill="#54687a"/><circle cx="94" cy="46" r="11" fill="#0b1420"/><circle cx="94" cy="46" r="4.5" fill="#54687a"/><path fill="#${(color>>>0).toString(16).padStart(6,'0')}" d="M8 46C8 39 12 33 20 31L30 29C39 17 52 13 64 13S89 17 98 29L108 31C116 33 120 39 120 46V47H8Z"/><path fill="#0b1420" fill-opacity=".5" d="M33 30C41 20 52 17 64 17S87 20 95 30Z"/></svg>`
+ const garageIndices=[0,...Array.from({length:Math.max(0,garageCars.length-4)},(_,k)=>k+4)]
+ function bindCarCard(card,index){
+  const badge=card.querySelector('.garageBadge')
+  function refresh(){
+   const active=garage33.id===index
+   card.classList.toggle('garageActive',active)
+   card.setAttribute('aria-pressed',String(active))
+   badge.textContent=active?'Dabartinis':index===0?'Pagrindinis':''
+   badge.hidden=!badge.textContent
+   if(!card.disabled)garageStatus.textContent=''
+  }
+  card.onclick=async()=>{
+   if(!garageVisible()||!driving||card.disabled||garage33.id===index)return
+   const account=entry.active
+   if(index>=4){
+    card.disabled=true
+    garageStatus.textContent='Įkeliamas automobilio modelis…'
+    try{
+     await prepareGarageModel(THREE,index)
+    }catch{
+     garageStatus.textContent='Nepavyko įkelti automobilio modelio. Bandyk dar kartą.'
+     card.disabled=false
+     return
+    }
+    card.disabled=false
+    if(!garageVisible()||!driving||entry.active!==account)return
+   }
+   garageStatus.textContent=''
+   garage33.toggleSpecial(index)
+   refreshGarage()
+  }
+  return refresh
  }
- carApp.page.querySelector('.ordBack').addEventListener('click',() => { $('phoneReturnConfirm').hidden = true })
+ for(const index of garageIndices){
+  const [name,description,handling]=garageCars[index]
+  const card=document.createElement('button')
+  card.type='button'
+  card.className='garageCard'
+  card.setAttribute('aria-pressed','false')
+  card.innerHTML=`<span class="garagePreview">${carGlyph(carColors[index]??0x828f9b)}<b class="garageBadge" hidden></b></span><span class="garageName"></span><span class="garageDesc"></span><span class="garageChips"><i></i><i></i></span><span class="garageMeta"></span>`
+  card.querySelector('.garageName').textContent=name
+  card.querySelector('.garageDesc').textContent=description
+  const chips=card.querySelectorAll('.garageChips i')
+  chips[0].textContent=Math.round(handling.powerKW)+' kW'
+  chips[1].textContent=handling.layout.toUpperCase()
+  card.querySelector('.garageMeta').textContent=Math.round(handling.topSpeedKmh??handling.maxSpeed*3.6)+' km/h · '+Math.round(handling.mass)+' kg'
+  garageGrid.append(card)
+  garageRefreshers.push(bindCarCard(card,index))
+ }
 
  const profile = app('profile','Profilis','<p id="phoneName"></p><p id="phoneOnline"></p>', () => {
   $('phoneName').textContent = $('nick331').textContent
