@@ -85,7 +85,7 @@ const vehicle56={
  lit(){return this.mode==='on'||this.mode==='auto'&&(env.night>.16||env.wet>.45)},
  flags(){return +this.lit()+2*Number(!!car?.brake56)}
 }
-addEventListener('load',()=>{
+addEventListener('cityReady35',()=>{
  const panel=$('options29')
  if(!panel)return
  const row=document.createElement('div')

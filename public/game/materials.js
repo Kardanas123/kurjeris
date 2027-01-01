@@ -3,7 +3,7 @@ const roadColors=['#779455','#57585a','#bcb7aa','#c9c4b8','#d2b798','#956753','#
 const photos={}
 function makeSurface(i){
  const tile=document.createElement('canvas');tile.width=tile.height=512
- const ctx=tile.getContext('2d')
+ const ctx=tile.getContext('2d',{willReadFrequently:true})
  let seed=3391+i,rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
  const source=[photos.grass_path_2,photos.asphalt_02,photos.pavement_02,photos.concrete_wall_004][i]
@@ -25,20 +25,28 @@ function makeSurface(i){
  rect(x,y,w-1,h-1,palette[Math.floor(rand()*palette.length)]);rect(x,y,w,1,'#ffffff2a')
  }
  ctx.globalCompositeOperation='soft-light';ctx.globalAlpha=.48;ctx.drawImage(photos.concrete_wall_004,0,0,512,512);ctx.globalAlpha=1
- for(let j=0;j<32000;j++)rect(rand()*512,rand()*512,1.6,1.6,rand()<.5?'#0003':'#fff4')
+ // One bitmap upload instead of blending 32,000 individual draw calls.
+ const grain=ctx.getImageData(0,0,512,512)
+ for(let j=0;j<32000;j++){
+   const offset=(rand()*262144|0)*4,delta=rand()<.5?-9:9
+   for(let c=0;c<3;c++)grain.data[offset+c]+=delta
+ }
+ ctx.putImageData(grain,0,0)
  }
  return tile
 }
-Promise.all(['grass_path_2','asphalt_02','pavement_02','concrete_wall_004'].map(async name=>{
+async function prepareTextures35(pause){
+await Promise.all(['grass_path_2','asphalt_02','pavement_02','concrete_wall_004'].map(async name=>{
  const url=photoData[name]
  const im=new Image();im.src=url;await im.decode();photos[name]=im;delete photoData[name]
-})).then(()=>{
+})).then(async()=>{
  for(let i=0;i<8;i++){
+ await pause()
  const tile=makeSurface(i)
  const tiles=[]
  for(let size=512;size>=8;size/=2){
  const sub=document.createElement('canvas');sub.width=sub.height=size
- const t=sub.getContext('2d');t.imageSmoothingQuality='high';t.drawImage(tile,0,0,size,size)
+ const t=sub.getContext('2d',{willReadFrequently:true});t.imageSmoothingQuality='high';t.drawImage(tile,0,0,size,size)
  const pat=g.createPattern(sub,'repeat');pat.setTransform(new DOMMatrix().scale([16,10,6,5,4,4,6,10][i]/size));tiles.push(pat)
  }
  materials[i]=tiles
@@ -46,3 +54,4 @@ Promise.all(['grass_path_2','asphalt_02','pavement_02','concrete_wall_004'].map(
  draw()
  if(typeof world!=='undefined')world?.invalidate()
 }).catch(error=>console.warn('Road textures unavailable',error))
+}

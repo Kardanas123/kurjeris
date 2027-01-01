@@ -50,9 +50,9 @@ function updateRadar(){
  if(Math.hypot(car.x-mx,car.y-my)>120||radarSource!==source){
  radarSource=source
  mx=car.x;my=car.y
- paintGround(mc,mx,my,1,600,600,1)
- if(source)source.radar(mc,mx,my)
+ if(source){mc.setTransform(1,0,0,1,0,0);mc.fillStyle="#98b781";mc.fillRect(0,0,600,600);source.radar(mc,mx,my)}
  else {
+ paintGround(mc,mx,my,1,600,600,1)
  mc.fillStyle="#d7dada"
  for(const o of types.h)if(o.a<mx+300&&o.d>mx-300&&o.b<my+300&&o.e>my-300){mc.save();mc.translate(300-mx,300-my);mc.fill(o.path,"evenodd");mc.restore()}
  }

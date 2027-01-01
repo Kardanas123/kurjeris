@@ -1,14 +1,4 @@
  const terrainCells=new Map(),fixed=[]
-for(const [x,y,k,polys] of surveyData){
- const path=new Path2D()
- for(let p of polys){
- for(let i=0;i<p.length;i+=2){let u=x+(p[i]+.5)*.75,v=y+(p[i+1]+.5)*.75
- if(i)path.lineTo(u,v);else path.moveTo(u,v)}
- path.closePath()}
- let key=Math.floor((x+840)/315)*1e4+Math.floor(y/315)
- if(!terrainCells.has(key))terrainCells.set(key,[])
- terrainCells.get(key).push({x,y,k,path})
-}
 function survey(x,y){
  for(let item of fixed)if(detector.isPointInPath(item.path,x,y))return item.k
  let a=terrainCells.get(Math.floor((x+840)/315)*1e4+Math.floor(y/315))||[]
@@ -131,32 +121,7 @@ sq([267,132,309,146,306,159,368,172,412,177,457,173,515,168,545,153,548,139,560,
 
 }
 
-for(let [k,p,t] of extras.concat(ramygalos65YardSurfaces,autoservisasSurfaces)){
- if(k=='road'||k=='building'){lines.set(lineKey(p),t);continue}
- if(k=='crossing'||k=='traffic_signals'){signs.push({p,k});continue}
- if(k==='parking'&&autoservisasUnmarkedLots.has(p[0].join(',')))t={...t,markings:'no'}
- let path=new Path2D(),a=Infinity,b=a,d=-a,e=d,angle=0,len=0
- p.forEach(([x,y],i)=>{path.lineTo(x,y);a=Math.min(a,x);b=Math.min(b,y);d=Math.max(d,x);e=Math.max(e,y)
- if(i){let dx=x-p[i-1][0],dy=y-p[i-1][1];if(Math.hypot(dx,dy)>len){len=Math.hypot(dx,dy);angle=Math.atan2(dy,dx)}}})
- let lot={a,b,d,e,k,p,path,angle,t:t||{}}
- lots.push(lot)
- if(k=='parking'||k=='plaza')for(let x=Math.floor(a/50);x<=d/50;x++)for(let y=Math.floor(b/50);y<=e/50;y++){
- let id=x*10000+y;if(!cells.has(id))cells.set(id,[]);cells.get(id).push(lot)}
-}
 const routes=[]
-for(let k of ['m','r','s','h','p'])for(let o of types[k]||[]){
- const t=o.t=lines.get(lineKey(o.p))||{};if(k=='h'||k=='p')continue
- o.direction=t.oneway=='-1'?-1:['yes','1','true'].includes(t.oneway)||t.junction=='roundabout'&&t.oneway!='no'?1:0
- o.lanes=clip(parseInt(t.lanes)||0,0,8)
- Object.assign(o,RoadsBuilder.dimensions(o))
- o.length=0;o.segs=[]
- for(let i=1;i<o.p.length;i++){
- let [x,y]=o.p[i-1],[u,v]=o.p[i],l=Math.hypot(u-x,v-y);if(l<.01)continue
- o.segs.push({x,y,l,dx:(u-x)/l,dy:(v-y)/l,start:o.length});o.length+=l}
- routes.push(o)
-}
-
-
 function lateral309(o,d,off,dir=0){
  if(!o.taper)return off
  const t=o.taper,k=d<t[2]/2?0:1,target=t[4+k]
@@ -203,7 +168,7 @@ function closest(x,y){
  if(d<best&&(d<o.width/2+1||o.k==="m"&&d<11&&mainRoad18(x,y))){best=d;res={o,s}}}
  return res
 }
-for(let s of signs)s.link=closest(...s.p)
+
 function streets(g,X,Y,W,H,z,r,visible,layer,game,paintKatedros){
  const patterns=materials.length===8?materials.map((a,i)=>a[clip(Math.floor(Math.log2(512/(r*z*[16,10,6,5,4,4,6,10][i]))),0,6)]):roadColors
  const [grass,asphalt,paving,slab,square,brick,red,lotTex]=patterns
@@ -297,4 +262,49 @@ function spawn(sel=oldView?.[3]){
  if(!sel&&targetSpot){let hit=closest(...targetSpot);if(hit){[x,y]=targetSpot;a=Math.atan2(hit.s.dy,hit.s.dx)+(hit.o.direction<0?Math.PI:0)}}
  ;[x,y]=liveDrivers.spawn(x,y,a)
  car={x,y,a,v:0,side:0,steer:0,grade:0,dist:0};X=x;Y=y;z=clip(H/59,8,18)
+}
+
+function* prepareStreets35(){
+ let batch=0
+for(const [x,y,k,polys] of surveyData){
+ if(++batch%8===0)yield
+ const path=new Path2D()
+ for(let p of polys){
+ for(let i=0;i<p.length;i+=2){let u=x+(p[i]+.5)*.75,v=y+(p[i+1]+.5)*.75
+ if(i)path.lineTo(u,v);else path.moveTo(u,v)}
+ path.closePath()}
+ let key=Math.floor((x+840)/315)*1e4+Math.floor(y/315)
+ if(!terrainCells.has(key))terrainCells.set(key,[])
+ terrainCells.get(key).push({x,y,k,path})
+}
+for(let [k,p,t] of extras.concat(ramygalos65YardSurfaces,autoservisasSurfaces)){
+ if(++batch%128===0)yield
+ if(k=='road'||k=='building'){lines.set(lineKey(p),t);continue}
+ if(k=='crossing'||k=='traffic_signals'){signs.push({p,k});continue}
+ if(k==='parking'&&autoservisasUnmarkedLots.has(p[0].join(',')))t={...t,markings:'no'}
+ let path=new Path2D(),a=Infinity,b=a,d=-a,e=d,angle=0,len=0
+ p.forEach(([x,y],i)=>{path.lineTo(x,y);a=Math.min(a,x);b=Math.min(b,y);d=Math.max(d,x);e=Math.max(e,y)
+ if(i){let dx=x-p[i-1][0],dy=y-p[i-1][1];if(Math.hypot(dx,dy)>len){len=Math.hypot(dx,dy);angle=Math.atan2(dy,dx)}}})
+ let lot={a,b,d,e,k,p,path,angle,t:t||{}}
+ lots.push(lot)
+ if(k=='parking'||k=='plaza')for(let x=Math.floor(a/50);x<=d/50;x++)for(let y=Math.floor(b/50);y<=e/50;y++){
+ let id=x*10000+y;if(!cells.has(id))cells.set(id,[]);cells.get(id).push(lot)}
+}
+
+for(let k of ['m','r','s','h','p'])for(let o of types[k]||[]){
+ if(++batch%128===0)yield
+ const t=o.t=lines.get(lineKey(o.p))||{};if(k=='h'||k=='p')continue
+ o.direction=t.oneway=='-1'?-1:['yes','1','true'].includes(t.oneway)||t.junction=='roundabout'&&t.oneway!='no'?1:0
+ o.lanes=clip(parseInt(t.lanes)||0,0,8)
+ Object.assign(o,RoadsBuilder.dimensions(o))
+ o.length=0;o.segs=[]
+ for(let i=1;i<o.p.length;i++){
+ let [x,y]=o.p[i-1],[u,v]=o.p[i],l=Math.hypot(u-x,v-y);if(l<.01)continue
+ o.segs.push({x,y,l,dx:(u-x)/l,dy:(v-y)/l,start:o.length});o.length+=l}
+ routes.push(o)
+}
+
+
+
+ for(let s of signs){if(++batch%64===0)yield;s.link=closest(...s.p)}
 }

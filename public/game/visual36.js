@@ -43,7 +43,7 @@ function visual36(T,renderer,scene,camera,key){
  const vp=new T.Matrix4()
  const uniforms={film40:{value:false},mist40:{value:0},inverse40:{value:new T.Matrix4()},origin40:{value:new T.Vector3()},toneMappingExposure:{value:.84},depth37:{value:null},blur37:{value:0},ao37:{value:false},nearFar:{value:new T.Vector2()},useBloom:{value:false},useGrade:{value:false},source:{value:null},halo:{value:null},pixel:{value:new T.Vector2()},weather:{value:new T.Vector3()}}
  Object.assign(uniforms,{
-   focusOn:{value:false},focusDepth:{value:10},shafts:{value:false},airTime:{value:0},headPower:{value:0},
+   airLayer:{value:false},focusOn:{value:false},focusDepth:{value:10},shafts:{value:false},airTime:{value:0},headPower:{value:0},
    eyeWorld:{value:new T.Vector3()},sunWorld:{value:new T.Vector3()},carWorld:{value:new T.Vector3()},
    forwardWorld:{value:new T.Vector3()},sunVP:{value:new T.Matrix4()},sunDepth:{value:null},haveShadow:{value:false}
  })
@@ -66,7 +66,7 @@ function visual36(T,renderer,scene,camera,key){
   gl_FragColor=vec4(sum/9.,1.);`)
  const grade=pass(`
   vec3 c=texture2D(source,coord).rgb;
-  float depth=(ao37||mist40>0.||focusOn||shafts)?texture2D(depth37,coord).x:1.;
+  float depth=(ao37||mist40>0.||focusOn||shafts||airLayer)?texture2D(depth37,coord).x:1.;
   float distance37=linear37(depth);
   ${cityDepthGLSL}
   // Screen-space speed streaks keep the chase car and road ahead readable.
@@ -130,7 +130,7 @@ function visual36(T,renderer,scene,camera,key){
  quad.frustumCulled=false;stage.add(quad)
  return (h,wet,night,day)=>{
   const enabled=!tour&&!entry.flying
-  const post=enabled&&(fx36.focus||fx36.shafts||fx36.bloom||fx36.grade||fx36.ao||fx36.blur||fx36.film||fx36.mist)
+  const post=enabled&&(fx36.air||fx36.focus||fx36.shafts||fx36.bloom||fx36.grade||fx36.ao||fx36.blur||fx36.film||fx36.mist)
   if(!post&&frame){frame.dispose();frame=null;uniforms.source.value=null}
   if((!post||!fx36.bloom)&&glow){glow.dispose();glow=null;uniforms.halo.value=null}
   renderer.getDrawingBufferSize(size)
@@ -149,7 +149,7 @@ function visual36(T,renderer,scene,camera,key){
   uniforms.film40.value=fx36.film
   uniforms.mist40.value=fx36.mist ? .0013+.003*wet+.007*day*(1-day):0
   uniforms.focusOn.value=fx36.focus&&!panels.free&&range<65
-  uniforms.shafts.value=fx36.shafts
+  uniforms.shafts.value=fx36.shafts;uniforms.airLayer.value=fx36.air
   uniforms.eyeWorld.value.copy(camera.position)
   uniforms.sunWorld.value.subVectors(key.position,key.target.position).normalize()
   uniforms.carWorld.value.set(car.x,h+.74,car.y)
@@ -157,7 +157,7 @@ function visual36(T,renderer,scene,camera,key){
   uniforms.focusDepth.value=-uniforms.carWorld.value.clone().applyMatrix4(camera.matrixWorldInverse).z
   uniforms.headPower.value=!car.flip&&vehicle56.lit()?1:0
   uniforms.airTime.value=env.elapsed
-  if(fx36.mist||fx36.shafts){
+  if(fx36.mist||fx36.shafts||fx36.air){
    uniforms.inverse40.value.copy(vp).invert()
    uniforms.origin40.value.set(0,h,camera.position.y-h)
   }
@@ -187,23 +187,16 @@ function visual36(T,renderer,scene,camera,key){
 function lighting37(T,renderer,scene,key,height){
  let previous=0,emit=0,cursor=0
  const geo=new T.BufferGeometry(),positions=new Float32Array(96*3),velocity=new Float32Array(96*3),life=new Float32Array(96)
- geo.setAttribute('position',new T.BufferAttribute(positions,3))
- geo.setAttribute('life',new T.BufferAttribute(life,1))
- const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{wet:{value:0}},
- vertexShader:`attribute float life;varying float alpha;
- void main(){vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;
- gl_PointSize=clamp(135.*(1.25-life)/max(.1,-p.z),1.,20.);alpha=life;}`,
- fragmentShader:`uniform float wet;varying float alpha;
- void main(){float a=1.-smoothstep(.05,.5,length(gl_PointCoord-.5));
- gl_FragColor=vec4(mix(vec3(.48,.33,.2),vec3(.69,.8,.89),wet),alpha*a*.43);
- #include <colorspace_fragment>
- }`})
- const spray=new T.Points(geo,mat);spray.frustumCulled=false;spray.layers.set(1);scene.add(spray)
+ const streaks=new Float32Array(96*6),colors=new Float32Array(96*6)
+ geo.setAttribute('position',new T.BufferAttribute(streaks,3).setUsage(T.DynamicDrawUsage))
+ geo.setAttribute('color',new T.BufferAttribute(colors,3).setUsage(T.DynamicDrawUsage))
+ const mat=new T.LineBasicMaterial({transparent:true,opacity:.32,vertexColors:true,depthWrite:false,blending:T.AdditiveBlending})
+ const spray=new T.LineSegments(geo,mat);spray.frustumCulled=false;spray.layers.set(1);scene.add(spray)
  return (b,day,wet,time)=>{
   const dt=Math.max(0,Math.min(.08,time-previous));previous=time
   spray.visible=fx36.spray&&!tour
   if(!spray.visible){if(emit||cursor){life.fill(0);emit=cursor=0}return}
-  mat.uniforms.wet.value=wet
+  let count=0
   const speed=Math.abs(b.v),dx=Math.cos(b.a),dz=Math.sin(b.a)
   if(speed>4&&!b.flip&&(wet>.18||!b.road))emit+=Math.min(105,speed*3)*dt
   while(emit>=1){
@@ -216,7 +209,16 @@ function lighting37(T,renderer,scene,key,height){
    const j=i*3
    life[i]=Math.max(0,life[i]-dt*2.7);velocity[j+1]-=7*dt
    for(let k=j;k<j+3;k++)positions[k]+=velocity[k]*dt
+   const n=count++*6,alpha=life[i]*(.23+.77*day)
+   for(let axis=0;axis<3;axis++){
+    const k=j+axis
+    streaks[n+axis]=positions[k]
+    streaks[n+3+axis]=positions[k]-velocity[k]*.018
+    colors[n+axis]=alpha*(axis===0?.60:axis===1?.43+.24*wet:.23+.54*wet)
+    colors[n+3+axis]=colors[n+axis]*.12
+   }
   }
-  geo.attributes.position.needsUpdate=geo.attributes.life.needsUpdate=true
+  geo.setDrawRange(0,count*2)
+  geo.attributes.position.needsUpdate=geo.attributes.color.needsUpdate=true
  }
 }

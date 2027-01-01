@@ -138,4 +138,4 @@ const entry=(()=>{
 })()
 
 // All city surfaces are rendered from vector data. No texture download gate.
-addEventListener('DOMContentLoaded',()=>{draw();entry.loaded()},{once:true})
+addEventListener('cityReady35',()=>{draw();entry.loaded()},{once:true})

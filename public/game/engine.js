@@ -1,6 +1,10 @@
 const compact32=matchMedia('(pointer:coarse)').matches
-function makeWorld(){
+let preparingWorld=false
+async function makeWorld(){
+ const pause=()=>new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
+ await pause()
  const T=THREE,renderer=new T.WebGLRenderer({canvas:$('scene'),antialias:false,powerPreference:"high-performance",alpha:false})
+ await pause()
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(48,1,.25,40000)
  scene.background=new T.Color(0xc9dcd9);scene.fog=new T.Fog(0xc9dcd9,200,440)
  const key=new T.DirectionalLight(0xffefd7,2.65);key.position.set(-5,8,-4)
@@ -27,7 +31,9 @@ function makeWorld(){
  const front299=new T.MeshBasicMaterial({color:0xc6d8e6,side:T.DoubleSide})
  const tail=new T.MeshStandardMaterial({color:0xf12828,side:T.DoubleSide})
  const decode=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0)).buffer
+ let budgetStart=performance.now()
  for(let [id,vec,idx] of priusData){
+ if(performance.now()-budgetStart>6){await pause();budgetStart=performance.now()}
  let raw=new Int16Array(decode(vec)),ind=new Uint16Array(decode(idx)),pos=[],norm=[],uv=[]
  for(let j=0;j<raw.length;j+=6){
  let x=raw[j]/1e4,y=raw[j+1]/1e4,z=raw[j+2]/1e4
@@ -65,22 +71,29 @@ function makeWorld(){
  shadow.scale.set(4.58,.015,1.9);shadow.position.set(0,.045,0);van.add(shadow)
  const beacon=new T.Mesh(new T.RingGeometry(.72,1,40),new T.MeshBasicMaterial({color:0xff9a0b,side:T.DoubleSide,depthTest:false}));beacon.rotation.x=-Math.PI/2;beacon.renderOrder=10;scene.add(beacon)
  let cx=Infinity,cy=Infinity,size=0,mult=1
+ await pause()
  const city3D=createPNVZ(scene)
  let mapReady=false
  function height(x,y){return mapReady?city3D.height(x,y):(elev(x,y)-52)*mult}
  const legacy=new T.Group();scene.add(legacy)
- const osmCity=BuildingsBuilder.mount(T,legacy,height)
+ let osmCity,firstDraw=false,compiled=false,compiling=false
+ const bootStarted=performance.now()
+ function houses(...args){osmCity?.show(...args)}
  if(typeof cityCarBatches==='function')cityCarBatches(T,body,tires)
+ await pause()
  const skin33=garage33.mount(T,van)
 
 
  tail.name='brake56';front299.name='front56'
+ await pause()
  const onlineCars=liveDrivers.world(T,scene,height,van,paint,skin33)
+ await pause()
  const signals=traffic17(T,legacy,height),moving=cityTraffic(T,scene,height);let shadeAt=-100,ratio=0,shadowTour=null
+ await pause()
  const environment37=lighting37(T,renderer,scene,key,height)
  const draw36=visual36(T,renderer,scene,camera,key)
  let mainStats
- const climate=atmosphere(T,scene,van,key,sky,renderer,body,front299),stream=streamGround(T,legacy,height,renderer);let switching=false;const houses=osmCity.show;function bake(side,amp){
+ const climate=atmosphere(T,scene,van,key,sky,renderer,body,front299),stream=streamGround(T,legacy,height,renderer);let switching=false;function bake(side,amp){
  if(ground.width===1)ground.width=ground.height=Math.min([1536,2048,2560][graphics34],renderer.capabilities.maxTextureSize);size=side;mult=amp
  cx=side>=13200?-1800:Math.round(X/15)*15;cy=side>=13200?0:Math.round(Y/15)*15
  paintGround(ctx,cx,cy,ground.width/side,ground.width,ground.width,1)
@@ -97,6 +110,11 @@ function makeWorld(){
  if(tour!==switching){stream.clear();switching=tour;size=0}
  if(tour){X=places[spotIndex][1];Y=places[spotIndex][2]}
  const ready=city3D.update(X,Y)
+ // Avoid preparing a whole second city while the requested tiles are in flight.
+ if(!firstDraw&&performance.now()-bootStarted<8000){
+   if(!ready||city3D.stats()[2]>0)return
+ }
+ if(!ready&&!osmCity)osmCity=BuildingsBuilder.mount(T,legacy,height)
  if(ready!==mapReady){stream.clear();houses(null,null,0,0);size=0}
  mapReady=ready;legacy.visible=!ready
  mesh.visible=!ready&&(tour||entry.flying)
@@ -153,12 +171,20 @@ function makeWorld(){
  }
  environment37(b,day,env.water,now)
  renderer.info.autoReset=false;renderer.info.reset()
+ if(!compiled&&!compiling&&renderer.compileAsync&&renderer.extensions.has('KHR_parallel_shader_compile')){
+   compiling=true
+   key.castShadow=renderer.shadowMap.enabled=fx36.shadows&&!tour&&!entry.flying
+   renderer.compileAsync(scene,camera).catch(e=>console.warn('Shader warmup',e)).finally(()=>{compiled=true;compiling=false})
+ }
+ if(compiling)return
+ firstDraw=true
  mainStats=draw36(h,env.water,env.night,day);liveDrivers.tags(camera,T,height)
  }
- return {show,renderStats:()=>({...mainStats||renderer.info.render,totalCalls:renderer.info.render.calls,city:osmCity.stats(),shadowSize:key.castShadow?key.shadow.map?.width||0:0}),stats:()=>mapReady?city3D.stats():stream.stats(),release(){city3D.clear();stream.clear();houses(null,null,0,0)},invalidate(){size=0;stream.clear()}}
+ return {show,hasFrame:()=>firstDraw,renderStats:()=>({...mainStats||renderer.info.render,totalCalls:renderer.info.render.calls,city:mapReady?{loaded:true,tiles:city3D.stats()[0]}:osmCity?.stats(),shadowSize:key.castShadow?key.shadow.map?.width||0:0}),stats:()=>mapReady?city3D.stats():stream.stats(),release(){city3D.clear();stream.clear();houses(null,null,0,0)},invalidate(){size=0;stream.clear()}}
 }
-function prepare3D(){
- if(!world)try{world=makeWorld()}catch(err){console.warn(err);$('factor').textContent='WebGL nepasiekiamas · 2D';return}
+async function prepare3D(){
+ if(!world)try{preparingWorld=true;world=await makeWorld()}catch(err){console.warn(err);$('factor').textContent='WebGL nepasiekiamas · 2D';return}finally{preparingWorld=false}
+ if(!driving)return
  world.invalidate();$('scene').hidden=false
 }
 window.addEventListener('wheel',e=>{if(driving&&tour){e.preventDefault();if(tour)range=clip(range*(e.deltaY<0?.88:1.13),36,300)}},{passive:false})
@@ -174,7 +200,7 @@ function tick(t){
   for(let i=0;i<n;i++)step(dt/n,tiltTurn)
  }else if(tour||panels.free)citySync.clock(dt)
  if(!tour){
- frameRate(t);updateWeather(dt);if(panels.free)panels.fly(dt);else{trail(dt);entry.camera(dt)}if(t-radarTime>32){radarTime=t;updateRadar()}
+ frameRate(t);updateWeather(dt);if(panels.free)panels.fly(dt);else{trail(dt);entry.camera(dt)}if(t-radarTime>32&&(!world||world.hasFrame())){radarTime=t;updateRadar()}
  let b=car,link=closest(b.x,b.y)
  const name=link?.o.n
  if(name&&name!==b.street){
@@ -215,7 +241,7 @@ function van(){
 }
 function toggleDrive(){if(driving)return;stopTour();
  driving=!driving;keys={};if(driving)allowSound();audioLevel();document.body.classList.toggle('driving',driving)
- if(driving){oldView=[X,Y,z,sel];if(!entry.admin){sel='';targetSpot=null}spawn(sel);resetCam();prepare3D();sel='';measuring=false;reset();drag=null;last=performance.now();frame=requestAnimationFrame(tick)}
+ if(driving){oldView=[X,Y,z,sel];if(!entry.admin){sel='';targetSpot=null}spawn(sel);resetCam();sel='';measuring=false;reset();drag=null;prepare3D().then(()=>{if(!driving)return;last=performance.now();frame=requestAnimationFrame(tick)})}
  else{world?.release();cancelAnimationFrame(frame);$("scene").hidden=true;[X,Y,z,sel]=oldView;draw()}
 }
 $('drive').onclick=$('exit').onclick=toggleDrive

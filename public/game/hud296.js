@@ -5,7 +5,7 @@ const options36={
  mirror:['Plokštuminiai atspindžiai','Vanduo ir šlapias asfaltas atspindi aplinką.'],
  foliage:['Šviesa lapuose','Pro lapiją sklindanti šviesa.'],
  shafts:['Tūrinė šviesa','Saulės spinduliai ir priekinių žibintų šviesa ore.'],
- air:['Oro dalelės','Ore judančios dulkės ir vandens lašeliai.'],
+ air:['Oro migla','Tolygus atmosferos sluoksnis virš miesto.'],
  focus:['Lauko gylis','Švelniai sulieja tolimą foną, automobilis lieka ryškus.'],
  bloom:['Emissive Bloom','Aplink ryškius žibintus sukuria švelnų švytėjimą.'],
  grade:['Warm Color Grading','Šilti saulės tonai ir švelnios vakaro spalvos, išlaikant tamsių vietų kontrastą.'],

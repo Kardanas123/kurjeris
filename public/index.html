@@ -8,7 +8,7 @@ main{width:63%;margin:auto;min-height:100vh;min-height:100svh;box-sizing:border-
 p{margin:0 0 1em;text-align:justify}
 footer{display:grid;gap:.65em;padding-left:.2em}
 .row{display:flex;align-items:center;gap:.95em}
-i{flex:none;width:1.08em;height:1.08em;background:conic-gradient(transparent 5%,var(--tone,#fff));mask:radial-gradient(closest-side,transparent 52%,black 61%,black 92%,transparent);animation:spin 1s linear infinite}
+i{will-change:transform;flex:none;width:1.08em;height:1.08em;background:conic-gradient(transparent 5%,var(--tone,#fff));mask:radial-gradient(closest-side,transparent 52%,black 61%,black 92%,transparent);animation:spin 1s linear infinite}
 .stage i{--tone:#ff991e;animation-duration:1.35s}
 @keyframes spin{to{transform:rotate(360deg)}}
 #stats{white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -62,7 +62,7 @@ main{transition:opacity 1s ease-in-out}
 </footer>
 </main>
 <button type="button" id="hint" hidden>Spustelėk, kad įjungtum muziką</button>
-<audio id="music" loop preload="none" src="game/syncIntro.mp3"></audio>
+<audio id="music" autoplay loop preload="auto" src="game/syncIntro.mp3"></audio>
 </div>
 </template>
 <script>
@@ -75,10 +75,10 @@ main{transition:opacity 1s ease-in-out}
  const studio=$('studio'),ctx=studio.getContext('2d'),logo=new Image()
  const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
  let finished=false,muted=false,failed='',count=0,ready=false,introDone=false
- const total=75
+ let total=0
  let percent=0,observer,timeout,mapTimer
  function rate(){
-   const list=performance.getEntriesByType('resource').filter(e=>e.transferSize>0&&e.initiatorType==='script')
+   const list=performance.getEntriesByType('resource').filter(e=>e.transferSize>0&&['script','link'].includes(e.initiatorType))
    if(!list.length)return ''
    const ms=Math.max(...list.map(e=>e.responseEnd))-Math.min(...list.map(e=>e.startTime))
    const kbps=Math.round(list.reduce((bytes,e)=>bytes+e.transferSize,0)/ms)
@@ -91,21 +91,29 @@ main{transition:opacity 1s ease-in-out}
    $('task').textContent=task
    $('stats').textContent=percent+'%'+(percent<100?rate():'')
  }
- music.volume=.4;fx.volume=.45
+ music.volume=.4;music.muted=false;fx.volume=.45
+ const gestures=new AbortController()
+ function unlock(event){
+   if(event.composedPath().includes(hint)||event.repeat||!music.paused||muted)return
+   play()
+ }
+ for(const name of ['pointerdown','pointerup','touchend','keydown','click']){
+   document.addEventListener(name,unlock,{capture:true,passive:true,signal:gestures.signal})
+ }
  function play(){
    if(finished||muted||failed)return
    music.play().then(()=>{
      if(finished||muted||failed)return music.pause()
+     gestures.abort()
      hint.textContent='Išjungti muziką';hint.hidden=false
-   }).catch(()=>{hint.hidden=false})
+   }).catch(()=>{if(!finished&&!failed&&!muted)hint.hidden=false})
  }
  hint.onclick=e=>{
    e.stopPropagation()
    if(music.paused){muted=false;play()}
    else{muted=true;music.pause();fx.pause();hint.textContent='Įjungti muziką'}
  }
- host.addEventListener('click',()=>{if(music.paused&&!muted)play()})
- function silence(){music.pause();fx.pause();hint.hidden=true}
+ function silence(){gestures.abort();music.pause();fx.pause();hint.hidden=true}
  function finish(){
    if(!introDone||!ready||finished||failed)return
    finished=true
@@ -121,22 +129,62 @@ main{transition:opacity 1s ease-in-out}
    $('task').textContent=message;$('stats').textContent=''
    $('retry').hidden=false;$('retry').onclick=()=>location.reload()
  }
- function resource(e){
-   if(!e.target.matches?.('script[defer][src]'))return
-   if(e.type==='error'&&!e.target.hasAttribute('data-optional')){
-     failed='Nepavyko įkelti '+e.target.getAttribute('src').split('?')[0];return
+ // Keep game scripts inert until the browser has painted the intro.
+ window.cityBooting=true
+ const pause=()=>new Promise(resolve=>{
+   if(document.hidden)return setTimeout(resolve,16)
+   requestAnimationFrame(()=>setTimeout(resolve,0))
+ })
+ async function batches(iterator){
+   let begin=performance.now()
+   for(const unused of iterator){
+     if(performance.now()-begin<6)continue
+     await pause();begin=performance.now()
    }
-   const ratio=++count/total
-   if(ratio<.18)status(1,'Tikrinami žaidimo failai…',ratio*84)
-   else if(ratio<.65)status(2,'Įkeliami žaidimo ištekliai…',ratio*84)
-   else status(3,'Įkeliami miesto ir transporto duomenys…',ratio*84)
  }
- document.addEventListener('load',resource,true)
- document.addEventListener('error',resource,true)
- document.addEventListener('DOMContentLoaded',()=>{
-   document.removeEventListener('load',resource,true)
-   document.removeEventListener('error',resource,true)
-   if(failed)return retry(failed)
+ function loadScript(tag){
+   return new Promise((resolve,reject)=>{
+     const script=document.createElement('script')
+     script.src=tag.dataset.src
+     const timer=setTimeout(()=>end(false),45000)
+     function end(ok){
+       clearTimeout(timer)
+       script.onload=script.onerror=null
+       if(ok||tag.hasAttribute('data-optional'))resolve()
+       else reject(new Error('Nepavyko įkelti '+tag.dataset.src.split('?')[0]))
+     }
+     script.onload=()=>end(true)
+     script.onerror=()=>end(false)
+     document.head.appendChild(script)
+   })
+ }
+ async function startGame(){
+   const tags=[...document.querySelectorAll('script[data-src]')]
+   total=tags.length
+   // Only prefetch the next few dependencies. Execute each one in document order.
+   function preload(tag){
+     if(!tag)return
+     const link=document.createElement('link')
+     link.rel='preload';link.as='script';link.href=tag.dataset.src
+     document.head.append(link)
+   }
+   tags.slice(0,3).forEach(preload)
+   await pause()
+   for(const tag of tags){
+     const name=tag.dataset.src.split('?')[0].split('/').pop()
+     const stage=count<7?1:count<23?2:3
+     const label=({'city.js':'Atsiunčiamas miesto planas','map.js':'Ruošiami miesto kvartalai','streets.js':'Sudaromas gatvių tinklas','materials.js':'Ruošiamos dangų tekstūros','roads.js':'Įkeliami kelių duomenys','traffic.js':'Ruošiamas eismas'})[name]
+     status(stage,(label||['','Tikrinami žaidimo failai','Įkeliami miesto ištekliai','Ruošiamas žaidimas'][stage])+'…',count/total*84)
+     await pause()
+     await loadScript(tag)
+     if(name==='map.js')await batches(prepareMap35())
+     if(name==='streets.js')await batches(prepareStreets35())
+     if(name==='materials.js')await prepareTextures35(pause)
+     preload(tags[count+3]);count++
+   }
+   await pause()
+   window.cityBooting=false
+   window.dispatchEvent(new Event('cityReady35'))
    status(4,'Tikrinama prisijungimo būsena…',87)
    const button=document.getElementById('joinBtn'),gate=document.getElementById('gate')
    timeout=setTimeout(()=>retry('Prisijungimas užtruko.'),45000)
@@ -146,11 +194,14 @@ main{transition:opacity 1s ease-in-out}
      status(5,gate.hidden?'Ruošiamas pirmas miesto vaizdas…':'Ruošiamas prisijungimo langas…',94)
      const start=performance.now()
      function check(){
-       if(gate.hidden&&typeof activePNVZ!=='undefined'&&performance.now()-start<8000){
+       if(gate.hidden&&typeof preparingWorld!=='undefined'&&preparingWorld&&performance.now()-start<30000)return
+       if(gate.hidden&&typeof world!=='undefined'&&world&&performance.now()-start<30000){
+         if(world.hasFrame?.()&&!activePNVZ){clearInterval(mapTimer);ready=true;finish();return}
          if(!activePNVZ)return
          const [built,,waiting]=activePNVZ.stats()
          status(5,'Įkeliami artimiausi kvartalai…',94+5*built/Math.max(1,built+waiting))
-         if(waiting)return
+         if(waiting&&!world.hasFrame?.())return
+         if(!world.hasFrame?.()){status(5,'Ruošiamas apšvietimas…',99);return}
        }
        clearInterval(mapTimer);ready=true;finish()
      }
@@ -158,11 +209,11 @@ main{transition:opacity 1s ease-in-out}
    }
    observer=new MutationObserver(done)
    observer.observe(button,{attributes:true,attributeFilter:['disabled']});done()
- },{once:true})
+ }
  async function intro(){
    logo.src='game/syncIntro.png'
    try{await Promise.race([logo.decode(),new Promise((_,reject)=>setTimeout(reject,4500))])}
-   catch{screen.classList.remove('intro');introDone=true;finish();return}
+   catch{screen.classList.remove('intro');introDone=true;introShown();finish();return}
    if(failed)return
    const w=studio.width=logo.naturalWidth,h=studio.height=logo.naturalHeight
    const tiles=[],size=Math.ceil(w/48)
@@ -183,13 +234,21 @@ main{transition:opacity 1s ease-in-out}
        if(failed)return
        screen.classList.add('moving');screen.classList.remove('intro')
        await Promise.allSettled(studio.getAnimations().map(a=>a.finished))
-       screen.classList.remove('moving')
+       screen.classList.remove('moving');introShown()
        setTimeout(()=>{introDone=true;finish()},reduced?180:1050)
      },reduced?300:1100)
    }
    requestAnimationFrame(render)
  }
- play();intro()
+ play()
+ let introShown
+ const introReady=new Promise(resolve=>{introShown=resolve})
+ intro()
+ document.addEventListener('DOMContentLoaded',async()=>{
+   await introReady
+   await pause()
+   try{await startGame()}catch(e){console.error(e);retry(e.message)}
+ },{once:true})
 })()
 </script>
 <link rel="stylesheet" href="game/style.css">
@@ -212,59 +271,59 @@ main{transition:opacity 1s ease-in-out}
  <div class="speed15"><b id="speed15">0</b><strong id="gear331">P</strong><span>KM/H</span><i><em id="bar331"></em></i><span id="dash"></span></div>
  <div class="hints15">WASD　·　Tarpas – rankinis　·　P – telefonas · M – žemėlapis · F – grįžti · Q/E – posūkiai · R – radijas</div><div id="factor"></div></div><aside><small>LT &nbsp; / &nbsp; MIESTO PLANAS</small><h1>Panevėžys</h1><input type="search" list="streets" placeholder="Rasti gatvę…" id="search"><datalist id="streets"></datalist><div id="msg"></div><button id="center">Centras</button> <button id="all">Visas miestas</button><button id="takeTour">Laisvės aikštė · 3D ↗</button><button id="square8">Laisvės a.</button> <button id="bridge8">Tiltas</button><div style="height:5px"></div><button id="yards">Kiemai</button> <button id="ort">Ortofoto ↗</button><div id="spot" style="margin-top:8px">Aukštis po žymekliu</div><button id="drive">Vairuoti</button><hr><button id="measure">Matuoti</button> <button id="save">↓ PNG</button></aside>
 <nav><button id="plus">+</button><button id="minus">−</button><button id="home" title="Visas miestas">⌂</button></nav><div id="info"></div><div id="scale"></div><details id="mapCredits43" hidden style="grid-column:1/-1;font-size:12px;line-height:1.55;overflow-wrap:anywhere"><summary style="cursor:pointer">Žemėlapio šaltiniai</summary><details><summary>Copernicus DEM 30 m</summary>Produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Išlygintas paviršiaus modelis. Aukščiai ir nuolydžiai apytiksliai.</details> · TIIIS · HNIT-BALTIC / ORT10LT © NŽT, SSVA · Tekstūros · <a href="https://polyhaven.com/">Poly Haven</a> + procedūrinės &nbsp; / &nbsp; © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · ODbL · <a href="https://download.geofabrik.de/europe/lithuania.html">Geofabrik</a> · Regionų ribos pagal <a href="https://www.panevezys.lt/download/46383/seniunaitijoszemelapis.pdf">Panevėžio miesto savivaldybės seniūnaitijų žemėlapį</a></details>
-<script defer src="game/three.min.js"></script>
-<script defer data-optional src="game/carBatches.js"></script>
-<script defer src="game/city.js"></script>
-<script defer src="game/height.js"></script>
-<script defer src="game/roads.js"></script>
+<script type="application/x-sync" data-src="game/three.min.js"></script>
+<script type="application/x-sync" data-optional data-src="game/carBatches.js"></script>
+<script type="application/x-sync" data-src="game/city.js"></script>
+<script type="application/x-sync" data-src="game/height.js"></script>
+<script type="application/x-sync" data-src="game/roads.js"></script>
 
-<script defer src="game/priusData.js"></script>
+<script type="application/x-sync" data-src="game/priusData.js"></script>
 
-<script defer src="game/map.js?v=regions"></script>
+<script type="application/x-sync" data-src="game/map.js?v=regions"></script>
 
-<script defer src="game/TerrainBuilder.js"></script>
-<script defer src="game/RoadsBuilder.js"></script>
-<script defer src="game/pnvzIndex.js"></script>
-<script defer src="game/pnvzHouses.js"></script>
-<script defer src="game/pnvz.js"></script>
-<script defer src="game/cityLight.js"></script>
-<script defer src="game/pnvzCity.js"></script>
-<script defer src="game/BuildingsBuilder.js?v=pnvz1"></script>
-<script defer src="game/ParkingBuilder.js"></script>
-<script defer src="game/surveyData.js"></script>
-<script defer src="game/residential56.js"></script>
-<script defer src="game/textures/photos.js"></script>
-<script defer src="game/landscape.js"></script>
-<script defer src="game/roadLots.js"></script>
-<script defer src="game/materials.js"></script>
-<script defer src="game/bays334.js"></script>
-<script defer src="game/streets.js?v=city56"></script>
+<script type="application/x-sync" data-src="game/TerrainBuilder.js"></script>
+<script type="application/x-sync" data-src="game/RoadsBuilder.js"></script>
+<script type="application/x-sync" data-src="game/pnvzIndex.js"></script>
+<script type="application/x-sync" data-src="game/pnvzHouses.js"></script>
+<script type="application/x-sync" data-src="game/pnvz.js"></script>
+<script type="application/x-sync" data-src="game/cityLight.js"></script>
+<script type="application/x-sync" data-src="game/pnvzCity.js"></script>
+<script type="application/x-sync" data-src="game/BuildingsBuilder.js?v=pnvz1"></script>
+<script type="application/x-sync" data-src="game/ParkingBuilder.js"></script>
+<script type="application/x-sync" data-src="game/surveyData.js"></script>
+<script type="application/x-sync" data-src="game/residential56.js"></script>
+<script type="application/x-sync" data-src="game/textures/photos.js"></script>
+<script type="application/x-sync" data-src="game/landscape.js"></script>
+<script type="application/x-sync" data-src="game/roadLots.js"></script>
+<script type="application/x-sync" data-src="game/materials.js"></script>
+<script type="application/x-sync" data-src="game/bays334.js"></script>
+<script type="application/x-sync" data-src="game/streets.js?v=city56"></script>
 
-<script defer src="game/glass301.js?v=302"></script><script defer src="game/tilt.js?v=mobile1"></script><script defer src="game/physics.js?v=handling59"></script>
+<script type="application/x-sync" data-src="game/glass301.js?v=302"></script><script type="application/x-sync" data-src="game/tilt.js?v=mobile1"></script><script type="application/x-sync" data-src="game/physics.js?v=handling59"></script>
 
-<script defer src="game/square.js?v=city56"></script>
-<script defer src="game/weather.js?v=city56"></script>
-<script defer src="game/view295.js?v=cam2"></script><script defer src="game/plan295.js"></script>
-<script defer src="game/camera.js?v=295"></script>
-<script defer src="game/streaming.js?v=340"></script>
-<script defer src="game/visual36.js?v=cam2"></script><script defer src="game/effects.js?v=337"></script><script defer src="game/fleet.js"></script><script defer src="game/lanes.js?v=330a"></script><script defer src="game/pedestriansGLB.js"></script><script defer src="game/roadside.js?v=pedGLB2"></script><script defer src="game/motors.js"></script><script defer src="game/vetra.js?v=spatial2"></script><script defer src="game/silas.js?v=handling59"></script><script defer src="game/driveAudio.js?v=spatial2"></script><script defer src="game/falls299.js?v=303"></script><script defer src="game/vehicles303.js"></script><script defer src="game/fleet303.js"></script><script defer src="game/sidewalk.js?v=pedGLB2"></script><script defer src="game/kit301.js"></script><script defer src="game/response297.js?v=handling57"></script><script defer src="game/moving.js?v=spatial2"></script><script defer src="game/phases56.js"></script><script defer src="game/traffic.js?v=city56"></script><script defer src="game/dashboard.js?v=mobile1"></script><script defer src="game/hybrid29.js"></script><script defer src="game/sync29.js?v=340"></script>
-<script defer src="game/delta34.js?v=340"></script><script defer src="game/pursuit.js"></script><script defer src="game/network.js?v=garageVetra1"></script>
-<link rel="stylesheet" href="game/city331.css?v=mobile1"><script defer src="game/audiData331.js"></script><script defer src="game/audi331.js"></script><script defer src="game/city331.js?v=340"></script><script defer src="game/garage33.js?v=handling59"></script><script defer src="game/engine.js?v=city56"></script>
-<script defer src="game/join.js?v=334"></script>
-<script defer src="game/touch.js?v=mobile1"></script>
+<script type="application/x-sync" data-src="game/square.js?v=city56"></script>
+<script type="application/x-sync" data-src="game/weather.js?v=city56"></script>
+<script type="application/x-sync" data-src="game/view295.js?v=cam2"></script><script type="application/x-sync" data-src="game/plan295.js"></script>
+<script type="application/x-sync" data-src="game/camera.js?v=295"></script>
+<script type="application/x-sync" data-src="game/streaming.js?v=340"></script>
+<script type="application/x-sync" data-src="game/visual36.js?v=cam2"></script><script type="application/x-sync" data-src="game/effects.js?v=337"></script><script type="application/x-sync" data-src="game/fleet.js"></script><script type="application/x-sync" data-src="game/lanes.js?v=330a"></script><script type="application/x-sync" data-src="game/pedestriansGLB.js"></script><script type="application/x-sync" data-src="game/roadside.js?v=pedGLB2"></script><script type="application/x-sync" data-src="game/motors.js"></script><script type="application/x-sync" data-src="game/vetra.js?v=spatial2"></script><script type="application/x-sync" data-src="game/silas.js?v=handling59"></script><script type="application/x-sync" data-src="game/driveAudio.js?v=spatial2"></script><script type="application/x-sync" data-src="game/falls299.js?v=303"></script><script type="application/x-sync" data-src="game/vehicles303.js"></script><script type="application/x-sync" data-src="game/fleet303.js"></script><script type="application/x-sync" data-src="game/sidewalk.js?v=pedGLB2"></script><script type="application/x-sync" data-src="game/kit301.js"></script><script type="application/x-sync" data-src="game/response297.js?v=handling57"></script><script type="application/x-sync" data-src="game/moving.js?v=spatial2"></script><script type="application/x-sync" data-src="game/phases56.js"></script><script type="application/x-sync" data-src="game/traffic.js?v=city56"></script><script type="application/x-sync" data-src="game/dashboard.js?v=mobile1"></script><script type="application/x-sync" data-src="game/hybrid29.js"></script><script type="application/x-sync" data-src="game/sync29.js?v=340"></script>
+<script type="application/x-sync" data-src="game/delta34.js?v=340"></script><script type="application/x-sync" data-src="game/pursuit.js"></script><script type="application/x-sync" data-src="game/network.js?v=garageVetra1"></script>
+<link rel="stylesheet" href="game/city331.css?v=mobile1"><script type="application/x-sync" data-src="game/audiData331.js"></script><script type="application/x-sync" data-src="game/audi331.js"></script><script type="application/x-sync" data-src="game/city331.js?v=340"></script><script type="application/x-sync" data-src="game/garage33.js?v=handling59"></script><script type="application/x-sync" data-src="game/engine.js?v=city56"></script>
+<script type="application/x-sync" data-src="game/join.js?v=334"></script>
+<script type="application/x-sync" data-src="game/touch.js?v=mobile1"></script>
 <link rel="stylesheet" href="game/panels29.css?v=mobile1">
 <link rel="stylesheet" href="game/hud296.css?v=mobile1">
-<script defer data-optional src="game/map-regions-data.js"></script>
-<script defer data-optional src="game/map-regions.js"></script>
-<script defer src="game/map296.js?v=regions75"></script>
-<script defer src="game/panels29.js?v=garageVetra1"></script>
-<script defer src="game/metrics297.js?v=331"></script>
-<script defer src="game/hud296.js?v=mobile1"></script>
+<script type="application/x-sync" data-optional data-src="game/map-regions-data.js"></script>
+<script type="application/x-sync" data-optional data-src="game/map-regions.js"></script>
+<script type="application/x-sync" data-src="game/map296.js?v=regions75"></script>
+<script type="application/x-sync" data-src="game/panels29.js?v=garageVetra1"></script>
+<script type="application/x-sync" data-src="game/metrics297.js?v=331"></script>
+<script type="application/x-sync" data-src="game/hud296.js?v=mobile1"></script>
 <link rel="stylesheet" href="game/orders335.css?v=mobile1">
-<script defer src="game/phone.js?v=mobile2"></script>
-<script defer src="game/navigation.js"></script>
-<script defer src="game/orders335.js?v=mobile1"></script>
-<script defer src="game/phoneApps.js?v=garageVetra1"></script>
+<script type="application/x-sync" data-src="game/phone.js?v=mobile2"></script>
+<script type="application/x-sync" data-src="game/navigation.js"></script>
+<script type="application/x-sync" data-src="game/orders335.js?v=mobile1"></script>
+<script type="application/x-sync" data-src="game/phoneApps.js?v=garageVetra1"></script>
 <link rel="stylesheet" href="game/status35.css?v=mobile1">
 <link rel="stylesheet" href="game/phone.css?v=mobile2">
 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="position:fixed;bottom:2px;left:8px;z-index:6;font:10px sans-serif;color:white;background:#16243199">© OpenStreetMap contributors</a>

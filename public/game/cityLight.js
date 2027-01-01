@@ -136,29 +136,6 @@ function cityMirror(T,renderer,scene,key){
 }
 
 function cityAir(T,scene){
- const count=compact32?280:780,geo=new T.BufferGeometry(),points=new Float32Array(count*3)
- for(let i=0;i<points.length;i++)points[i]=Math.random()
- geo.setAttribute('position',new T.BufferAttribute(points,3))
- const uniforms={clock:{value:0},anchor:{value:new T.Vector3()},wetness:{value:0},sunlight:{value:0}}
- const mat=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,
- vertexShader:`uniform float clock,wetness,sunlight;uniform vec3 anchor;
- varying float alpha;varying vec3 tint;
- void main(){
-   vec3 span=vec3(54.,14.,54.);
-   vec3 drift=vec3(clock*.74+sin(clock*.39+position.z*16.),clock*.08+cos(clock*.55+position.x*18.),clock*.34);
-   vec3 d=mod(position*span+drift-anchor,span)-span*.5;
-   vec3 w=anchor+d;
-   float fade=1.-smoothstep(.29,.50,max(max(abs(d.x/54.),abs(d.z/54.)),abs(d.y/14.)));
-   vec4 v=viewMatrix*vec4(w,1.);
-   gl_Position=projectionMatrix*v;
-   gl_PointSize=clamp((20.+70.*wetness)/max(.3,-v.z),1.,12.);
-   alpha=fade*mix(.17,.043,wetness)*smoothstep(1.,4.,-v.z);
-   tint=mix(vec3(.81,.68,.44),vec3(.62,.75,.9),wetness)*(.3+.7*sunlight);
- }`,
- fragmentShader:`varying vec3 tint;varying float alpha;
- void main(){gl_FragColor=vec4(tint,alpha*(1.-smoothstep(.04,.5,length(gl_PointCoord-.5))));
- #include <colorspace_fragment>
- }`})
  // Twin dipped lights. Start at the lenses and feather the overlapping edges.
  const lamps=[-1,1].map(side=>{
    const light=new T.SpotLight(0xffefd7,0,29,.68,.94,1.14)
@@ -166,8 +143,6 @@ function cityAir(T,scene){
    scene.add(light,light.target)
    return {side,light}
  })
- const air=new T.Points(geo,mat)
- air.frustumCulled=false;air.layers.set(1);scene.add(air)
  return (x,h,z,day,wet)=>{
    const lit=!tour&&!car.flip&&vehicle56.lit()
    const dx=Math.cos(car.a),dz=Math.sin(car.a)
@@ -181,14 +156,11 @@ function cityAir(T,scene){
      light.position.set(car.x+dx*2.08-dz*offset,base+.72,car.y+dz*2.08+dx*offset)
      light.target.position.set(car.x+dx*11-dz*side*1.65,base+rise-.48,car.y+dz*11+dx*side*1.65)
    }
-   air.visible=fx36.air&&!tour
-   uniforms.anchor.value.set(x,h+3,z);uniforms.clock.value=env.elapsed
-   uniforms.wetness.value=wet;uniforms.sunlight.value=day
  }
 }
 
 const cityAtmosphereGLSL=`
-uniform bool shafts,focusOn,haveShadow;
+uniform bool shafts,focusOn,haveShadow,airLayer;
 uniform float focusDepth,airTime,headPower;
 uniform vec3 eyeWorld,sunWorld,carWorld,forwardWorld;
 uniform mat4 sunVP;
@@ -217,7 +189,7 @@ const cityDepthGLSL=`
      c=mix(c,nearSum/weight,coc*.87);
    }
  }
- if(shafts){
+ if(shafts||airLayer){
    vec4 world=inverse40*vec4(vec3(coord,depth)*2.-1.,1.);
    vec3 path=world.xyz/world.w-eyeWorld;
    float len=min(92.,length(path));
@@ -228,13 +200,13 @@ const cityDepthGLSL=`
    for(int i=0;i<8;i++){
      vec3 p=eyeWorld+ray*len*((float(i)+jitter)/8.);
      vec3 dv=p-carWorld;
-     float cloud=.82+.18*sin(p.x*.31+airTime*.33)*sin(p.z*.44+p.y*.17);
+     float cloud=airLayer?.92+.08*sin(p.x*.062+airTime*.16)*sin(p.z*.077+p.y*.085):1.;
      float sampleDensity=cloud*exp(-max(0.,dv.y)*.083);
-     float vis=visibilityAt(p);
+     float vis=shafts?visibilityAt(p):0.;
      density+=sampleDensity;light+=vis*sampleDensity;
      float along=dot(dv,forwardWorld);
      // Only airborne moisture scatters a faint, broad pool of light.
-     if(along>2.&&along<22.&&rainAmount>.01){
+     if(shafts&&along>2.&&along<22.&&rainAmount>.01){
        float side=dot(dv.xz,vec2(-forwardWorld.z,forwardWorld.x));
        float r=length(vec2(max(0.,abs(side)-.85),dv.y*1.4));
        head+=(1.-smoothstep(0.,1.4+.49*along,r))*sampleDensity
@@ -243,6 +215,10 @@ const cityDepthGLSL=`
    }
    float mass=len/8.*(.00095+.003*rainAmount);
    vec3 tint=mix(vec3(1.,.86,.62),vec3(.24,.38,.72),weather.x);
-   c=c*exp(-density*mass*.45)+mass*(tint*light*phase*(1.-weather.x*.54)+vec3(1.,.88,.65)*head*headPower*.28);
+   if(airLayer){
+     float airMix=1.-exp(-density*mass*.36);
+     c=mix(c,mix(vec3(.43,.50,.55),vec3(.039,.057,.09),weather.x),airMix);
+   }
+   c+=mass*(tint*light*phase*(1.-weather.x*.54)+vec3(1.,.88,.65)*head*headPower*.28);
  }
 `

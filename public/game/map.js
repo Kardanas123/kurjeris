@@ -1,18 +1,12 @@
 const $=id=>document.getElementById(id),c=$('map'),g=c.getContext('2d'),on={},roads=new Map(),types={},colors={B:'#008476',h:'#415363',m:'#ea814a',r:'#647a89',s:'#a4adb3',p:'#b49d83',w:'#84c8e2',g:'#c4dfbc',t:'#645c69',l:'#142c40'}
-for(let [k,n,p] of data){
- let path=new Path2D(),a=Infinity,b=a,d=-a,e=d
- for(let [x,y] of p){path.lineTo(x,y);a=Math.min(a,x);b=Math.min(b,y);d=Math.max(d,x);e=Math.max(e,y)}
- let o={path,n,p,a,b,d,e};(types[k]??=[]).push(o)
- if(n&&'mrs'.includes(k)){if(!roads.has(n))roads.set(n,[]);roads.get(n).push(o)}
-}
-for(let n of [...roads.keys()].sort((a,b)=>a.localeCompare(b,'lt')))$('streets').append(new Option(n,n))
 // All authored layers are permanently enabled in the city plan.
 for(const k of Object.keys(colors))on[k]=true
 let W,H,X,Y,z,sel='',pts=[],measuring=false,drag,queued=false
-const boundary=types.B[0],margin=()=>W>650?280:0
+let boundary
+const margin=()=>W>650?280:0
 function fit({a,b,d,e},pad=60){let m=margin();z=Math.min((W-m-70)/Math.max(180,d-a),(Math.max(100,H-pad*2))/Math.max(180,e-b),4);X=(a+d)/2-(m-30)/2/z;Y=(b+e)/2-(W<=650?65:0)/z;draw()}
 function resize(){W=innerWidth;H=innerHeight;c.width=W*devicePixelRatio;c.height=H*devicePixelRatio;if(sel)locateStreet();else fit(boundary,W<=650?135:45)}
-function draw(){if(!queued){queued=true;requestAnimationFrame(render)}}
+function draw(){if(window.cityBooting)return;if(!queued){queued=true;requestAnimationFrame(render)}}
 function render(full=false,g=c.getContext('2d'),W=innerWidth,H=innerHeight,pixel=devicePixelRatio){if(driving&&full!==true){queued=false;return}
  queued=false;let r=pixel;g.setTransform(r,0,0,r,0,0);g.fillStyle='#f7f5ed';g.fillRect(0,0,W,H);g.save();g.translate(W/2,H/2);g.scale(z,z);g.translate(-X,-Y)
  let visible=o=>o.a<X+W/2/z&&o.d>X-W/2/z&&o.b<Y+H/2/z&&o.e>Y-H/2/z
@@ -68,12 +62,27 @@ function surveyElevation43(x,y){
  return ((1-v)*((1-u)*terrain[i]+u*terrain[i+1])+v*((1-u)*terrain[i+441]+u*terrain[i+442]))*.01
 }
 const cells=new Map(),cell=(x,y)=>Math.floor(x/50)*10000+Math.floor(y/50)
+const detector=document.createElement('canvas').getContext('2d')
+detector.lineCap=detector.lineJoin='round'
+
+function* prepareMap35(){
+ let batch=0
+for(let [k,n,p] of data){
+ if(++batch%128===0)yield
+ let path=new Path2D(),a=Infinity,b=a,d=-a,e=d
+ for(let [x,y] of p){path.lineTo(x,y);a=Math.min(a,x);b=Math.min(b,y);d=Math.max(d,x);e=Math.max(e,y)}
+ let o={path,n,p,a,b,d,e};(types[k]??=[]).push(o)
+ if(n&&'mrs'.includes(k)){if(!roads.has(n))roads.set(n,[]);roads.get(n).push(o)}
+}
+for(let n of [...roads.keys()].sort((a,b)=>a.localeCompare(b,'lt')))$('streets').append(new Option(n,n))
 for(let k of ['m','r','s','h','w'])for(let o of types[k]){
+ if(++batch%128===0)yield
  o.k=k
  for(let x=Math.floor(Math.max(-8500,o.a-7)/50);x<=Math.min(5000,o.d+7)/50;x++)
  for(let y=Math.floor(Math.max(-5200,o.b-7)/50);y<=Math.min(5200,o.e+7)/50;y++){
  let id=x*10000+y;if(!cells.has(id))cells.set(id,[]);cells.get(id).push(o)
  }
 }
-const detector=document.createElement('canvas').getContext('2d')
-detector.lineCap=detector.lineJoin='round'
+
+ boundary=types.B[0]
+}

@@ -1,0 +1,32 @@
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const vm=require('node:vm')
+const root=__dirname+'/../public/'
+const read=name=>fs.readFileSync(root+name,'utf8')
+test('startup queues the game separately from the intro and keeps map dependencies ordered',()=>{
+ const html=read('index.html')
+ const queue=[...html.matchAll(/<script type="application\/x-sync"[^>]+data-src="game\/([^"?]+)/g)].map(m=>m[1])
+ assert.equal(queue.length,new Set(queue).size)
+ assert.ok(queue.length>60)
+ for(const name of queue)assert.ok(fs.existsSync(root+'game/'+name))
+ assert.ok(queue.indexOf('city.js')<queue.indexOf('map.js'))
+ assert.ok(queue.indexOf('map.js')<queue.indexOf('streets.js'))
+ assert.doesNotMatch(html,/<script\s+(?:defer\s+)?src=/)
+ new vm.Script(html.match(/<script>([\s\S]*?)<\/script>/)[1])
+})
+test('building the city index yields and resumes without losing any streets',()=>{
+ const src=read('game/map.js')
+ const build=src.slice(src.indexOf('function* prepareMap35'))
+ const data=Array.from({length:512},(_,i)=>['r','street'+i,[[i,0],[i+1,1]]])
+ data.push(['B','',[[0,0],[1,1]]])
+ const env={data,types:{m:[],s:[],h:[],w:[]},cells:new Map(),roads:new Map(),Path2D:class{lineTo(){}},Option:class{},$:()=>({append(){}})}
+ vm.runInNewContext(build,env)
+ const it=env.prepareMap35()
+ assert.equal(it.next().done,false)
+ assert.ok(env.roads.size<512)
+ for(const step of it){}
+ assert.equal(env.roads.size,512)
+ assert.ok(env.cells.size>0)
+ assert.equal(env.boundary,env.types.B[0])
+})
