@@ -1,52 +1,195 @@
 <!doctype html><html lang="lt"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="game/kurjeris.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Kurjeris"><meta name="theme-color" content="#101921"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none}body{position:fixed;inset:0}footer{max-width:100%;white-space:normal;overflow-wrap:anywhere}#grade331,#shafts331{display:none!important}#ride #mixer296{max-height:65dvh;overflow:auto}#ride #mixer296 select{grid-column:span 2;padding:7px;border-radius:8px}</style><title>Panevėžys · miesto planas</title>
+<div id="boot35" role="region" aria-label="Žaidimo įkėlimas" style="position:fixed;inset:0;z-index:2147483647;background:#101010;overflow:auto;touch-action:pan-y"></div>
+<template id="syncTemplate">
 <style>
-#boot35{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:radial-gradient(ellipse at center,#303337,#191b1e 76%);color:#ffeac4;font-family:Arial,sans-serif}
-#boot35 strong{font:1000 clamp(44px,12vw,142px)/1 Impact,"Arial Black",system-ui;letter-spacing:-.045em;transform:skew(-6deg);-webkit-text-stroke:.07em #0b0b0f;paint-order:stroke fill;text-shadow:.025em .055em #110f16,.04em .087em #514152}
-#boot35 i{font-style:normal;color:#ffad72}
-#boot35 section{position:absolute;bottom:15%;width:min(72vw,440px);font:600 12px system-ui;letter-spacing:.08em;color:#e3ded7}
-#boot35 output{float:right}
-#boot35 progress{display:block;width:100%;height:6px;margin-top:12px;border:0;border-radius:4px;overflow:hidden;appearance:none;background:#44464a;accent-color:#ffad72}
-#boot35 progress::-webkit-progress-bar{background:#44464a}
-#boot35 progress::-webkit-progress-value{background:linear-gradient(90deg,#ff9269,#ffe0a6)}
+
+.screen{margin:0;background:#101010;color:#d1d1d1;font:clamp(16px,1.14vw,23px)/1.38 "Segoe UI",sans-serif}
+main{width:63%;margin:auto;min-height:100vh;min-height:100svh;box-sizing:border-box;padding:20vh 0 10.5vh;display:flex;flex-direction:column;justify-content:space-between;gap:4em}
+p{margin:0 0 1em;text-align:justify}
+footer{display:grid;gap:.65em;padding-left:.2em}
+.row{display:flex;align-items:center;gap:.95em}
+i{flex:none;width:1.08em;height:1.08em;background:conic-gradient(transparent 5%,var(--tone,#fff));mask:radial-gradient(closest-side,transparent 52%,black 61%,black 92%,transparent);animation:spin 1s linear infinite}
+.stage i{--tone:#ff991e;animation-duration:1.35s}
+@keyframes spin{to{transform:rotate(360deg)}}
+#stats{white-space:nowrap;font-variant-numeric:tabular-nums}
+button{color:inherit;background:none;border:0;padding:0;font:inherit;cursor:pointer}
+#hint{position:fixed;bottom:2vh;right:3vw;color:#aaa;font-size:.8em}
+.done i{animation:none;background:var(--tone,#fff);mask:none;clip-path:polygon(0 53%,13% 40%,38% 65%,87% 14%,100% 27%,38% 90%)}
+@media(max-width:850px),(max-height:550px){main{width:86%;padding:10vh 0;gap:3em}p{text-align:left}#stats{display:block}}
+.screen::after{content:"";position:fixed;inset:0;background:#000;pointer-events:none;opacity:0;animation:reveal 1s ease-in-out;transition:opacity 1s ease-in-out}
+@keyframes reveal{from{opacity:1}to{opacity:0}}
+.screen.dark::after{animation:none;opacity:1;pointer-events:auto}
+strong{color:#f4f4f4;font-weight:700}article p:last-child{margin-bottom:0}
+.screen::after{z-index:5}
+#studio{position:fixed;right:2.4vw;bottom:2.7vh;width:clamp(155px,14vw,270px);transform:translate(0,0);opacity:.69;mix-blend-mode:screen;pointer-events:none;transition:width .95s cubic-bezier(.65,0,.2,1),right .95s cubic-bezier(.65,0,.2,1),bottom .95s cubic-bezier(.65,0,.2,1),transform .95s cubic-bezier(.65,0,.2,1),opacity .95s}
+.intro #studio{width:min(76vw,620px,125vh);right:50%;bottom:50%;transform:translate(50%,50%);opacity:1;transition:none}
+main{transition:opacity 1s ease-in-out}
+.intro main,.moving main{opacity:0;transition:none}
+.intro{overflow:hidden}
+#hint{right:auto;left:4vw;max-width:48vw}
+@media(max-width:1050px),(max-height:650px){main{padding-top:8vh;padding-bottom:110px;gap:2em}#studio{width:145px;bottom:12px}#studio{position:absolute}.intro #studio{position:fixed}.screen{position:relative}.intro{height:100svh}}
+@media(prefers-reduced-motion:reduce){#studio{transition:none}}
+
+.screen{position:relative;min-height:100%;isolation:isolate}
+.screen.intro{height:100svh}
+.screen:not(.intro) #studio{max-height:14svh;object-fit:contain}
+#hint{position:fixed;z-index:6;left:4vw;bottom:2vh;max-width:49vw;text-align:left}
+#stats{display:inline-block}
+#retry{padding:.75em 1.15em;color:#fff;border:1px solid #ff991e;border-radius:.45em}
+@media(max-width:600px),(max-height:560px){
+ main{font-size:clamp(13px,3.55vw,16px);padding:6vh 0 94px;gap:1.5em}
+ article p:nth-child(3){display:none}
+}
+@media(max-height:500px){
+ main{font-size:14px;gap:1em;padding:5vh 0 68px}
+ article p:nth-child(2){display:none}
+ .screen:not(.intro) #studio{width:128px}
+}
+@media(prefers-reduced-motion:reduce){.screen::after,main,.screen{animation:none;transition:none}}
 </style>
-<div id="boot35"><strong>PNVZ <i>RP</i></strong><section><output>0%</output><span>KRAUNAMAS MIESTAS</span><progress aria-label="Žaidimo įkėlimas" max="76" value="0"></progress></section></div>
+<div class="screen intro">
+<canvas id="studio" role="img" aria-label="Sūnėno Žaidimai"></canvas>
+<main>
+<article>
+<p><strong>Pirmą kartą „SYNC“ gali užtrukti ilgiau, kol naršyklė atsisiųs žaidimo failus.</strong> Jei jie liks naršyklės podėlyje, kitą kartą į miestą grįši greičiau.</p>
+<p>„SYNC“ mieste važinėsi Panevėžio gatvėmis kartu su kitais žaidėjais. Priimk pirmąjį užsakymą, nuvažiuok į atsiėmimo vietą ir pristatyk siuntą nurodytu adresu. Maršrutą matysi mažajame žemėlapyje.</p>
+<p>Artėjant prie kito rajono, žaidimas įkels jo gatves, pastatus ir kiemus. Kol vairuoji, mieste keičiasi oras ir paros metas.</p>
+</article>
+<footer>
+<div class="row"><i></i><div><span id="task" role="status">Ruošiamas žaidimas…</span> <span id="stats">0%</span></div></div>
+<div class="row stage"><i></i><div id="phase">Stadija 1/5 • Tikrinami failai</div></div>
+<button type="button" id="retry" hidden>Bandyti dar kartą</button>
+</footer>
+</main>
+<button type="button" id="hint" hidden>Spustelėk, kad įjungtum muziką</button>
+<audio id="music" loop preload="none" src="game/syncIntro.mp3"></audio>
+</div>
+</template>
 <script>
 (()=>{
- const root=document.getElementById('boot35'),bar=root.querySelector('progress')
- let failed=false
- function advance(){
-  bar.value++
-  root.querySelector('output').textContent=Math.round(100*bar.value/bar.max)+'%'
+ const host=document.getElementById('boot35'),root=host.attachShadow({mode:'open'})
+ const template=document.getElementById('syncTemplate')
+ root.append(template.content);template.remove()
+ const $=id=>root.getElementById(id),screen=root.querySelector('.screen')
+ const music=$('music'),hint=$('hint'),fx=new Audio('game/syncIntro.wav')
+ const studio=$('studio'),ctx=studio.getContext('2d'),logo=new Image()
+ const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
+ let finished=false,muted=false,failed='',count=0,ready=false,introDone=false
+ const total=75
+ let percent=0,observer,timeout,mapTimer
+ function rate(){
+   const list=performance.getEntriesByType('resource').filter(e=>e.transferSize>0&&e.initiatorType==='script')
+   if(!list.length)return ''
+   const ms=Math.max(...list.map(e=>e.responseEnd))-Math.min(...list.map(e=>e.startTime))
+   const kbps=Math.round(list.reduce((bytes,e)=>bytes+e.transferSize,0)/ms)
+   return ms>200&&kbps>0?' · '+kbps.toLocaleString('lt-LT')+' kB/s':''
+ }
+ const phases=['Tikrinami failai','Atsiunčiami ištekliai','Įkeliamas miestas','Tikrinama paskyra','Ruošiamas žaidimas']
+ function status(stage,task,value){
+   percent=Math.max(percent,Math.min(100,Math.floor(value)))
+   $('phase').textContent='Stadija '+stage+'/5 • '+phases[stage-1]
+   $('task').textContent=task
+   $('stats').textContent=percent+'%'+(percent<100?rate():'')
+ }
+ music.volume=.4;fx.volume=.45
+ function play(){
+   if(finished||muted||failed)return
+   music.play().then(()=>{
+     if(finished||muted||failed)return music.pause()
+     hint.textContent='Išjungti muziką';hint.hidden=false
+   }).catch(()=>{hint.hidden=false})
+ }
+ hint.onclick=e=>{
+   e.stopPropagation()
+   if(music.paused){muted=false;play()}
+   else{muted=true;music.pause();fx.pause();hint.textContent='Įjungti muziką'}
+ }
+ host.addEventListener('click',()=>{if(music.paused&&!muted)play()})
+ function silence(){music.pause();fx.pause();hint.hidden=true}
+ function finish(){
+   if(!introDone||!ready||finished||failed)return
+   finished=true
+   status(5,document.getElementById('gate').hidden?'Miestas paruoštas.':'Gali prisijungti.',100)
+   screen.classList.add('done')
+   const fade=host.animate([{opacity:1},{opacity:0}],{duration:reduced?0:450,delay:reduced?0:440,fill:'forwards'})
+   const timer=setInterval(()=>{music.volume=Math.max(0,music.volume-.04)},75)
+   fade.finished.finally(()=>{clearInterval(timer);silence();host.remove()})
+ }
+ function retry(message){
+   failed=message;clearTimeout(timeout);clearInterval(mapTimer);observer?.disconnect()
+   silence();screen.classList.remove('moving','intro')
+   $('task').textContent=message;$('stats').textContent=''
+   $('retry').hidden=false;$('retry').onclick=()=>location.reload()
  }
  function resource(e){
-  if(!e.target.matches?.('script[defer][src]'))return
-  if(e.type==='error'&&!e.target.hasAttribute('data-optional'))failed=e.target.getAttribute('src').split('?')[0]
-  else advance()
+   if(!e.target.matches?.('script[defer][src]'))return
+   if(e.type==='error'&&!e.target.hasAttribute('data-optional')){
+     failed='Nepavyko įkelti '+e.target.getAttribute('src').split('?')[0];return
+   }
+   const ratio=++count/total
+   if(ratio<.18)status(1,'Tikrinami žaidimo failai…',ratio*84)
+   else if(ratio<.65)status(2,'Įkeliami žaidimo ištekliai…',ratio*84)
+   else status(3,'Įkeliami miesto ir transporto duomenys…',ratio*84)
  }
  document.addEventListener('load',resource,true)
  document.addEventListener('error',resource,true)
  document.addEventListener('DOMContentLoaded',()=>{
-  document.removeEventListener('load',resource,true)
-  document.removeEventListener('error',resource,true)
-  const button=document.getElementById('joinBtn')
-  function retry(){
-   root.querySelector('section').innerHTML='<button type="button">Nepavyko įkelti. Bandyti dar kartą</button>'
-   const retryButton=root.querySelector('button')
-   retryButton.style.color='#142631'
-   retryButton.textContent=(failed?'Neįkeltas failas '+failed:'Prisijungimas užtruko')+'. Bandyti dar kartą'
-   root.querySelector('button').onclick=()=>location.reload()
-  }
-  if(failed)return retry()
-  const timer=setTimeout(()=>{observer.disconnect();retry()},45000)
-  const observer=new MutationObserver(done)
-  function done(){
-   if(button.disabled&&!document.getElementById("gate").hidden)return
-   clearTimeout(timer);observer.disconnect();advance()
-   requestAnimationFrame(()=>requestAnimationFrame(()=>root.remove()))
-  }
-  observer.observe(button,{attributes:true,attributeFilter:['disabled']})
-  observer.observe(document.getElementById('gate'),{attributes:true,attributeFilter:['hidden']});done()
- })
+   document.removeEventListener('load',resource,true)
+   document.removeEventListener('error',resource,true)
+   if(failed)return retry(failed)
+   status(4,'Tikrinama prisijungimo būsena…',87)
+   const button=document.getElementById('joinBtn'),gate=document.getElementById('gate')
+   timeout=setTimeout(()=>retry('Prisijungimas užtruko.'),45000)
+   function done(){
+     if(button.disabled)return
+     clearTimeout(timeout);observer.disconnect()
+     status(5,gate.hidden?'Ruošiamas pirmas miesto vaizdas…':'Ruošiamas prisijungimo langas…',94)
+     const start=performance.now()
+     function check(){
+       if(gate.hidden&&typeof activePNVZ!=='undefined'&&performance.now()-start<8000){
+         if(!activePNVZ)return
+         const [built,,waiting]=activePNVZ.stats()
+         status(5,'Įkeliami artimiausi kvartalai…',94+5*built/Math.max(1,built+waiting))
+         if(waiting)return
+       }
+       clearInterval(mapTimer);ready=true;finish()
+     }
+     mapTimer=setInterval(check,100);check()
+   }
+   observer=new MutationObserver(done)
+   observer.observe(button,{attributes:true,attributeFilter:['disabled']});done()
+ },{once:true})
+ async function intro(){
+   logo.src='game/syncIntro.png'
+   try{await Promise.race([logo.decode(),new Promise((_,reject)=>setTimeout(reject,4500))])}
+   catch{screen.classList.remove('intro');introDone=true;finish();return}
+   if(failed)return
+   const w=studio.width=logo.naturalWidth,h=studio.height=logo.naturalHeight
+   const tiles=[],size=Math.ceil(w/48)
+   for(let y=0;y<h;y+=size)for(let x=0;x<w;x+=size)tiles.push({x,y,time:540*x/w+Math.random()*390})
+   tiles.sort((a,b)=>a.time-b.time)
+   if(!muted)fx.play().catch(()=>{})
+   const begin=performance.now()
+   let next=0
+   function render(now){
+     if(failed)return
+     while(next<tiles.length&&(reduced||tiles[next].time<=now-begin)){
+       const {x,y}=tiles[next++]
+       ctx.drawImage(logo,x,y,size,size,x,y,size,size)
+     }
+     if(next<tiles.length)return requestAnimationFrame(render)
+     ctx.clearRect(0,0,w,h);ctx.drawImage(logo,0,0)
+     setTimeout(async()=>{
+       if(failed)return
+       screen.classList.add('moving');screen.classList.remove('intro')
+       await Promise.allSettled(studio.getAnimations().map(a=>a.finished))
+       screen.classList.remove('moving')
+       setTimeout(()=>{introDone=true;finish()},reduced?180:1050)
+     },reduced?300:1100)
+   }
+   requestAnimationFrame(render)
+ }
+ play();intro()
 })()
 </script>
 <link rel="stylesheet" href="game/style.css">

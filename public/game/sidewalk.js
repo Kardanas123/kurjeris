@@ -48,10 +48,10 @@ function sidewalkLife(T,scene,height){
   const canvas=document.createElement('canvas');canvas.width=canvas.height=128
   const g=canvas.getContext('2d')
   for(let i=0;i<128;i++){
-   let f=i/128,w=beam?9+f*54:64
+   let f=i/128,w=beam?28+f*36:64
    let grad=g.createLinearGradient(64-w,0,64+w,0)
    for(let p of [0,.5,1])grad.addColorStop(p,p===.5?'white':'transparent')
-   g.fillStyle=grad;g.globalAlpha=beam?Math.pow(1-f,1.4):Math.sin(f*Math.PI)**1.4;g.fillRect(0,i,128,1)
+   g.fillStyle=grad;g.globalAlpha=beam?Math.sin(f*Math.PI)**.8*(1-f*.65):Math.sin(f*Math.PI)**1.4;g.fillRect(0,i,128,1)
   }
   let geo=new T.PlaneGeometry();geo.rotateX(-Math.PI/2)
   return batch(geo,new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,blending:T.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),180)
@@ -109,7 +109,7 @@ function sidewalkLife(T,scene,height){
   falls.begin(cars)
   roadImpact46.begin("props",car.x,car.y)
   signsAndPeople(focus,cars)
-  beams.material.opacity=.07+.27*night
+  beams.material.opacity=.035+.11*night
   for(let {point,a,b,key,seed} of walks){
    const age=env.elapsed+seed,wait=seed%4===0?2.4:0
    let len=b-a,t=(Math.floor(age/19)*(19-wait)+Math.min(age%19,19-wait))*(.94+seed%7*.105)%(2*len)
@@ -142,7 +142,7 @@ function sidewalkLife(T,scene,height){
    const dx=Math.cos(a),dz=Math.sin(a),u=x+dx*6,v=z+dz*6
    put(beams,u,height(u,v)+.08,v,5,1,9,Math.PI/2-a,0xffedd0,Math.atan((height(u+dx*4.5,v+dz*4.5)-height(u-dx*4.5,v-dz*4.5))/9))
   }
-  if(!tour&&vehicle56.lit()&&!car.flip)dipped(car.x,car.y,car.a)
+  // The player car uses the two physical lights in cityLight.js.
   for(const c of cars){
    if(c.flags56!==undefined){
     if(c.flags56&1)dipped(c.x,c.z,c.a)

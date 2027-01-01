@@ -155,7 +155,7 @@ function visual36(T,renderer,scene,camera,key){
   uniforms.carWorld.value.set(car.x,h+.74,car.y)
   uniforms.forwardWorld.value.set(Math.cos(car.a),0,Math.sin(car.a))
   uniforms.focusDepth.value=-uniforms.carWorld.value.clone().applyMatrix4(camera.matrixWorldInverse).z
-  uniforms.headPower.value=vehicle56.lit()?1:0
+  uniforms.headPower.value=!car.flip&&vehicle56.lit()?1:0
   uniforms.airTime.value=env.elapsed
   if(fx36.mist||fx36.shafts){
    uniforms.inverse40.value.copy(vp).invert()

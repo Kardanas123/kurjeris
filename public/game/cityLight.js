@@ -159,18 +159,27 @@ function cityAir(T,scene){
  void main(){gl_FragColor=vec4(tint,alpha*(1.-smoothstep(.04,.5,length(gl_PointCoord-.5))));
  #include <colorspace_fragment>
  }`})
- const lamps=new T.SpotLight(0xffedcd,0,38,.44,.7,1.35)
- lamps.layers.enable(1)
- scene.add(lamps,lamps.target)
+ // Twin dipped lights. Start at the lenses and feather the overlapping edges.
+ const lamps=[-1,1].map(side=>{
+   const light=new T.SpotLight(0xffefd7,0,29,.68,.94,1.14)
+   light.layers.enable(1)
+   scene.add(light,light.target)
+   return {side,light}
+ })
  const air=new T.Points(geo,mat)
  air.frustumCulled=false;air.layers.set(1);scene.add(air)
  return (x,h,z,day,wet)=>{
-   const lit=!tour&&vehicle56.lit()
-   lamps.intensity=lit?82+120*(1-day):0
-   if(lit){
-     const dx=Math.cos(car.a),dz=Math.sin(car.a)
-     lamps.position.set(car.x+dx*2.08,h+.83,car.y+dz*2.08)
-     lamps.target.position.set(car.x+dx*12,h-.7,car.y+dz*12)
+   const lit=!tour&&!car.flip&&vehicle56.lit()
+   const dx=Math.cos(car.a),dz=Math.sin(car.a)
+   const road=typeof activePNVZ!=='undefined'&&activePNVZ
+   const base=road?road.height(car.x,car.y):h
+   const rise=road?Math.max(-.55,Math.min(.55,road.height(car.x+dx*6,car.y+dz*6)-base)):0
+   for(const {side,light} of lamps){
+     light.intensity=lit?12+21*(1-day):0
+     if(!lit)continue
+     const offset=side*.73
+     light.position.set(car.x+dx*2.08-dz*offset,base+.72,car.y+dz*2.08+dx*offset)
+     light.target.position.set(car.x+dx*11-dz*side*1.65,base+rise-.48,car.y+dz*11+dx*side*1.65)
    }
    air.visible=fx36.air&&!tour
    uniforms.anchor.value.set(x,h+3,z);uniforms.clock.value=env.elapsed
@@ -215,7 +224,7 @@ const cityDepthGLSL=`
    vec3 ray=normalize(path);
    float phase=.23+.77*pow(max(0.,dot(ray,sunWorld)),5.);
    float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
-   float light=0.,head=0.,density=0.;
+   float light=0.,head=0.,density=0.,rainAmount=weather.y;
    for(int i=0;i<8;i++){
      vec3 p=eyeWorld+ray*len*((float(i)+jitter)/8.);
      vec3 dv=p-carWorld;
@@ -224,27 +233,16 @@ const cityDepthGLSL=`
      float vis=visibilityAt(p);
      density+=sampleDensity;light+=vis*sampleDensity;
      float along=dot(dv,forwardWorld);
-     if(along>1.8&&along<35.){
+     // Only airborne moisture scatters a faint, broad pool of light.
+     if(along>2.&&along<22.&&rainAmount>.01){
        float side=dot(dv.xz,vec2(-forwardWorld.z,forwardWorld.x));
-       float lateral=abs(abs(side)-.74);
-       float cone=length(vec2(lateral,(dv.y+.06*along)*1.75));
-       head+=(1.-smoothstep(.04*along,.45*along,cone))*sampleDensity*(1.-along/35.);
+       float r=length(vec2(max(0.,abs(side)-.85),dv.y*1.4));
+       head+=(1.-smoothstep(0.,1.4+.49*along,r))*sampleDensity
+         *smoothstep(2.,5.,along)*(1.-smoothstep(6.,22.,along))*rainAmount;
      }
    }
-   float rain=weather.y;
-   // Integrate the near end separately to avoid a banded cone close to the car.
-   if(headPower>.0){
-     vec3 endPoint=eyeWorld+ray*len-carWorld;
-     float along=dot(endPoint,forwardWorld);
-     float lateral=abs(abs(dot(endPoint.xz,vec2(-forwardWorld.z,forwardWorld.x)))-.74);
-     float beam=(1.-smoothstep(.08*max(along,0.),.6+.38*max(along,0.),lateral))
-       *smoothstep(1.7,3.8,along)*(1.-smoothstep(9.,29.,along))
-       *(1.-smoothstep(.9,2.4,abs(endPoint.y)));
-     c+=vec3(1.,.86,.64)*beam*(.027+.026*rain);
-   }
-   float mass=len/8.*(.00095+.003*rain);
+   float mass=len/8.*(.00095+.003*rainAmount);
    vec3 tint=mix(vec3(1.,.86,.62),vec3(.24,.38,.72),weather.x);
-   c=c*exp(-density*mass*.45)+mass*(tint*light*phase*(1.-weather.x*.54)+vec3(1.,.88,.65)*head*headPower*1.25);
+   c=c*exp(-density*mass*.45)+mass*(tint*light*phase*(1.-weather.x*.54)+vec3(1.,.88,.65)*head*headPower*.28);
  }
 `
-

@@ -43,3 +43,22 @@ test('mirrored camera clips the plane, excludes particles, and restores renderer
  run(camera,2,0);assert.equal(count,2)
 })
 
+test('dipped lights use separate lenses, follow heading and turn off when flipped',()=>{
+ const env=setup(),scene=new T.Scene()
+ Object.assign(env,{activePNVZ:{height:()=>2},car:{a:0,x:0,y:0},vehicle56:{lit:()=>true},env:{elapsed:0}})
+ const update=env.cityAir(T,scene),lamps=scene.children.filter(m=>m.isSpotLight)
+ update(0,2,0,0,0)
+ assert.equal(lamps.length,2)
+ assert.deepEqual(lamps.map(l=>l.position.z),[-.73,.73])
+ for(const lamp of lamps){
+   assert.ok(lamp.intensity>0&&lamp.penumbra>.9)
+   assert.ok(lamp.target.position.y<lamp.position.y)
+   assert.ok(Math.abs(lamp.target.position.z)>.73)
+ }
+ env.car.a=Math.PI/2
+ update(0,2,0,0,1)
+ assert.ok(lamps.every(l=>l.target.position.z>l.position.z))
+ env.car.flip=true
+ update(0,2,0,0,1)
+ assert.ok(lamps.every(l=>l.intensity===0))
+})
