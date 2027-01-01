@@ -34,14 +34,14 @@ test('only right drag lowers the driving camera and release restores the automat
  drag(0)
  assert.equal(ctx.tilt,42)
  drag(2)
- assert.equal(ctx.tilt,48)
+ assert.equal(ctx.tilt,48.6)
  handlers.pointerup()
  ctx.car.v=25
  settle()
  assert.ok(ctx.tilt>60&&ctx.tilt<62&&ctx.X>10)
  const normal=ctx.tilt
  drag(2)
- assert.equal(ctx.tilt,65)
+ assert.ok(Math.abs(ctx.tilt-normal-(65-normal)*1.1)<.001)
  handlers.pointerup()
  settle()
  assert.ok(Math.abs(ctx.tilt-normal)<.01)

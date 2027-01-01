@@ -24,7 +24,8 @@ const look295=(()=>{
   const motion=1-Math.exp(-forward/9)
   const autoTilt=42+20*motion
   // Tilt is measured from vertical. Limit how far right drag can lower the camera.
-  tilt=clip(autoTilt+pitch,20,65)
+  const offset=clip(pitch,20-autoTilt,65-autoTilt)
+  tilt=autoTilt+(offset>0?offset*1.1:offset)
   const narrowTouch=$('ride')?.classList?.contains('touch29')
    ? clip((.58-window.innerWidth/Math.max(1,window.innerHeight))*26,0,6) : 0
   range=36+fast*4.5+narrowTouch
