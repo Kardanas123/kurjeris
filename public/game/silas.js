@@ -1,37 +1,3 @@
-// Wheel-side force is in newtons. The quoted torque is at the crankshaft.
-const silasHandling={
- mass:980,power:230*735.49875,torque:210,maxSpeed:240/3.6,wheelbase:2.5,
- wheelRadius:.285,finalDrive:4.65,ratios:[3.25,2.13,1.56,1.23,1,.78],
- redline:8400,vtecRpm:5700,brakeScale:1.13,steerRate:1.42,steerAngle:.68,
- // Honda-style front-wheel drive with a limited-slip diff and sticky tyres:
- // there is no rear drive to power-slide on, so the handling model rotates it
- // with the handbrake or a lift and then asks the front tyres to pull it straight.
- // It is the most planted car in the garage: a strong arcade grip assist keeps
- // the nose locked to the line, while a lift still tucks the rear in.
- layout:'fwd',grip:1.04,dryLateralGrip:1.10,dryRearGrip:1.18,powerSlipDamping:1.1,
- gripAssist:9,steerKick:.7,handBrake:3.8,steerSpeed:.0035,steerSpeedHigh:.001
-}
-
-function silasDrivetrain(state,speed,throttle,grip){
- const tune=silasHandling
- const wheelRpm=Math.abs(speed)*60/(2*Math.PI*tune.wheelRadius)
- const inputRpm=wheelRpm*tune.finalDrive
- let gear=state.gear||1
- while(gear<tune.ratios.length&&inputRpm*tune.ratios[gear-1]>8100)gear++
- while(gear>1&&inputRpm*tune.ratios[gear-1]<3600)gear--
- const ratio=tune.finalDrive*tune.ratios[gear-1]
- const launch=Math.max(0,1-Math.abs(speed)/6)
- const rpm=Math.min(tune.redline,Math.max(950+2250*throttle*launch,inputRpm*tune.ratios[gear-1]))
- const torqueFraction=.80+.20*Math.min(1,rpm/6000)
- const wheelForce=tune.torque*torqueFraction*ratio*.94/tune.wheelRadius
- state.gear=gear
- state.rpm=rpm
- const adhesion=grip*8.9
- const demand=Math.min(wheelForce/tune.mass,tune.power*.94/tune.mass/Math.max(1,Math.abs(speed)))
- state.wheelspin=throttle*launch*Math.max(0,demand-adhesion)
- return Math.min(adhesion,demand)
-}
-
 // Both perspectives use the same Honda B18C exhaust pull, see
 // assets/vehicles/silas/audio: one loop per reference rpm, cut from the
 // recording at that rpm, so the timbre follows the revs like the pull does.
@@ -128,7 +94,7 @@ function silasAudio(local=false){
    const relativeSpeed=local?0:(distance-lastDistance)/Math.max(.025,elapsed)
    radial+=(relativeSpeed-radial)*(1-Math.exp(-elapsed/.09))
   }
-  if(!local)silasDrivetrain(remote,speed,load,.9)
+  if(!local)gearedForce(silasHandling,remote,speed,load,elapsed)
   const {rpm=950,gear=1}=local?vehicle:remote
   const revs=Math.max(950,rpm)
   const shifted=lastGear!==undefined&&lastGear!==gear

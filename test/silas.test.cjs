@@ -4,7 +4,7 @@ const vm=require('node:vm')
 const fs=require('node:fs')
 const path=require('node:path')
 const game=path.join(__dirname,'../public/game')
-const source=fs.readFileSync(path.join(game,'silas.js'),'utf8')
+const source=fs.readFileSync(path.join(game,'vehicleData.js'),'utf8')+'\n'+fs.readFileSync(path.join(game,'silas.js'),'utf8')
 const clip=(v,min,max)=>Math.max(min,Math.min(max,v))
 const {silasSamples,silasSampleRpm,silasHandling,silasMix}=vm.runInNewContext(
  source+'\n;({silasSamples,silasSampleRpm,silasHandling,silasMix})',{clip})

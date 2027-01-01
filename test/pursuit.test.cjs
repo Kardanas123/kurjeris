@@ -115,7 +115,7 @@ test('HUD locks reset, handles a result once and ignores a previous map destinat
 
 test('Grass slows a coasting car gently while keeping lower grip and a speed limit',()=>{
  const fs=require('node:fs'),path=require('node:path')
- const code=fs.readFileSync(path.join(__dirname,'../public/game/physics.js'),'utf8').split('const terrainIndex')[0]
+ const code=fs.readFileSync(path.join(__dirname,'../public/game/vehicleData.js'),'utf8')+'\n'+fs.readFileSync(path.join(__dirname,'../public/game/physics.js'),'utf8').split('const terrainIndex')[0]
  const simulate=new Function('ground','gas','start',code+`
   const clip=(v,l,h)=>Math.max(l,Math.min(v,h)),surface=()=>ground,elev=()=>0
   const roadImpact46={contact:()=>null},env={wet:0,water:0},keys={KeyW:gas}

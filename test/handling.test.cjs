@@ -5,6 +5,7 @@ const vm=require('node:vm')
 const path=require('node:path')
 const game=path.join(__dirname,'../public/game')
 const clip=(v,l,h)=>Math.max(l,Math.min(v,h))
+const {vehicleConfig,garageCars,vehicleDefinitions}=require('../public/game/vehicleData.js')
 const physics=fs.readFileSync(path.join(game,'physics.js'),'utf8')
 
 // Run the real physics step in the same minimal context the game and the
@@ -13,11 +14,15 @@ function load(car,keys={}){
  const context=vm.createContext({car,keys,env:{wet:0,water:0},clip,elev:()=>0,surface:()=>1,
   glass301:{bump(){}},console,Math,WeakMap,Map,performance:{now:()=>0}})
  vm.runInContext(physics,context)
- return {step:vm.runInContext('step',context),axleGrip:vm.runInContext('axleGrip',context),headingAssist:vm.runInContext('headingAssist',context)}
+ return {step:vm.runInContext('step',context),headingAssist:vm.runInContext('headingAssist',context)}
 }
 // Hold the pedals for `seconds` and report the final state of the car, plus
 // the largest slide and drift it reached along the way.
 function drive(handling,{throttle=1,steer=0,space=false,seconds=1.5,start=14}={}){
+ handling=vehicleConfig({...vehicleDefinitions[0],massKg:handling.mass,powerKW:handling.power/1000,
+  wheelbaseM:handling.wheelbase,launchForce:handling.force,drivetrain:handling.layout.toUpperCase(),
+  assists:handling.gripAssist!==0,steerSpeed:handling.steerSpeed??.008,
+  topSpeedKmh:(handling.maxSpeed??220/3.6)*3.6,steeringLockDeg:(handling.steerAngle??.61)*180/Math.PI})
  const keys={}
  if(throttle)keys.KeyW=1
  if(steer<0)keys.KeyA=1
@@ -34,25 +39,15 @@ function drive(handling,{throttle=1,steer=0,space=false,seconds=1.5,start=14}={}
  return car
 }
 
-test('the drivetrain decides which axle loses cornering grip under power',()=>{
- const {axleGrip}=load({})
- const fwd=axleGrip({layout:'fwd'},.6,0,0)
- assert.ok(fwd[0]<1&&fwd[1]===1,'front-wheel drive unloads the front axle')
- const rwd=axleGrip({layout:'rwd'},.6,0,0)
- assert.ok(rwd[0]===1&&rwd[1]<1,'rear-wheel drive unloads the rear axle')
- const awd=axleGrip({layout:'awd'},.6,0,0)
- assert.ok(awd[0]<1&&awd[1]<1,'all-wheel drive splits the loss')
- assert.equal(awd[0],awd[1],'all-wheel drive shares the loss evenly between the axles')
- assert.ok(axleGrip({},.6,0,0)[0]===fwd[0],'a missing layout falls back to front-wheel drive')
- assert.ok(axleGrip({layout:'fwd'},0,0,0).every(v=>v===1),'coasting keeps both axles gripping')
-})
-
-test('the handbrake and a lift both unload the rear tyres',()=>{
- const {axleGrip}=load({})
- const handbrake=axleGrip({layout:'fwd'},0,0,1)
- assert.ok(handbrake[1]<.55,'a handbrake slide frees the rear axle')
- const lift=axleGrip({layout:'fwd'},0,1,0)
- assert.ok(lift[1]<1&&lift[1]>handbrake[1],'lift-off transfers weight off the rear axle')
+test('combined tyre forces stay inside the load-dependent grip circle',()=>{
+ for(const layout of ['fwd','rwd','awd']){
+  const car=drive({mass:1200,power:150000,force:6000,wheelbase:2.5,layout},{steer:1})
+  const {front,rear}=car.telemetry
+  assert.ok(Math.abs(front.fz+rear.fz-1200*9.81)<1e-6)
+  for(const axle of [front,rear])assert.ok(Math.hypot(axle.fx,axle.fy)<=axle.limit+1e-6)
+  if(layout==='fwd')assert.equal(rear.fx,0)
+  if(layout==='rwd')assert.equal(front.fx,0)
+ }
 })
 
 test('throttle steers a front-drive car into understeer and a rear-drive car into oversteer',()=>{
@@ -70,16 +65,12 @@ test('a front-drive car drifts on the handbrake and on a lift, not on throttle',
  const lift=drive(base,{throttle:0,steer:1,start:18})
  assert.ok(drift.maxSide>1,'the handbrake breaks the rear loose')
  assert.ok(drift.maxDrift>.9,'the handbrake slide is exposed as a drift value for the effects')
- assert.ok(drift.yaw>turn.yaw,'the handbrake rotates the car more than the throttle')
+ assert.ok(drift.a>turn.a,'the handbrake rotates the car more over the whole maneuver')
  assert.ok(lift.yaw>turn.yaw,'lifting off mid-corner rotates the car more than the throttle')
 })
 
 test('every car declares a drivetrain layout',()=>{
- const handling297=vm.runInNewContext(physics+';handling297',{clip,WeakMap,Map,Math,performance:{now:()=>0}})
- const silasHandling=vm.runInNewContext(fs.readFileSync(path.join(game,'silas.js'),'utf8')+';silasHandling',{clip})
- const context=vm.createContext({handling297,silasHandling,addEventListener(){},console})
- vm.runInContext(fs.readFileSync(path.join(game,'garage33.js'),'utf8'),context)
- const cars=vm.runInContext('garageCars',context)
+ const cars=garageCars,handling297=cars[0][2]
  const layouts=new Set(['fwd','rwd','awd'])
  for(const [name,,handling] of cars)assert.ok(layouts.has(handling.layout),name+' needs a drivetrain layout')
  const vetra=cars.find(c=>c[0]==='Vėtra GT')[2]
@@ -118,11 +109,7 @@ test('the arcade assist keeps a full-lock corner taut and carries speed',()=>{
 })
 
 test('the two arcade cars are tuned apart and hold their speed in a drift',()=>{
- const handling297=vm.runInNewContext(physics+';handling297',{clip,WeakMap,Map,Math,performance:{now:()=>0}})
- const silasHandling=vm.runInNewContext(fs.readFileSync(path.join(game,'silas.js'),'utf8')+';silasHandling',{clip})
- const context=vm.createContext({handling297,silasHandling,addEventListener(){},console})
- vm.runInContext(fs.readFileSync(path.join(game,'garage33.js'),'utf8'),context)
- const cars=vm.runInContext('garageCars',context)
+ const cars=garageCars,handling297=cars[0][2]
  const vetra=cars.find(c=>c[0]==='Vėtra GT')[2]
  const silas=cars.find(c=>c[0]==='Šilas R')[2]
  for(const [name,car] of [['Vėtra GT',vetra],['Šilas R',silas]]){

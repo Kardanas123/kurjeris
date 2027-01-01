@@ -61,23 +61,24 @@ function prepareVetraExhaust(){
  return vetraExhaustRequest
 }
 
-let vetraModel,vetraModelAsset
-function prepareVetraModel(T){
- vetraModel??=loadStreetCar(T,'Vetra.glb').then(asset=>vetraModelAsset=asset).catch(error=>{
-  vetraModel=null
-  throw error
- })
- return vetraModel
+const garageModels=new Map()
+function prepareGarageModel(T,index){
+ const tune=garageCars[index][2]
+ if(!garageModels.has(index)){
+  const entry={}
+  entry.request=loadStreetCar(T,tune.modelRef).then(asset=>{
+   checkWheelMarkers(tune,asset.wheels.map(w=>({name:w.name,translation:w.position.toArray()})))
+   entry.asset=asset
+   return asset
+  }).catch(error=>{
+   garageModels.delete(index)
+   throw error
+  })
+  garageModels.set(index,entry)
+ }
+ return garageModels.get(index).request
 }
-
-let silasModel,silasModelAsset
-function prepareSilasModel(T){
- silasModel??=loadStreetCar(T,'Silas.glb').then(asset=>silasModelAsset=asset).catch(error=>{
-  silasModel=null
-  throw error
- })
- return silasModel
-}
+function prepareVetraModel(T){return prepareGarageModel(T,4)}
 
 function vetraView(T,scene){
  const root=new T.Group()

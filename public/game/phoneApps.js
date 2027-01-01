@@ -53,7 +53,15 @@
  const closeGarage=()=>{ $('phoneReturnConfirm').hidden=true; gamePhone.close() }
  const refreshVetra=panels.bindGarage($('phoneVetra'),$('phoneVetraStatus'),garageVisible,closeGarage)
  const refreshSilas=panels.bindGarage($('phoneSilas'),$('phoneSilasStatus'),garageVisible,closeGarage,5)
- function refreshGarage(){refreshVetra();refreshSilas()}
+ const garageRefreshers=[refreshVetra,refreshSilas]
+ for(let index=6;index<garageCars.length;index++){
+  const button=document.createElement('button'),status=document.createElement('output')
+  button.type='button'
+  status.setAttribute('aria-live','polite')
+  $('phoneReturn').before(button,status)
+  garageRefreshers.push(panels.bindGarage(button,status,garageVisible,closeGarage,index))
+ }
+ function refreshGarage(){for(const refresh of garageRefreshers)refresh()}
  $('phoneReturn').onclick = () => { $('phoneReturnConfirm').hidden = false }
  $('phoneReturnNo').onclick = () => { $('phoneReturnConfirm').hidden = true }
  $('phoneReturnYes').onclick = () => {

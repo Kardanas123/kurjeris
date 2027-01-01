@@ -139,8 +139,8 @@ async function makeWorld(){
  const right=new T.Vector3().crossVectors(front,up).normalize();front.crossVectors(up,right)
  van.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(front,up,right))
  const wheelTravel=b.wheelTravel||0,rearWheelTravel=b.rearWheelTravel||0,burnAngle=b.burnAngle||0
- const [frontDrive,rearDrive]=DRIVE_LAYOUT[b.handling?.layout]||DRIVE_LAYOUT.fwd
- const audi=skin33(van,garage33.id,wheelTravel,b.steer,burnAngle,rearWheelTravel)
+ const frontDrive=b.handling?.driveBiasFront??1,rearDrive=1-frontDrive
+ const audi=skin33(van,garage33.id,wheelTravel,b.steer,burnAngle,rearWheelTravel,b.roll,b.pitch)
  if(audi)for(const m of audi.children.slice(1,5)){
   const frontWheel=m.position.x>0
   m.rotation.order='YXZ'
@@ -150,7 +150,7 @@ async function makeWorld(){
  van.position.set(b.x,height(b.x,b.y)+.017,b.y)
  liveDrivers.roll(van,b)
  shadow.visible=!b.flip&&garage33.id===0
- body.rotation.x=clip(b.side*.018+(b.kick296||0),-.4,.4);body.rotation.z=(keys.Space?-.035:keys.KeyW?.014:0)
+ body.rotation.x=(b.roll||0)+(b.kick296||0);body.rotation.z=b.pitch||0
  for(let {wheel,i} of tires){wheel.rotation.order='YXZ';wheel.rotation.y=i>0?-b.steer:0;wheel.rotation.z=-(i>0?wheelTravel:rearWheelTravel)/.317-((i>0?frontDrive:rearDrive)?burnAngle:0)}
  paint.color.setHex(vehicle56.color)
  tail.emissiveIntensity=b.brake56?1.8:.42
@@ -191,17 +191,70 @@ async function prepare3D(){
  world.invalidate();$('scene').hidden=false
 }
 window.addEventListener('wheel',e=>{if(driving&&tour){e.preventDefault();if(tour)range=clip(range*(e.deltaY<0?.88:1.13),36,300)}},{passive:false})
+// Opt in with ?physics=1. Vehicle-local axes: forward up, right to the right.
+function vehicleDebugPanel(){
+ const panel=document.createElement('div')
+ panel.style.cssText='position:fixed;left:8px;top:8px;z-index:9999;background:#071422de;color:white;padding:10px;pointer-events:none'
+ const label=document.createElement('pre'),canvas=document.createElement('canvas')
+ canvas.width=260
+ canvas.height=150
+ const g=canvas.getContext('2d')
+ panel.hidden=true
+ panel.append(label,canvas)
+ document.body.append(panel)
+ const deg=angle=>(angle*180/Math.PI).toFixed(1)+'°'
+ function axleText(axle){
+  return [axle.surface,deg(axle.slip),Math.round(axle.usage*100)+'%',
+   Math.round(axle.fx),Math.round(axle.fy),Math.round(axle.fz)].join('  ')
+ }
+ function vector(axle,y,angle,mass){
+  g.save()
+  g.translate(130,y)
+  g.rotate(angle)
+  g.fillStyle='white'
+  g.fillRect(-15,-1,30,2)
+  g.strokeStyle='#55e8b2'
+  g.beginPath()
+  g.moveTo(0,0)
+  g.lineTo(axle.fy/mass*3,-axle.fx/mass*3)
+  g.stroke()
+  g.restore()
+ }
+ return b=>{
+  const t=b?.telemetry
+  panel.hidden=!driving||tour||!t
+  if(panel.hidden)return
+  const tune=b.handling
+  label.textContent=[
+   tune.id+'  '+(b.v*3.6).toFixed(1)+' km/h  '+t.ax.toFixed(1)+' m/s²',
+   'Vairas '+deg(b.steer)+'  Sukimas '+deg(b.yaw)+'/s  Slydimas '+deg(b.slip),
+   'Priekio trauka '+Math.round(t.driveBiasFront*100)+'%  Pagalba '+t.assistYaw.toFixed(2)+' rad/s²',
+   'Stabdžių perskirstymas '+Math.round(t.brakeTransfer)+' N',
+   tune.ratios?'Pavara '+(b.v<0?'R':b.gear)+'  '+Math.round(b.rpm)+' aps./min':'',
+   'Ašis  Danga  Kampas  %  Fx/Fy/Fz (N)',
+   'P  '+axleText(t.front),'G  '+axleText(t.rear)
+  ].join('\n')
+  g.clearRect(0,0,260,150)
+  g.fillStyle='#ffcb48'
+  g.fillRect(127,72,6,6)
+  vector(t.front,75-65*tune.frontArm/tune.wheelbase,b.steer,tune.mass)
+  vector(t.rear,75+65*tune.rearArm/tune.wheelbase,0,tune.mass)
+ }
+}
+const showVehicleDebug=new URLSearchParams(location.search).get('physics')==='1'?vehicleDebugPanel():null
+let physicsRemainder=0
 function tick(t){
- if(!driving)return
+ if(!driving){showVehicleDebug?.(car);return}
  if(document.hidden){last=t;frame=requestAnimationFrame(tick);return}
  hud296.frame(t,t-last)
  let dt=clip((t-last)/1000,0,.1);last=t
- const n=Math.max(1,Math.ceil(dt*90))
+ if(panels.paused)physicsRemainder=0
  garage33.update(car)
  if(!panels.paused){
   const tiltTurn=tiltSteering.turn
-  for(let i=0;i<n;i++)step(dt/n,tiltTurn)
+  physicsRemainder=advanceVehicle(physicsRemainder,dt,tiltTurn)
  }else if(tour||panels.free)citySync.clock(dt)
+ showVehicleDebug?.(car)
  if(!tour){
  frameRate(t);updateWeather(dt);if(panels.free)panels.fly(dt);else{trail(dt);entry.camera(dt)}if(t-radarTime>32&&(!world||world.hasFrame())){radarTime=t;updateRadar()}
  let b=car,link=closest(b.x,b.y)

@@ -4,6 +4,7 @@ const {resolve} = require('node:path')
 const test = require('node:test')
 const vm = require('node:vm')
 
+const data = readFileSync(resolve(__dirname, '../public/game/vehicleData.js'), 'utf8')
 const physics = readFileSync(resolve(__dirname, '../public/game/physics.js'), 'utf8')
 const silas = readFileSync(resolve(__dirname, '../public/game/silas.js'), 'utf8')
 const garage = readFileSync(resolve(__dirname, '../public/game/garage33.js'), 'utf8')
@@ -21,10 +22,10 @@ function simulation({wet = 0, road = true, speed = 0, layout = 'fwd', useSilas =
     glass301: {bump() {}},
     roadImpact46: {contact: () => null}
   })
-  vm.runInContext(silas + '\n' + physics + '\n' + garage, context)
+  vm.runInContext(data + '\n' + silas + '\n' + physics + '\n' + garage, context)
   if (useVetra) car.handling = vm.runInContext('garageCars[4][2]', context)
   else if (useSilas) car.handling = vm.runInContext('silasHandling', context)
-  else car.handling = {...vm.runInContext('handling297', context), layout}
+  else car.handling = vm.runInContext("vehicleConfig({...vehicleDefinitions[0],drivetrain:'" + layout.toUpperCase() + "'})", context)
   const step = vm.runInContext('step', context)
   const smoke = vm.runInContext('tireSmokeAxles', context)
   return {

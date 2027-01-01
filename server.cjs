@@ -1,4 +1,6 @@
+const {garageCars}=require('./public/game/vehicleData.js')
 const delta34=require('./public/game/delta34.js')
+const garageModels = new Set(garageCars.slice(4).map(([, , tune]) => '/game/' + tune.modelRef))
 const http = require('node:http')
 const fs = require('node:fs')
 const {WebSocketServer} = require('ws')
@@ -50,7 +52,7 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
     const file = path==='/' ? '/index.html' : path
     const pnvz=/^\/game\/pnvz\/(?:map\/(?:index|r_-?\d+_\d+)|houses|shared|m_-?\d+_-?\d+)\.gz$/.test(file)
     const mapTexture=/^\/game\/pnvz\/map\/[a-z]+\.(?:png|webp)$/.test(file)
-    if(file!=='/game/syncIntro.png'&&file!=='/game/syncIntro.mp3'&&!mapTexture&&!pnvz&&!/^\/game\/peds\/ped\d{2}_[mf]_[a-z]+\.glb$/.test(file) && file!=='/game/Kniaudiskiu75.glb' && file!=='/game/Vetra.glb' && file!=='/game/Silas.glb' && file!=='/data/panevezys_city.json' && file!=='/data/katedros-ortofoto.json' && file!=='/game/kurjeris.webmanifest' && file!=='/index.html' && !/^\/game\/(textures\/)?[\w.-]+\.(js|css|avif|wav)$/.test(file))
+    if(file!=='/game/syncIntro.png'&&file!=='/game/syncIntro.mp3'&&!mapTexture&&!pnvz&&!/^\/game\/peds\/ped\d{2}_[mf]_[a-z]+\.glb$/.test(file) && file!=='/game/Kniaudiskiu75.glb' && !garageModels.has(file) && file!=='/data/panevezys_city.json' && file!=='/data/katedros-ortofoto.json' && file!=='/game/kurjeris.webmanifest' && file!=='/index.html' && !/^\/game\/(textures\/)?[\w.-]+\.(js|css|avif|wav)$/.test(file))
       return res.writeHead(404).end()
     const types={mp3:'audio/mpeg',png:'image/png',webp:'image/webp',glb:'model/gltf-binary',json:'application/json',webmanifest:'application/manifest+json',js:'text/javascript',html:'text/html',css:'text/css',avif:'image/avif',wav:'audio/wav'}
     if(file==='/index.html'){
@@ -210,7 +212,7 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       }
       if(Array.isArray(p)&&p.length===6){
         const vehicle=p.pop()
-        if(![0,1,2,3,4,5].includes(vehicle))return ws.terminate()
+        if(!Number.isInteger(vehicle)||vehicle<0||vehicle>=garageCars.length)return ws.terminate()
         ws.vehicle=vehicle
       }
       if(p!==null && (!Array.isArray(p)||p.length!==5||!p.every(Number.isFinite)||
