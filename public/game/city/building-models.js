@@ -11,7 +11,7 @@ const SHM = {}; async function readGLB(buf) { const d = new DataView(buf); if (d
    if(!packs.has(key))packs.set(key,{key,sites:[],last:0})
    const pack=packs.get(key), site={id,x,z,pack}
    pack.sites.push(site)
-   byBounds.set(bounds.join(','),site)
+   if(bounds.length===4)byBounds.set(bounds.join(','),site)
    byId.set(id,site)
  }
  let shared,epoch=0
@@ -20,9 +20,27 @@ const SHM = {}; async function readGLB(buf) { const d = new DataView(buf); if (d
    if(!r.ok)throw Error(key+' '+r.status)
    return r.arrayBuffer()
  }
- async function load(pack){
+ async function loadShared(){
    shared??=request('shared').then(readGLB).catch(e=>{shared=null;throw e})
-   const [buf]=await Promise.all([request(pack.key),shared])
+   return shared
+ }
+ async function props(){
+   const [buf]=await Promise.all([request('props'),loadShared()])
+   const view=new DataView(buf),records=[]
+   for(let offset=0;offset<buf.byteLength;){
+     const n=view.getUint32(offset+8,true)
+     if(n<28||offset+n>buf.byteLength)throw Error('Invalid prop length')
+     records.push(readGLB(buf.slice(offset,offset+n)).then(group=>{
+       const m=[]
+       group.traverse(mesh=>{if(mesh.isMesh)m.push(mesh)})
+       return {m}
+     }))
+     offset+=n
+   }
+   return Promise.all(records)
+ }
+ async function load(pack){
+   const [buf]=await Promise.all([request(pack.key),loadShared()])
    const view=new DataView(buf)
    let offset=0
    for(const site of pack.sites){
@@ -65,5 +83,5 @@ const SHM = {}; async function readGLB(buf) { const d = new DataView(buf); if (d
    }
    epoch++
  }
- return {get,sweep,match:o=>byId.get(o.id)||byBounds.get([o.a,o.b,o.d,o.e].join(','))}
+ return {get,sweep,props,match:o=>byId.get(o.id)||byBounds.get([o.a,o.b,o.d,o.e].join(','))}
 }

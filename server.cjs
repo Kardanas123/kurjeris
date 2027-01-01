@@ -51,7 +51,7 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       })
     }
     const file = path==='/' ? '/index.html' : path
-    const pnvz=/^\/data\/pnvz\/(?:map\/(?:index|r_-?\d+_\d+)|houses|shared|m_-?\d+_-?\d+)\.gz$/.test(file)
+    const pnvz=/^\/data\/pnvz\/(?:map\/(?:index|r_-?\d+_\d+)|houses|props|shared|m_-?\d+_-?\d+)\.gz$/.test(file)
     const mapTexture=/^\/data\/pnvz\/map\/[a-z]+\.(?:png|webp)$/.test(file)
     const pedestrian=/^\/game\/models\/pedestrians\/ped\d{2}_[mf]_[a-z]+\.glb$/.test(file)
     const sound=/^\/game\/sounds\/[\w.-]+\.wav$/.test(file)||file==='/game/sounds/syncIntro.mp3'

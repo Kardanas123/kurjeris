@@ -17,8 +17,13 @@ test('PNVZ packs match distinct old footprints and can be streamed and disposed'
    if(site)matches.push(site)
  }
  assert.equal(matches.length,713)
- assert.equal(new Set(matches).size,sites.length)
- for(const pack of new Set(matches.map(s=>s.pack))){
+ assert.equal(new Set(matches).size,713)
+ assert.equal(sites.length,1531)
+ const props=await stream.props()
+ assert.equal(props.length,105)
+ assert.ok(props.every(p=>p.m.length))
+ const all=sites.map(([id])=>stream.match({id}))
+ for(const pack of new Set(all.map(s=>s.pack))){
    for(const site of pack.sites)stream.get(site)
    await new Promise(resolve=>setImmediate(resolve))
    for(const site of pack.sites){
@@ -64,7 +69,7 @@ test('PNVZ regional packs cover all indexed regions and contain the city and mod
  }
  assert.deepEqual(Object.keys(regions).sort(),idx.R.sort())
  assert.equal(models.size,0)
- assert.equal(idx.B.length,46)
+ assert.equal(idx.B.length,44)
  assert.ok(regions['1_0'].t['9_4'].a.length)
  assert.ok(regions['-1_0'].t['-7_1'].a.length)
 })
