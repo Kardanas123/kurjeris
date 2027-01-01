@@ -65,19 +65,22 @@ function makeWorld(){
  shadow.scale.set(4.58,.015,1.9);shadow.position.set(0,.045,0);van.add(shadow)
  const beacon=new T.Mesh(new T.RingGeometry(.72,1,40),new T.MeshBasicMaterial({color:0xff9a0b,side:T.DoubleSide,depthTest:false}));beacon.rotation.x=-Math.PI/2;beacon.renderOrder=10;scene.add(beacon)
  let cx=Infinity,cy=Infinity,size=0,mult=1
- function height(x,y){return (elev(x,y)-52)*mult}
- const osmCity=BuildingsBuilder.mount(T,scene,height)
+ const city3D=createPNVZ(scene)
+ let mapReady=false
+ function height(x,y){return mapReady?city3D.height(x,y):(elev(x,y)-52)*mult}
+ const legacy=new T.Group();scene.add(legacy)
+ const osmCity=BuildingsBuilder.mount(T,legacy,height)
  if(typeof cityCarBatches==='function')cityCarBatches(T,body,tires)
  const skin33=garage33.mount(T,van)
 
 
  tail.name='brake56';front299.name='front56'
  const onlineCars=liveDrivers.world(T,scene,height,van,paint,skin33)
- const signals=traffic17(T,scene,height),moving=cityTraffic(T,scene,height);let shadeAt=-100,ratio=0,shadowTour=null
+ const signals=traffic17(T,legacy,height),moving=cityTraffic(T,scene,height);let shadeAt=-100,ratio=0,shadowTour=null
  const environment37=lighting37(T,renderer,scene,key,height)
  const draw36=visual36(T,renderer,scene,camera,key)
  let mainStats
- const climate=atmosphere(T,scene,van,key,sky,renderer,body,front299),stream=streamGround(T,scene,height,renderer);let switching=false;const houses=osmCity.show;function bake(side,amp){
+ const climate=atmosphere(T,scene,van,key,sky,renderer,body,front299),stream=streamGround(T,legacy,height,renderer);let switching=false;const houses=osmCity.show;function bake(side,amp){
  if(ground.width===1)ground.width=ground.height=Math.min([1536,2048,2560][graphics34],renderer.capabilities.maxTextureSize);size=side;mult=amp
  cx=side>=13200?-1800:Math.round(X/15)*15;cy=side>=13200?0:Math.round(Y/15)*15
  paintGround(ctx,cx,cy,ground.width/side,ground.width,ground.width,1)
@@ -92,7 +95,12 @@ function makeWorld(){
  function show(){
  const aspect=W/H,dist=tour?range*Math.min(1.38,Math.max(1,1.28/aspect)):range
  if(tour!==switching){stream.clear();switching=tour;size=0}
- mesh.visible=tour||entry.flying
+ if(tour){X=places[spotIndex][1];Y=places[spotIndex][2]}
+ const ready=city3D.update(X,Y)
+ if(ready!==mapReady){stream.clear();houses(null,null,0,0);size=0}
+ mapReady=ready;legacy.visible=!ready
+ mesh.visible=!ready&&(tour||entry.flying)
+ if(!ready){
  if(entry.flying&&!size)bake(820,1)
  mesh.position.y=tour?0:-.24
  if(tour){
@@ -100,6 +108,7 @@ function makeWorld(){
  if(!size||Math.hypot(X-cx,Y-cy)>105)bake(820,1)
  }
  else{mult=1;if(range<80)stream.ensure(aspect)}
+ }
  const quality=Math.min(devicePixelRatio,[.77,1,1.15][graphics34],Math.sqrt([760000,1350000,2073600][graphics34]/(W*H)))*(tour?1:perf.scale)
  if(camera.aspect!==aspect||ratio!==quality||renderer.domElement.width!==Math.floor(W*quality)||renderer.domElement.height!==Math.floor(H*quality)){
  ratio=quality;renderer.setPixelRatio(quality);renderer.setSize(W,H,false);camera.aspect=aspect
@@ -128,11 +137,13 @@ function makeWorld(){
  beacon.visible=!tour&&dist>110;beacon.position.copy(van.position);beacon.scale.setScalar(dist*.014)
  climate(x,h,y)
  const focus=tour||panels.free?{x,y,v:0}:car
- houses(camera,focus,dist,mult,osmCity.update(focus,dist));signals(focus);moving(focus,onlineCars())
+ if(!mapReady){houses(camera,focus,dist,mult,osmCity.update(focus,dist));signals(focus)}
+ moving(focus,onlineCars())
  const mist=tour?0:env.mist,now=env.elapsed,day=tour?1:env.day
  const phase=tour?.85:(env.minutes-360)*Math.PI/720
  scene.fog.near=entry.flying?dist*.65:1e5
  scene.fog.far=entry.flying?dist*2.7:2e5
+ if(mapReady&&!entry.flying){scene.fog.near=compact32?160:240;scene.fog.far=compact32?325:465}
  if(scene.background.isColor)scene.background.copy(scene.fog.color)
  if(shadowTour!==tour||now<shadeAt||now-shadeAt>(compact32?.12:.058)||Math.hypot(x-key.target.position.x,y-key.target.position.z)>4){
  shadowTour=tour;shadeAt=now
@@ -144,7 +155,7 @@ function makeWorld(){
  renderer.info.autoReset=false;renderer.info.reset()
  mainStats=draw36(h,env.water,env.night,day);liveDrivers.tags(camera,T,height)
  }
- return {show,renderStats:()=>({...mainStats||renderer.info.render,totalCalls:renderer.info.render.calls,city:osmCity.stats(),shadowSize:key.castShadow?key.shadow.map?.width||0:0}),stats:stream.stats,release(){stream.clear();houses(null,null,0,0)},invalidate(){size=0;stream.clear()}}
+ return {show,renderStats:()=>({...mainStats||renderer.info.render,totalCalls:renderer.info.render.calls,city:osmCity.stats(),shadowSize:key.castShadow?key.shadow.map?.width||0:0}),stats:()=>mapReady?city3D.stats():stream.stats(),release(){city3D.clear();stream.clear();houses(null,null,0,0)},invalidate(){size=0;stream.clear()}}
 }
 function prepare3D(){
  if(!world)try{world=makeWorld()}catch(err){console.warn(err);$('factor').textContent='WebGL nepasiekiamas · 2D';return}

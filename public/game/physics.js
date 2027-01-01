@@ -35,7 +35,8 @@ function headingAssist(tune,drift,lift,rearGrip,steer){
 }
 function step(dt, tiltTurn=0){
  let b=car,{x,y,a,v}=b,dx=Math.cos(a),dy=Math.sin(a),road=surface(x,y)==1
- let grade=(elev(x+dx*10,y+dy*10)-elev(x-dx*10,y-dy*10))/20
+ const terrainHeight=typeof activePNVZ!=='undefined'&&activePNVZ?activePNVZ.height:elev
+ let grade=(terrainHeight(x+dx*10,y+dy*10)-terrainHeight(x-dx*10,y-dy*10))/20
  let gas=+(keys.KeyW||keys.ArrowUp||0)- +(keys.KeyS||keys.ArrowDown||0)
  const left=keys.KeyA||keys.ArrowLeft, right=keys.KeyD||keys.ArrowRight
  const turn=left||right ? Number(!!right)-Number(!!left) : tiltTurn

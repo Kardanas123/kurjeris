@@ -39,7 +39,7 @@ function render(full=false,g=c.getContext('2d'),W=innerWidth,H=innerHeight,pixel
  g.strokeText(o.n,x,y);g.fillText(o.n,x,y);used.push([x,y,w]);seen.add(o.n);break}
  }g.restore()}
  g.strokeStyle=g.fillStyle='#d21d68';g.lineWidth=3;g.beginPath();for(let [x,y] of pts)g.lineTo(sx(x),sy(y));g.stroke();for(let [x,y] of pts){g.beginPath();g.arc(sx(x),sy(y),5,0,7);g.fill()}
- if(full!==true)van();let m=[.5,1,2,5,10,20,50,100,200,500,1000,2000,5000].filter(v=>v*z<140).pop()||1
+ if(full!==true&&typeof van==='function')van();let m=[.5,1,2,5,10,20,50,100,200,500,1000,2000,5000].filter(v=>v*z<140).pop()||1
  $('scale').style.width=m*z+'px';$('scale').textContent=m>=1000?m/1000+' km':m+' m'
 }
 function zoom(f,x=W/2,y=H/2){let old=z;z=Math.min(22,Math.max(.012,z*f));X+=(x-W/2)*(1/old-1/z);Y+=(y-H/2)*(1/old-1/z);draw()}

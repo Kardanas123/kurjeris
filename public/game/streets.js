@@ -270,6 +270,10 @@ function streets(g,X,Y,W,H,z,r,visible,layer,game,paintKatedros){
 
 function surface(x,y,collision=false){
  if(x<-8370||x>4770||y<-5070||y>5070)return -1
+ if(typeof activePNVZ!=='undefined'&&activePNVZ){
+   const value=activePNVZ.surface(x,y,collision)
+   if(value!=null)return value
+ }
  let road=mainRoad18(x,y)||(x>=475&&x<=491.9&&y>94&&y<144)||(x>=471&&x<475&&y>139&&y<144),water=false
  for(let o of cells.get(cell(x,y))||[]){
  if(o.k=='h'){if(detector.isPointInPath(o.collisionPath||o.path,x,y,'evenodd'))return -1}

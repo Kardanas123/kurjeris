@@ -43,13 +43,19 @@ function drawVetraMarker(ctx,heading){
  ctx.fillText('Vėtra',labelX,labelY)
  ctx.restore()
 }
+let radarSource=null
 function updateRadar(){
  if(panels.mapOpen)return
- if(Math.hypot(car.x-mx,car.y-my)>120){
+ const source=typeof activePNVZ==='undefined'?null:activePNVZ
+ if(Math.hypot(car.x-mx,car.y-my)>120||radarSource!==source){
+ radarSource=source
  mx=car.x;my=car.y
  paintGround(mc,mx,my,1,600,600,1)
+ if(source)source.radar(mc,mx,my)
+ else {
  mc.fillStyle="#d7dada"
  for(const o of types.h)if(o.a<mx+300&&o.d>mx-300&&o.b<my+300&&o.e>my-300){mc.save();mc.translate(300-mx,300-my);mc.fill(o.path,"evenodd");mc.restore()}
+ }
  }
  mini.setTransform(1,0,0,1,160,160)
  mini.rotate(-follow-Math.PI/2)

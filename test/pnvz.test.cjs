@@ -50,3 +50,21 @@ test('PNVZ facades and roofs produce finite geometry across the entire legacy gr
    mesh.geometry.dispose()
  })
 })
+test('PNVZ regional packs cover all indexed regions and contain the city and model sites',()=>{
+ const load=name=>JSON.parse(require('node:zlib').gunzipSync(fs.readFileSync(__dirname+'/../public/game/pnvz/map/'+name+'.gz')))
+ const idx=load('index'),regions={},models=new Set(vm.runInNewContext(read('pnvzIndex')+'\n;pnvzSites.map(s=>s[0])'))
+ for(const name of new Set(Object.values(idx.packs))){
+   const data=load(name)
+   for(const [key,r] of Object.entries(data)){
+     assert.equal(idx.packs[key],name)
+     assert.ok(!regions[key])
+     regions[key]=r
+     for(const tile of Object.values(r.t))for(const b of tile.b||[])models.delete(b.i)
+   }
+ }
+ assert.deepEqual(Object.keys(regions).sort(),idx.R.sort())
+ assert.equal(models.size,0)
+ assert.equal(idx.B.length,46)
+ assert.ok(regions['1_0'].t['9_4'].a.length)
+ assert.ok(regions['-1_0'].t['-7_1'].a.length)
+})
