@@ -48,7 +48,8 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       })
     }
     const file = path==='/' ? '/index.html' : path
-    if(!/^\/game\/peds\/ped\d{2}_[mf]_[a-z]+\.glb$/.test(file) && file!=='/game/Kniaudiskiu75.glb' && file!=='/game/Vetra.glb' && file!=='/game/Silas.glb' && file!=='/data/panevezys_city.json' && file!=='/data/katedros-ortofoto.json' && file!=='/game/kurjeris.webmanifest' && file!=='/index.html' && !/^\/game\/(textures\/)?[\w.-]+\.(js|css|avif|wav)$/.test(file))
+    const pnvz=/^\/game\/pnvz\/(?:shared|m_-?\d+_-?\d+)\.gz$/.test(file)
+    if(!pnvz&&!/^\/game\/peds\/ped\d{2}_[mf]_[a-z]+\.glb$/.test(file) && file!=='/game/Kniaudiskiu75.glb' && file!=='/game/Vetra.glb' && file!=='/game/Silas.glb' && file!=='/data/panevezys_city.json' && file!=='/data/katedros-ortofoto.json' && file!=='/game/kurjeris.webmanifest' && file!=='/index.html' && !/^\/game\/(textures\/)?[\w.-]+\.(js|css|avif|wav)$/.test(file))
       return res.writeHead(404).end()
     const types={glb:'model/gltf-binary',json:'application/json',webmanifest:'application/manifest+json',js:'text/javascript',html:'text/html',css:'text/css',avif:'image/avif',wav:'audio/wav'}
     if(file==='/index.html'){
@@ -72,7 +73,8 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       res.setHeader('Cache-Control',versioned?'private, max-age=31536000, immutable':'private, no-cache')
       if(req.headers['if-none-match']===etag)return res.writeHead(304).end()
     }
-    res.setHeader('Content-Type',types[file.split('.').pop()])
+    if(pnvz)res.setHeader('Content-Encoding','gzip')
+    res.setHeader('Content-Type',pnvz?'application/octet-stream':types[file.split('.').pop()])
     fs.createReadStream(source).on('error',()=>res.writeHead(404).end()).pipe(res)
   })
   server.requestTimeout=15000

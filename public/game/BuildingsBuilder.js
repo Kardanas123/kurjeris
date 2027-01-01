@@ -303,7 +303,11 @@ const BuildingsBuilder=(()=>{
   scene.add(group)
   let k75=null,pending75=false,retry75=0
   let revision=0,lastX=Infinity,lastZ=Infinity,lastScale,loaded=false
+  const pnvz=typeof pnvzBuildings==="function"?pnvzBuildings(T,()=>{lastX=Infinity}):null
+  const sites=new WeakMap()
   function add(o){
+   const site=pnvz?.match(o)
+   if(site)sites.set(o,site)
    const key=Math.floor(o.a/100)*10000+Math.floor(o.b/100)
    if(!cells.has(key))cells.set(key,[])
    cells.get(key).push(o)
@@ -335,7 +339,7 @@ const BuildingsBuilder=(()=>{
    }
    loaded=true;revision++;lastX=Infinity
   }).catch(err=>console.warn('OSM detail',err))
-  function drop(o,m){group.remove(m);if(!m.isK75)m.traverse(c=>c.geometry?.dispose());active.delete(o)}
+  function drop(o,m){group.remove(m);if(!m.isK75&&!m.isPNVZ)m.traverse(c=>c.geometry?.dispose());active.delete(o)}
   function show(camera,focus,dist,mult){
    if(!camera){for(const [o,m] of active)drop(o,m);lastX=Infinity;return}
    group.visible=!!buildingsOn&&(tour||dist<260)
@@ -350,7 +354,8 @@ const BuildingsBuilder=(()=>{
     for(const o of cells.get(i*10000+j)||[]){
      if(o.d<x-radius||o.a>x+radius||o.e<z-radius||o.b>z+radius||o.p?.length<3)continue
      keep.add(o)
-     const custom=isK75(o)
+     const model=pnvz?.get(sites.get(o))
+     const custom=!model&&isK75(o)
      if(custom&&!k75&&!pending75&&performance.now()>=retry75){
       pending75=true
       loadK75(T).then(asset=>{
@@ -362,16 +367,17 @@ const BuildingsBuilder=(()=>{
       }).finally(()=>{pending75=false})
      }
      let m=active.get(o)
-     if(m&&custom&&k75&&!m.isK75){drop(o,m);m=null}
+     if(m&&((model&&m!==model)||(custom&&k75&&!m.isK75))){drop(o,m);m=null}
      if(m&&m.rev!==revision){drop(o,m);m=null}
      if(!m){
-      m=custom&&k75?placeK75(T,o,k75):build(T,o,mat,line)
+      m=model||(custom&&k75?placeK75(T,o,k75):build(T,o,mat,line))
       m.rev=revision;m.base=m.material
       active.set(o,m);group.add(m)
      }
-     m.position.y=height((o.a+o.d)/2,(o.b+o.e)/2)
+     m.position.y=m.isPNVZ?height(m.position.x,m.position.z):height((o.a+o.d)/2,(o.b+o.e)/2)
     }
     for(const [o,m] of active)if(!keep.has(o))drop(o,m)
+    pnvz?.sweep()
    }
    const darkness=typeof env==='undefined'?0:(env.night||0)
    const dusk=T.MathUtils.smoothstep(darkness,.15,.85)
@@ -381,6 +387,7 @@ const BuildingsBuilder=(()=>{
     if(o.path&&!tour&&dist<95&&o.a<=Math.max(x,x+dx)&&o.d>=Math.min(x,x+dx)&&o.b<=Math.max(z,z+dz)&&o.e>=Math.min(z,z+dz))
      for(let t=.05;t<1&&!hide;t+=.05)hide=detector.isPointInPath(o.path,x+dx*t,z+dz*t,'evenodd')
     // Preserve the GLB's per-group textures when the camera crosses the building.
+    if(m.isPNVZ){m.visible=!hide;continue}
     if(k75&&m.isK75&&hide){
      m.base.faded??=m.base.map(base=>{
       const transparent=base.clone()
