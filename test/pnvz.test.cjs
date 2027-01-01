@@ -3,7 +3,8 @@ const test=require('node:test'),T=require('../public/game/three.min.js')
 const read=name=>fs.readFileSync(__dirname+'/../public/game/'+name+'.js','utf8')
 test('PNVZ packs match distinct old footprints and can be streamed and disposed',async()=>{
  const context=vm.createContext({console,performance,TextDecoder,Blob,createImageBitmap:async()=>({}),fetch:async url=>{
-   const buf=require('node:zlib').gunzipSync(fs.readFileSync(__dirname+'/../public'+url))
+   assert.equal(new URL(url,'https://example.org/game/').pathname,'/game/'+url)
+   const buf=require('node:zlib').gunzipSync(fs.readFileSync(__dirname+'/../public/'+url))
    return new Response(buf)
  }})
  const [sites,create]=vm.runInContext(read('pnvzIndex')+'\n'+read('pnvz')+'\n;[pnvzSites,pnvzBuildings]',context)
@@ -30,4 +31,22 @@ test('PNVZ packs match distinct old footprints and can be streamed and disposed'
    assert.equal(pack.buf,null)
    assert.ok(pack.sites.every(site=>!site.mesh))
  }
+})
+test('PNVZ facades and roofs produce finite geometry across the entire legacy grid',()=>{
+ const rows=JSON.parse(require('node:zlib').gunzipSync(fs.readFileSync(__dirname+'/../public/game/pnvz/houses.gz')))
+ const build=vm.runInNewContext(read('pnvzHouses')+'\n;pnvzHouses(T)',{T})
+ const city=vm.runInNewContext(read('city')+'\n;data')
+ const houses=city.filter(([type])=>type==='h')
+ assert.equal(houses.length,rows.length)
+ assert.equal(rows.filter(Boolean).length,24538)
+ houses.forEach(([,,p],i)=>{
+   const x=p.map(q=>q[0]),z=p.map(q=>q[1])
+   const o={p,a:Math.min(...x),b:Math.min(...z),d:Math.max(...x),e:Math.max(...z)}
+   const mesh=build(o,rows[i])
+   assert.ok(mesh,'missing mesh '+i)
+   const {position,win,color}=mesh.geometry.attributes
+   assert.equal(position.count,win.count)
+   for(const a of [position,win,color])assert.ok(a.array.every(Number.isFinite),'invalid vertex '+i)
+   mesh.geometry.dispose()
+ })
 })

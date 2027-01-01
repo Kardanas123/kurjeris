@@ -304,7 +304,17 @@ const BuildingsBuilder=(()=>{
   let k75=null,pending75=false,retry75=0
   let revision=0,lastX=Infinity,lastZ=Infinity,lastScale,loaded=false
   const pnvz=typeof pnvzBuildings==="function"?pnvzBuildings(T,()=>{lastX=Infinity}):null
-  const sites=new WeakMap()
+  const sites=new WeakMap(),styles=new WeakMap()
+  const makeHouse=typeof pnvzHouses==='function'?pnvzHouses(T):null
+  if(makeHouse)fetch('game/pnvz/houses.gz').then(r=>{
+   if(!r.ok)throw Error('PNVZ '+r.status)
+   return r.json()
+  }).then(rows=>{
+   if(rows.length!==types.h.length)throw Error('PNVZ footprint count')
+   rows.forEach((row,i)=>{if(row)styles.set(types.h[i],row)})
+   revision++;lastX=Infinity
+  }).catch(err=>console.warn('PNVZ houses',err))
+
   function add(o){
    const site=pnvz?.match(o)
    if(site)sites.set(o,site)
@@ -314,7 +324,7 @@ const BuildingsBuilder=(()=>{
   }
   for(const o of types.h)add(o)
 
-  fetch('/data/panevezys_city.json').then(r=>r.json()).then(data=>{
+  fetch('data/panevezys_city.json').then(r=>r.json()).then(data=>{
    const [lat,lon]=data.center
    const convert=([x,z])=>TerrainBuilder.register(TerrainBuilder.project(lon+x/(111570*Math.cos(lat*Math.PI/180)),lat-z/111336))
    for(const rec of data.buildings){
@@ -370,7 +380,7 @@ const BuildingsBuilder=(()=>{
      if(m&&((model&&m!==model)||(custom&&k75&&!m.isK75))){drop(o,m);m=null}
      if(m&&m.rev!==revision){drop(o,m);m=null}
      if(!m){
-      m=model||(custom&&k75?placeK75(T,o,k75):build(T,o,mat,line))
+      m=model||(custom&&k75?placeK75(T,o,k75):makeHouse?.(o,styles.get(o))||build(T,o,mat,line))
       m.rev=revision;m.base=m.material
       active.set(o,m);group.add(m)
      }

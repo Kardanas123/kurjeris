@@ -16,7 +16,7 @@ const SHM = {}; async function readGLB(buf) { const d = new DataView(buf); if (d
  }
  let shared,epoch=0
  async function request(key){
-   const r=await fetch('/game/pnvz/'+key+'.gz')
+   const r=await fetch('game/pnvz/'+key+'.gz')
    if(!r.ok)throw Error(key+' '+r.status)
    return r.arrayBuffer()
  }

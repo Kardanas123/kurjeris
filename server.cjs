@@ -48,7 +48,7 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       })
     }
     const file = path==='/' ? '/index.html' : path
-    const pnvz=/^\/game\/pnvz\/(?:shared|m_-?\d+_-?\d+)\.gz$/.test(file)
+    const pnvz=/^\/game\/pnvz\/(?:houses|shared|m_-?\d+_-?\d+)\.gz$/.test(file)
     if(!pnvz&&!/^\/game\/peds\/ped\d{2}_[mf]_[a-z]+\.glb$/.test(file) && file!=='/game/Kniaudiskiu75.glb' && file!=='/game/Vetra.glb' && file!=='/game/Silas.glb' && file!=='/data/panevezys_city.json' && file!=='/data/katedros-ortofoto.json' && file!=='/game/kurjeris.webmanifest' && file!=='/index.html' && !/^\/game\/(textures\/)?[\w.-]+\.(js|css|avif|wav)$/.test(file))
       return res.writeHead(404).end()
     const types={glb:'model/gltf-binary',json:'application/json',webmanifest:'application/manifest+json',js:'text/javascript',html:'text/html',css:'text/css',avif:'image/avif',wav:'audio/wav'}
