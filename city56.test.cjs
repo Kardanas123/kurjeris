@@ -34,6 +34,11 @@ test('courtyard and pitched roof',()=>{
  assert.equal(houses.info({shop:'supermarket'}).type,'supermarket')
 })
 
+test('server finishes street preparation before starting traffic',()=>{
+ const {buildings,paths,lights}=require('./build-roads.cjs')
+ assert.ok(buildings.length&&buildings.every(o=>o.t))
+ assert.ok(paths.length&&lights.length)
+})
 test('city-wide phase separation and all-red pedestrian interval',()=>{
  const {sites,paths,roads}=require('./build-roads.cjs')
  const controller=require('./public/game/phases56.js')(sites)
@@ -69,7 +74,9 @@ test('lane offsets meet at the same vertex on a 90 degree bend',()=>{
 })
 test('the game loads the surveyed road layers before the street renderer',()=>{
  const page=fs.readFileSync(__dirname+'/public/index.html','utf8')
- for(const [,file] of page.matchAll(/<script defer[^>]*src="(game\/[^"?]+)/g))
+ const scripts=[...page.matchAll(/<script\b[^>]*\b(?:data-)?src="(game\/[^"?]+)/g)]
+ assert.ok(scripts.length)
+ for(const [,file] of scripts)
   assert.ok(fs.existsSync(__dirname+'/public/'+file),file)
  for(const name of ['surveyData','residential56','textures/photos','landscape','roadLots','materials','bays334']){
   const index=page.indexOf('game/'+name+'.js')

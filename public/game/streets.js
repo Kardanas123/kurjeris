@@ -122,6 +122,29 @@ sq([267,132,309,146,306,159,368,172,412,177,457,173,515,168,545,153,548,139,560,
 }
 
 const routes=[]
+// Shared with build-roads.cjs. The browser yields between batches, Node consumes them immediately.
+function* prepareRoutes35(){
+ let batch=0
+for(let k of ['m','r','s','h','p'])for(let o of types[k]||[]){
+ if(++batch%128===0)yield
+ const t=o.t=lines.get(lineKey(o.p))||{};if(k=='h'||k=='p')continue
+ o.direction=t.oneway=='-1'?-1:['yes','1','true'].includes(t.oneway)||t.junction=='roundabout'&&t.oneway!='no'?1:0
+ o.lanes=clip(parseInt(t.lanes)||0,0,8)
+ Object.assign(o,RoadsBuilder.dimensions(o))
+ o.length=0;o.segs=[]
+ for(let i=1;i<o.p.length;i++){
+ let [x,y]=o.p[i-1],[u,v]=o.p[i],l=Math.hypot(u-x,v-y);if(l<.01)continue
+ o.segs.push({x,y,l,dx:(u-x)/l,dy:(v-y)/l,start:o.length});o.length+=l}
+ routes.push(o)
+}
+}
+function* linkSigns35(){
+ let batch=0
+ for(const sign of signs){
+   if(++batch%64===0)yield
+   sign.link=closest(...sign.p)
+ }
+}
 function lateral309(o,d,off,dir=0){
  if(!o.taper)return off
  const t=o.taper,k=d<t[2]/2?0:1,target=t[4+k]
@@ -290,21 +313,6 @@ for(let [k,p,t] of extras.concat(ramygalos65YardSurfaces,autoservisasSurfaces)){
  if(k=='parking'||k=='plaza')for(let x=Math.floor(a/50);x<=d/50;x++)for(let y=Math.floor(b/50);y<=e/50;y++){
  let id=x*10000+y;if(!cells.has(id))cells.set(id,[]);cells.get(id).push(lot)}
 }
-
-for(let k of ['m','r','s','h','p'])for(let o of types[k]||[]){
- if(++batch%128===0)yield
- const t=o.t=lines.get(lineKey(o.p))||{};if(k=='h'||k=='p')continue
- o.direction=t.oneway=='-1'?-1:['yes','1','true'].includes(t.oneway)||t.junction=='roundabout'&&t.oneway!='no'?1:0
- o.lanes=clip(parseInt(t.lanes)||0,0,8)
- Object.assign(o,RoadsBuilder.dimensions(o))
- o.length=0;o.segs=[]
- for(let i=1;i<o.p.length;i++){
- let [x,y]=o.p[i-1],[u,v]=o.p[i],l=Math.hypot(u-x,v-y);if(l<.01)continue
- o.segs.push({x,y,l,dx:(u-x)/l,dy:(v-y)/l,start:o.length});o.length+=l}
- routes.push(o)
-}
-
-
-
- for(let s of signs){if(++batch%64===0)yield;s.link=closest(...s.p)}
+ yield* prepareRoutes35()
+ yield* linkSigns35()
 }

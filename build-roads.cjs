@@ -4,12 +4,13 @@ const part=(s,a,b)=>{let i=s.indexOf(a),j=s.indexOf(b,i+1);if(i<0||j<0)throw Err
 const lanes=read('lanes'),base=read('streets'),traffic=read('traffic')
 const boot="const types={},clip=(x,a,b)=>Math.max(a,Math.min(x,b)),tour=true,env={elapsed:0},activeWalkers=[]\nfor(let [k,n,p] of data){if(!'mrsh'.includes(k))continue;let x=p.map(t=>t[0]),y=p.map(t=>t[1]);(types[k]??=[]).push({k,n,p,a:Math.min(...x),b:Math.min(...y),d:Math.max(...x),e:Math.max(...y)})}\nfor(let [k,p,t] of extras){if(k==='road'||k==='building')lines.set(lineKey(p),t);if(k==='crossing'||k==='traffic_signals')signs.push({p,k})}\n"
 const graph=new Function([read('RoadsBuilder'),read('roads'),read('city'),boot,part(base,'const routes=[]','function closest'),`
+for(const batch of prepareRoutes35()){}
 const cells=new Map(),cell=(x,y)=>Math.floor(x/50)*10000+Math.floor(y/50)
 for(const o of routes)for(let x=Math.floor((o.a-7)/50);x<=Math.floor((o.d+7)/50);x++)for(let y=Math.floor((o.b-7)/50);y<=Math.floor((o.e+7)/50);y++){
  const k=x*10000+y;if(!cells.has(k))cells.set(k,[]);cells.get(k).push(o)
 }
 
-`,part(read('landscape'),'const roadSection18','function orthoJunctions'),part(base,'function closest','function streets('),lanes,part(traffic,'const crossings17','const parkedBays'),"const lightSites=junctionSignals()",read('roadside').split('\n')[1],`
+`,part(read('landscape'),'const roadSection18','function orthoJunctions'),part(base,'function closest','function streets('),'for(const batch of linkSigns35()){}',lanes,part(traffic,'const crossings17','const parkedBays'),"const lightSites=junctionSignals()",read('roadside').split('\n')[1],`
 const parking=[]
 const blocks=(types.h||[]).filter(h=>h.t.building==='apartments'||Number(h.t['building:levels'])>=4)
 for(const o of routes){
