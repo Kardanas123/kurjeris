@@ -50,6 +50,11 @@ function step(dt, tiltTurn=0){
  const tune=b.handling||handling297
  const frontWheelDrive=tune.layout==='fwd'
  let grip=(road?.9:.46)*(1-wet*.36)*(tune.grip||1),brake=gas*v<-.12,hand=keys.Space
+ const handBrakeRamp=tune.handBrakeRamp,lever=hand?1:0
+ const pressure=b.handBrakePressure=handBrakeRamp
+  ?lever+((b.handBrakePressure||0)-lever)*Math.exp(-dt/(handBrakeRamp*(hand?1:1.5)))
+  :lever
+ const rearLocked=pressure>.65
  const pedals=(keys.KeyW||keys.ArrowUp)&&(keys.KeyS||keys.ArrowDown)
  b.burnout=!!(pedals&&!hand&&Math.abs(v)<1.2)
  if(b.burnout){v=0;b.burnAngle=((b.burnAngle||0)+59*dt)%(2*Math.PI)}
@@ -62,9 +67,10 @@ function step(dt, tiltTurn=0){
  brake=!!(brake||b.reverseDelay)
  if(gas*v<0&&!brake)v=0
  b.brake56=!!(hand||brake)
- // The handbrake acts on the rear wheels, leaving FWD traction in either direction.
- const handBrakeCutsDrive=hand&&!frontWheelDrive
- const target=brake||handBrakeCutsDrive?0:gas
+ // A coupled AWD car can retain some propulsion while dragging the rear axle.
+ const handBrakeDrive=tune.handBrakeDrive??(frontWheelDrive?1:0)
+ const driveShare=1-pressure*(1-handBrakeDrive)
+ const target=brake||!driveShare?0:gas
  let acceleration
  if(tune.ratios){
   b.throttle=target
@@ -76,10 +82,10 @@ function step(dt, tiltTurn=0){
   b.throttle=target?target+(Math.sign(b.throttle)===target?b.throttle-target:-target)*Math.exp(-dt*16):0
   acceleration=Math.min(grip*7.7,gas>0?tune.force/tune.mass:3.1,tune.power/tune.mass/Math.max(1,Math.abs(v)))
  }
- const drive=b.throttle*acceleration
+ const drive=b.throttle*acceleration*driveShare
  // Hill start assist prevents small backward rolls from re-engaging the brake.
  const slope=9.81*grade/Math.hypot(1,grade)
- const assist=target*slope>0?clip(1-Math.abs(v)/2,0,1):0
+ const assist=target*slope>0?clip(1-Math.abs(v)/2,0,1)*driveShare:0
  const resistance=.343*v*Math.abs(v)/tune.mass+slope*(1-assist)
  v+=(drive-resistance)*dt
  // Keep the service brake decisive at city speeds while preserving the
@@ -87,11 +93,12 @@ function step(dt, tiltTurn=0){
  const pedalBraking=grip*(road?18:15)*(tune.brakeScale||1)
  // Reverse acceleration loads the front axle and unloads the dragging rear tyres.
  const handBraking=grip*(tune.handBrake??arcade.handBrake)*(frontWheelDrive&&target<0?.65:1)
- const decel=(road?.15:.52)+(brake?pedalBraking:hand?handBraking:gas?0:.46)
+ const coastBraking=gas?0:.46
+ const decel=(road?.15:.52)+(brake?pedalBraking:pressure*handBraking+(1-pressure)*coastBraking)
  v=Math.sign(v)*Math.max(0,Math.abs(v)-decel*dt)
  v=clip(v,-8,road?(tune.maxSpeed??46):Math.max(17,Math.abs(b.v)-1.15*dt))
  if(b.burnout)v=0
- const speed=Math.abs(v),sliding=hand&&speed>4
+ const speed=Math.abs(v),sliding=rearLocked&&speed>4
 
  // Single-track model. Blend parking geometry into axle forces at 4–8 m/s.
  const L=tune.wheelbase,front=L*.41,rear=L-front
@@ -111,12 +118,12 @@ function step(dt, tiltTurn=0){
  const dryGrip=1+((tune.dryLateralGrip??1)-1)*dryRoad
  const traction=grip*17.8*dryGrip*(1-.65*skid)*(brake?.82:1)
  // The driving force already spent on an axle eats into its cornering budget.
- const demand=clip(Math.abs(b.throttle)*Math.abs(acceleration)/(traction||1),0,1)
+ const demand=clip(Math.abs(drive)/(traction||1),0,1)
  // A handbrake slide leaves a short tail so the rear stays loose long enough to
  // be caught. It is driven only by the input, never by the car's own motion,
  // otherwise a small slide would feed back and grow without bound.
- b.drift=Math.max(0,(b.drift||0)-dt*1.7)
- if(sliding)b.drift=1
+ const driftTail=Math.max(0,(b.drift||0)-dt*1.7)
+ b.drift=handBrakeRamp?pressure*clip((speed-4)/3,0,1):sliding?1:driftTail
  // Lifting off mid-corner moves weight to the front and unloads the rear.
  const liftTarget=gas<=0&&!brake&&speed>8&&Math.abs(b.steer||0)>.15?1:0
  b.lift=(b.lift||0)+(liftTarget-(b.lift||0))*(1-Math.exp(-dt*(liftTarget?5:3)))
@@ -153,7 +160,7 @@ function step(dt, tiltTurn=0){
  b.yaw=yaw
  v=Math.min(v,tune.maxSpeed??46)
  // A dragged rear axle smokes under the lever, or while it is still sliding after release.
- b.rearTireSlide=Math.abs(v)>1.2&&(hand||b.drift>.45&&Math.abs(b.side-rear*yaw)>1)
+ b.rearTireSlide=Math.abs(v)>1.2&&(rearLocked||b.drift>.45&&Math.abs(b.side-rear*yaw)>1)
  dx=Math.cos(a);dy=Math.sin(a)
  let u=x+(dx*v-dy*b.side)*dt,w=y+(dy*v+dx*b.side)*dt
  for(let p of [-2.11,0,2.11])for(let q of [-.85,.85])if(surface(u+p*dx-q*dy,w+p*dy+q*dx,true)<0){glass301.bump(Math.abs(v));b.v=-v*.16;b.side=0;return}
@@ -165,7 +172,7 @@ function step(dt, tiltTurn=0){
  }
  const wheelTravel=v*dt
  Object.assign(b,{x:u,y:w,v,a,grade,road,dist:b.dist+Math.hypot(u-x,w-y),
-  wheelTravel:(b.wheelTravel||0)+wheelTravel,rearWheelTravel:(b.rearWheelTravel||0)+(hand?0:wheelTravel)})
+  wheelTravel:(b.wheelTravel||0)+wheelTravel,rearWheelTravel:(b.rearWheelTravel||0)+(rearLocked?0:wheelTravel)})
 }
 const terrainIndex=new WeakMap()
 function tileItems(arr,X,Y){

@@ -6,8 +6,9 @@ const vm = require('node:vm')
 
 const physics = readFileSync(resolve(__dirname, '../public/game/physics.js'), 'utf8')
 const silas = readFileSync(resolve(__dirname, '../public/game/silas.js'), 'utf8')
+const garage = readFileSync(resolve(__dirname, '../public/game/garage33.js'), 'utf8')
 
-function simulation({wet = 0, road = true, speed = 0, layout = 'fwd', useSilas = false} = {}) {
+function simulation({wet = 0, road = true, speed = 0, layout = 'fwd', useSilas = false, useVetra = false} = {}) {
   const car = {x: 0, y: 0, a: 0, v: speed / 3.6, side: 0, steer: 0, throttle: 0, dist: 0}
   const context = vm.createContext({
     car,
@@ -16,11 +17,14 @@ function simulation({wet = 0, road = true, speed = 0, layout = 'fwd', useSilas =
     clip: (value, min, max) => Math.max(min, Math.min(max, value)),
     elev: () => 0,
     surface: () => road ? 1 : 0,
+    addEventListener() {},
     glass301: {bump() {}},
     roadImpact46: {contact: () => null}
   })
-  vm.runInContext(silas + '\n' + physics, context)
-  car.handling = useSilas ? vm.runInContext('silasHandling', context) : {...vm.runInContext('handling297', context), layout}
+  vm.runInContext(silas + '\n' + physics + '\n' + garage, context)
+  if (useVetra) car.handling = vm.runInContext('garageCars[4][2]', context)
+  else if (useSilas) car.handling = vm.runInContext('silasHandling', context)
+  else car.handling = {...vm.runInContext('handling297', context), layout}
   const step = vm.runInContext('step', context)
   const smoke = vm.runInContext('tireSmokeAxles', context)
   return {
@@ -106,4 +110,27 @@ test('handbrake allows FWD traction in both directions and keeps the stop before
     if (car.v === 0) stopped = true
   }
   assert.ok(stopped && car.v < 0)
+})
+
+test('Vėtra builds and releases the rear slide progressively and retains partial drive', () => {
+  const hand = simulation({useVetra: true, speed: 80})
+  const both = simulation({useVetra: true, speed: 80})
+  const power = simulation({useVetra: true, speed: 80})
+  hand.keys.Space = both.keys.Space = 1
+  both.keys.KeyW = power.keys.KeyW = 1
+  both.tick()
+  assert.ok(both.car.drift > 0 && both.car.drift < .15)
+  assert.deepEqual(both.smoke(), [false, false])
+  hand.tick(59)
+  both.tick(58)
+  power.tick(59)
+  assert.ok(both.car.drift > .95)
+  assert.ok(hand.car.v < both.car.v && both.car.v < power.car.v)
+  assert.deepEqual(both.smoke(), [false, true])
+  both.keys.Space = 0
+  both.tick(12)
+  assert.ok(both.car.drift > .4 && both.car.drift < .8)
+  both.tick(84)
+  assert.ok(both.car.drift < .02)
+  assert.deepEqual(both.smoke(), [false, false])
 })

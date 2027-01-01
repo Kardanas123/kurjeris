@@ -31,14 +31,16 @@ Pavyzdžiui, kuriant galiniais ratais varomą kupė, galima siekti, kad jis iki 
 
 ## Rankinis, atbulinė eiga ir padangų dūmai
 
-Visiems automobiliams užrašyk varomą ašį, rankinio tipą ir, jei žinoma, transmisijos reakciją į rankinį. Kai turim tik FWD, RWD arba AWD, taikomos žemiau esančios žaidimo taisyklės. AWD atveju traukos atjungimas yra dabartinio modelio prielaida. Atskirai užrašyk, jei būsimas automobilis turi sistemą, kuri atjungia tik galinę pavarą ar laikant elektroninį rankinį stabdo visus keturis ratus.
+Visiems automobiliams užrašyk varomą ašį, rankinio tipą ir, jei žinoma, transmisijos reakciją į rankinį. Kai turim tik FWD, RWD arba AWD, taikomos žemiau esančios numatytosios žaidimo taisyklės. Jei žinoma konkreti AWD sistema, aprašyk, kiek traukos ji palieka stabdant galą ir kaip greitai įsijungia rankinis. Atskirai užrašyk, jei automobilis gali atjungti tik galinę pavarą ar elektroniniu rankiniu stabdo visus keturis ratus.
 
-| Įvestis arba būsena | FWD, pvz. „Šilas“ | RWD | AWD, pvz. „Vėtra“ |
+| Įvestis arba būsena | FWD, pvz. „Šilas“ | RWD | AWD pagal nutylėjimą |
 | --- | --- | --- | --- |
 | Riedant atleistas gazas ir laikomas rankinis (`Space`) | Stabdoma galinė ašis. Dūmai sklinda nuo galinių ratų, kai jie tempiami keliu. | Tas pats. | Tas pats. |
 | Rankinis ir gazas (`W` arba `↑`) | Priekiniai ratai traukia, galiniai stabdomi. Jei priekiniai ratai prasisuka, dūmai gali sklisti ir iš priekio. | Žaidime tuo metu pavara traukos neperduoda. | Žaidime tuo metu pavara traukos neperduoda. |
 | Rankinis ir atbulinė eiga (`S` arba `↓`) | Jei automobilis dar važiuoja pirmyn, pirmiausia sustoja. Tada priekiniai ratai gali traukti automobilį atbulomis, kol galiniai stabdomi. Riedėjimo animacija sukasi atgal. | Žaidime rankinis užblokuoja variklio trauką atbulomis. | Žaidime rankinis užblokuoja variklio trauką atbulomis. |
 | Abu pedalai be rankinio, automobiliui beveik stovint | Variklis prasukinėja priekinius ratus, dūmai kyla priekyje. | Prasisuka galiniai ratai ir dūmai kyla gale. | Prasisuka abi ašys ir dūmai kyla nuo visų ratų. |
+
+„Vėtra GT“ turi atskirą AWD derinimą. Laikant pilnai įjungtą rankinį, fizika palieka apie pusę apskaičiuotos varomosios jėgos ir toliau stabdo galinę ašį. Abiem važiavimo kryptimis judesys priklauso nuo to, ar likusios traukos pakanka stabdymo pasipriešinimui įveikti. Rankinio slėgis ir galinės ašies slydimas didėja palaipsniui, o atleidus rankinį galas palaipsniui atgauna sukibimą.
 
 Laikant abu pedalus kartu su rankiniu, pirmenybė teikiama stabdymui. Vien rankinis stovint dūmų nesukuria. Modeliuose su atskirais ratais rankinis sustabdo galinių ratų riedėjimo animaciją. Atleidus rankinį ir riedant tiesiai dūmai nebeskleidžiami. Jei galas dar slysta, trumpą laiką dūmai gali toliau sklisti nuo galinių ratų. Dūmų vieta skaičiuojama iš automobilio ratų bazės ir aktyvios ašies.
 
