@@ -84,7 +84,11 @@ function step(dt, tiltTurn=0){
 
  // Single-track model. Blend parking geometry into axle forces at 4–8 m/s.
  const L=tune.wheelbase,front=L*.41,rear=L-front
- const steer=turn*(tune.steerAngle??.61)/(1+(tune.steerSpeed??arcade.steerSpeed)*speed*speed)
+ const steerSpeed=tune.steerSpeed??arcade.steerSpeed,speedSq=speed*speed
+ // Keep the low-speed curve and allow a gentler steering reduction above 18 m/s.
+ const highSpeedSq=Math.max(0,speedSq-18**2)
+ const steerLimit=steerSpeed*speed*speed+((tune.steerSpeedHigh??steerSpeed)-steerSpeed)*highSpeedSq
+ const steer=turn*(tune.steerAngle??.61)/(1+steerLimit)
  const response=(!turn?19:b.steer*turn<0?15:9)*(tune.steerRate||1)
  const skid=clip(b.skid296||0,0,1)
  b.skid296=Math.max(0,skid-dt*.96)
