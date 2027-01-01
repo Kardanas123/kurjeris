@@ -1,64 +1,103 @@
-// Both perspectives use the same Honda B18C exhaust pull, see
+// Šilas R uses the same Honda B18C exhaust pull for both perspectives, see
 // assets/vehicles/silas/audio: one loop per reference rpm, cut from the
 // recording at that rpm, so the timbre follows the revs like the pull does.
 // Names are the measured firing frequencies (rpm = 30 * f0); the last sample
 // is the rev limiter pop.
 const silasSamples=['940','2610','3480','4270','5120','6320','7190','pop']
 const silasSampleRpm=[940,2610,3480,4270,5120,6320,7190]
+const silasProfile={prefix:'Silas',tune:silasHandling,rpms:silasSampleRpm,samples:silasSamples,banks:new WeakMap()}
+// X2 uses its own six WAV loops and turbo, blow-off and flutter samples, see assets/vehicles/x2/audio.
+const x2SampleRpm=[950,1800,2850,3750,4800,6300]
+const x2Profile={prefix:'X2',tune:garageCars[6][2],rpms:x2SampleRpm,
+ samples:[...x2SampleRpm,'turbo','bov','flutter'],banks:new WeakMap(),turbo:true}
+
+function silasMix(rpm){return engineSampleMix(rpm,silasSampleRpm)}
+const sampledProfiles=[silasProfile,x2Profile]
+
 // Equal-power crossfade between the two loops around `rpm`, spaced on a log
 // scale: both play the same note and only the timbre slides. Below the first
 // reference the idle loop plays alone, above the last the top loop is pitched
 // up to the redline.
-function silasMix(rpm){
- const mix=new Array(silasSampleRpm.length).fill(0)
- if(rpm<=silasSampleRpm[0]){mix[0]=1;return mix}
+function engineSampleMix(rpm,rpms){
+ const mix=new Array(rpms.length).fill(0)
+ if(rpm<=rpms[0]){mix[0]=1;return mix}
  let i=1
- while(i<silasSampleRpm.length-1&&rpm>silasSampleRpm[i])i++
- const lo=silasSampleRpm[i-1],hi=silasSampleRpm[i]
+ while(i<rpms.length-1&&rpm>rpms[i])i++
+ const lo=rpms[i-1],hi=rpms[i]
  const u=clip(Math.log(rpm/lo)/Math.log(hi/lo),0,1)
  mix[i-1]=Math.cos(u*Math.PI/2);mix[i]=Math.sin(u*Math.PI/2)
  return mix
 }
-const silasBanks=new WeakMap()
-function silasSoundBank(ac,t){
- let bank=silasBanks.get(ac)
- if(!bank){bank={retry:0};silasBanks.set(ac,bank)}
+function motorSoundBank(ac,t,{banks,prefix,samples}){
+ let bank=banks.get(ac)
+ if(!bank){bank={retry:0};banks.set(ac,bank)}
  if(!bank.buffers&&!bank.loading&&t>=bank.retry){
   bank.loading=true
-  Promise.all(silasSamples.map(async name=>{
-   const url='game/sounds/Silas-'+name+'.wav'
+  Promise.all(samples.map(async name=>{
+   const url='game/sounds/'+prefix+'-'+name+'.wav'
    const response=await fetch(url,{signal:AbortSignal.timeout(10000)})
    if(!response.ok)throw Error(url+' '+response.status)
    return ac.decodeAudioData(await response.arrayBuffer())
   })).then(buffers=>{bank.buffers=buffers}).catch(error=>{
    bank.retry=ac.currentTime+5
-   console.warn('Šilas R audio failed to load',error)
+   console.warn(prefix+' audio failed to load',error)
   }).finally(()=>{bank.loading=false})
  }
  return bank.buffers
 }
 
-function silasSampleVoice(ac,bus,buffers,local){
+function motorSampleVoice(ac,bus,buffers,local,{rpms,turbo}){
  const out=ac.createGain(),pan=motorPanner(ac,local),filter=ac.createBiquadFilter()
  out.gain.value=0
  filter.type='lowpass';filter.Q.value=.4
  filter.connect(out).connect(pan).connect(bus)
- const loops=buffers.slice(0,silasSampleRpm.length).map(buffer=>{
+ function loop(buffer,destination){
   const src=ac.createBufferSource(),gain=ac.createGain()
   src.buffer=buffer;src.loop=true
   gain.gain.value=0
-  src.connect(gain).connect(filter)
+  src.connect(gain).connect(destination)
   src.start()
   return {src,gain}
- })
+ }
+ const loops=buffers.slice(0,rpms.length).map(buffer=>loop(buffer,filter))
+ const compressor=turbo?loop(buffers[rpms.length],out):null
+ const running=compressor?[...loops,compressor]:loops
  loops[loops.length-1].src.onended=()=>{
-  for(const {src,gain} of loops){src.disconnect();gain.disconnect()}
+  for(const {src,gain} of running){src.disconnect();gain.disconnect()}
   filter.disconnect();out.disconnect();pan.disconnect()
  }
- return {out,pan,filter,loops,pop:buffers[silasSampleRpm.length]}
+ return {out,pan,filter,loops,compressor,running,
+  pop:buffers[rpms.length],bov:buffers[rpms.length+1],flutter:buffers[rpms.length+2]}
 }
 
-function silasAudio(local=false){
+function motorOneShot(ac,out,buffer,level,rate,time){
+ const src=ac.createBufferSource(),gain=ac.createGain()
+ src.buffer=buffer;src.playbackRate.value=rate
+ gain.gain.value=level
+ src.connect(gain).connect(out)
+ src.onended=()=>{src.disconnect();gain.disconnect()}
+ src.start(time)
+}
+
+// Model the pressure envelope only. All three sounds are recorded WAV samples.
+function turboPlayback(voice,ac,t,dt,throttle,rpm,lifted,upshift,doppler){
+ const target=throttle*clip((rpm-1550)/3250,0,1)
+ const pressure=voice.pressure||0
+ const release=lifted&&pressure>.26
+ if(release){
+  const sample=pressure>.7?voice.bov:voice.flutter
+  motorOneShot(ac,voice.out,sample,.31+.28*pressure,doppler*(1.09-.14*pressure),t)
+ }
+ const start=release?pressure*.12:upshift?pressure*.8:pressure
+ const boost=start+(target-start)*(1-Math.exp(-dt/(target>start?.36:.19)))
+ voice.pressure=boost
+ const {src,gain}=voice.compressor
+ src.playbackRate.setTargetAtTime((.31+.52*boost+.21*rpm/8500)*doppler,t,.11)
+ gain.gain.setTargetAtTime(.18*boost,t,release?.028:.08)
+}
+
+function sampledMotor(profile,local){
+ const {tune,rpms,turbo}=profile
  const remote={}
  let voice,load=0,previousThrottle=0,lastTime=-Infinity,lastPop=-Infinity,lastShift=-Infinity,lastUp=-Infinity,lastDown=-Infinity
  let lastId,lastSpeed=0,lastDistance=0,lastGear,radial=0,onCam=false,cam=0,soundRpm=950
@@ -69,16 +108,16 @@ function silasAudio(local=false){
   if(!vehicle||distance>=120){
    if(voice){
     voice.out.gain.setTargetAtTime(0,t,.024)
-    for(const {src} of voice.loops)src.stop(t+.15)
+    for(const {src} of voice.running)src.stop(t+.15)
     voice=null
    }
    lastTime=-Infinity
    return
   }
   if(!voice){
-   const buffers=silasSoundBank(ac,t)
+   const buffers=motorSoundBank(ac,t,profile)
    if(!buffers)return
-   voice=silasSampleVoice(ac,bus,buffers,local)
+   voice=motorSampleVoice(ac,bus,buffers,local,profile)
   }
   const elapsed=t-lastTime,fresh=elapsed>.35||lastId!==vehicle.id
   const speed=Math.abs(vehicle.v)
@@ -86,7 +125,8 @@ function silasAudio(local=false){
   const throttle=local?clip(Math.abs(vehicle.throttle||0),0,1):
    clip(.25+.28*Math.min(1,speed/28)+acceleration*.17,.05,1)
   if(fresh){
-   remote.gear=1;onCam=false;cam=0;lastGear=undefined
+   voice.pressure=0
+   remote.gear=1;remote.shiftTime=0;onCam=false;cam=0;lastGear=undefined
    load=throttle;previousThrottle=throttle;radial=0
    lastShift=lastPop=lastUp=lastDown=-Infinity
   }else{
@@ -94,34 +134,33 @@ function silasAudio(local=false){
    const relativeSpeed=local?0:(distance-lastDistance)/Math.max(.025,elapsed)
    radial+=(relativeSpeed-radial)*(1-Math.exp(-elapsed/.09))
   }
-  if(!local)gearedForce(silasHandling,remote,speed,load,elapsed)
-  const {rpm=950,gear=1}=local?vehicle:remote
-  const revs=Math.max(950,rpm)
+  if(!local)gearedForce(tune,remote,speed,load,elapsed)
+  const {rpm=tune.idleRPM,gear=1}=local?vehicle:remote
+  const revs=Math.max(tune.idleRPM,rpm)
   const shifted=lastGear!==undefined&&lastGear!==gear
   const change=shifted?Math.sign(gear-lastGear):0
   if(shifted&&load>.45)lastShift=t
   if(change>0)lastUp=t
   if(change<0)lastDown=t
-  onCam=revs>=(onCam?silasHandling.vtecRpm-120:silasHandling.vtecRpm)
+  onCam=!!tune.vtecRpm&&revs>=(onCam?tune.vtecRpm-120:tune.vtecRpm)
 
   // The physics uses extra RPM at zero speed for launch and wheelspin.
   // Fade that into the actual wheel-driven RPM for the sound of clutch take-up.
   const launch=gear===1&&speed<5
-  const launchRpm=950+650*load+Math.max(0,speed-2.1)*475
+  const launchRpm=tune.idleRPM+650*load+Math.max(0,speed-2.1)*475
   const targetRpm=launch?Math.min(revs,launchRpm):revs
   soundRpm=fresh?targetRpm:soundRpm+(targetRpm-soundRpm)*(1-Math.exp(-elapsed/(shifted?.047:.082)))
   // The cam timbre is already in the loops; this flag only keeps the filter
   // bite of the high cam above the crossover.
   cam=fresh?+onCam:cam+((onCam?1:0)-cam)*(1-Math.exp(-elapsed/.045))
-  const mix=silasMix(soundRpm)
+  const mix=engineSampleMix(soundRpm,rpms)
   const doppler=343/(343+clip(radial,-58,58))
   // A downshift gets a short overrun blip, an upshift a brief exhaust cut.
   const blip=Math.exp(-(t-lastDown)/.16)
   const overrun=clip((soundRpm-2800)/3500,0,1)*(1-load)
   const exhaust=(.22+.58*load+.14*overrun)*(1-.30*Math.exp(-(t-lastUp)/.12))*(1+.22*blip)
   voice.loops.forEach(({src,gain},i)=>{
-   // The idle loop reaches 2.6x just before the 2610 rpm loop takes over.
-   src.playbackRate.setTargetAtTime(clip(soundRpm/silasSampleRpm[i],.33,2.6)*doppler,t,.028)
+   src.playbackRate.setTargetAtTime(clip(soundRpm/rpms[i],.33,2.6)*doppler,t,.028)
    gain.gain.setTargetAtTime(exhaust*mix[i],t,i===0?.063:.028)
   })
   const resonance=load*(cam*650)
@@ -135,7 +174,9 @@ function silasAudio(local=false){
   voice.out.gain.setTargetAtTime(level,t,.036)
   placeMotor(voice.pan,space,t)
   const lifted=local?previousThrottle>.60&&throttle<.18:load>.63&&acceleration<-2.5
-  if(!fresh&&t-lastPop>.34){
+  if(turbo){
+   turboPlayback(voice,ac,t,fresh?0:elapsed,throttle,soundRpm,!fresh&&lifted,change>0,doppler)
+  }else if(!fresh&&t-lastPop>.34){
    const downshiftPop=change<0&&revs>3000
    const burble=revs>2900&&load<.22&&acceleration<-1&&t-lastPop>.85&&Math.random()<.16
    let popLevel=0,rate=1,delay=.024
@@ -143,12 +184,7 @@ function silasAudio(local=false){
    else if(downshiftPop){popLevel=local?.19:.23;rate=.9+Math.random()*.18;delay=.012}
    else if(burble){popLevel=local?.11:.14;rate=.82+Math.random()*.32;delay=.02}
    if(popLevel){
-    const src=ac.createBufferSource(),gain=ac.createGain()
-    src.buffer=voice.pop;src.playbackRate.value=doppler*rate
-    gain.gain.value=popLevel
-    src.connect(gain).connect(voice.out)
-    src.onended=()=>{src.disconnect();gain.disconnect()}
-    src.start(t+delay)
+    motorOneShot(ac,voice.out,voice.pop,popLevel,doppler*rate,t+delay)
     lastPop=t
    }
   }

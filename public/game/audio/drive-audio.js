@@ -1,6 +1,9 @@
 // Engine samples by domasx2, RichieMcMullen and Pól (CC0), see motors.js.
 const sportMotor=vetraAudio(),playerSportMotor=vetraAudio()
-const localSilasMotor=silasAudio(true),remoteSilasMotor=silasAudio()
+const sampledMotors=sampledProfiles.map(profile=>({
+ index:garageCars.findIndex(([, ,tune])=>tune===profile.tune),
+ local:sampledMotor(profile,true),remote:sampledMotor(profile,false)
+}))
 // Keep the listener at the driver's position even when zooming out.
 function motorSpace(x,z,d){
  const side=x*Math.cos(azimuth)-z*Math.sin(azimuth)
@@ -139,16 +142,20 @@ function motorSound(traffic){
  const drivingVetra=garage33.id===4
  const throttle=clip(car.throttle||0,0,1)
  playerSportMotor(ac,volume,t,drivingVetra?{id:'local',x:car.x,z:car.y,v:car.v,angle:Math.PI/2-car.a}:null,car,throttle)
- const drivingSilas=garage33.id===5
- localSilasMotor(ac,volume,t,drivingSilas?car:null,car)
- let nearestSilas=null,nearestDistance=120
- for(const c of cars)if(c.vehicle===5&&!c.wreck){
-  const d=Math.hypot(c.x-car.x,c.z-car.y)
-  if(d<nearestDistance){nearestSilas=c;nearestDistance=d}
+ let customMotor=drivingVetra
+ for(const motor of sampledMotors){
+  const active=garage33.id===motor.index
+  customMotor||=active
+  motor.local(ac,volume,t,active?car:null,car)
+  let nearest=null,nearestDistance=120
+  for(const c of cars)if(c.vehicle===motor.index&&!c.wreck){
+   const d=Math.hypot(c.x-car.x,c.z-car.y)
+   if(d<nearestDistance){nearest=c;nearestDistance=d}
+  }
+  motor.remote(ac,volume,t,nearest,car)
  }
- remoteSilasMotor(ac,volume,t,nearestSilas,car)
- if(!hybridVoice&&!drivingSilas&&!drivingVetra)hybridVoice=hybridDrive(ac,volume)
- hybridVoice?.(drivingVetra||drivingSilas)
+ if(!hybridVoice&&!customMotor)hybridVoice=hybridDrive(ac,volume)
+ hybridVoice?.(customMotor)
  if(!voices){
   voices=[]
   Promise.all(engineSamples.map(async data=>{
@@ -174,7 +181,7 @@ function motorSound(traffic){
  if(!voices.length)return
  const near=[]
  for(const c of cars){
-  if(c.vetra||c.vehicle===4||c.vehicle===5||c.parking===2)continue
+  if(c.vetra||c.vehicle===4||sampledMotors.some(m=>m.index===c.vehicle)||c.parking===2)continue
   const d2=(c.x-car.x)**2+(c.z-car.y)**2
   const peer=c.vehicle!=null,range=peer?110:46
   // Keep racing opponents audible in dense traffic.

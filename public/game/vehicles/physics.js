@@ -47,7 +47,9 @@ function gearedForce(tune,state,speed,throttle,dt){
  const torque=Math.min(tune.torqueNm*(.8+.2*Math.min(1,state.rpm/Math.max(1,peakRpm))),
    tune.power*30/(Math.PI*state.rpm))
  const limiter=clip((tune.redline-rpmAtInput*ratio)/150,0,1)
- return torque*ratio*tune.finalDrive*tune.efficiency/tune.wheelRadius*limiter*(state.shiftTime?.3:1)
+ // Optional traction control caps wheel force before the shift torque cut.
+ const force=torque*ratio*tune.finalDrive*tune.efficiency/tune.wheelRadius
+ return Math.min(force,tune.maxDriveForce??Infinity)*limiter*(state.shiftTime?.3:1)
 }
 
 // Numeric map values distinguish road and unpaved ground. Named surfaces are also

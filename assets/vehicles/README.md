@@ -6,7 +6,7 @@
 | --- | --- |
 | Vėtra GT | [Modelis, eksportas ir garsas](vetra/README.md) |
 | Šilas R | [Modelis ir eksportas](silas/README.md) · [Garso šaltiniai ir eksportas](silas/audio/README.md) |
-| X2 | [Išorės modelis ir „Blender“ įskiepis](x2/README.md) |
+| X2 | [Modelis ir eksportas](x2/README.md) · [V8 ir turbinų garsai](x2/audio/README.md) |
 
 Žaidimas įkelia eksportuotus GLB failus iš `public/game/models/`, o WAV įkelia iš `public/game/sounds/`. Žaidimo automobilių parametrai skaitomi iš [vehicle-data.js](../../public/game/vehicles/vehicle-data.js), o važiavimą skaičiuoja [physics.js](../../public/game/vehicles/physics.js).
 
@@ -27,6 +27,7 @@ Jei automobiliui reikia savito garso, pateik turimus įrašus, variklio tipą, l
 | `lengthM`, `widthM`, `wheelbaseM`, `trackWidthM`, `wheelRadiusM` | Kėbulo ilgis ir plotis be veidrodėlių naudojami inercijai bei kliūčių patikrai. Ratų geometriją galima nuskaityti iš GLB. |
 | `frontWeightFraction`, `comHeightM`, `driveBiasFront` | Statinės apkrovos priekyje dalis (0–1), masės centro aukštis metrais, AWD priekiui tenkanti traukos dalis (numatyta 0,5). |
 | `topSpeedKmh`, `launchForce`, `CdA`, `Crr` | Minkšta greičio riba, starto jėga N, aerodinaminis plotas m², riedėjimo koeficientas. |
+| `maxDriveForce` | Pasirenkama didžiausia traukos jėga niutonais automobiliams su pavarų santykiais. Taikoma prieš perjungimo metu sumažinant trauką. |
 | `gearRatios`, `finalDrive`, `reverseRatio`, `torqueNm` | Mažėjantys pavarų santykiai, pagrindinė ir atbulinė pavara, momentas Nm. Jei pateiktos pavaros ir nežinomas momentas, pradinis įvertis gaunamas pagal galią ties 85 % ribinių sūkių. |
 | `idleRPM`, `redlineRPM`, `shiftUp`, `shiftDown`, `shiftDelay` | Sūkiai per minutę ir perjungimo trukmė sekundėmis. |
 | `peakMu`, `slidingMu`, `rearPeakMu`, `rearSlidingMu`, `peakSlipDeg`, `falloffDeg` | Priekinių ir galinių padangų sukibimas bei slydimo kreivės kampai laipsniais. |
@@ -90,15 +91,15 @@ Laikant abu pedalus kartu su rankiniu, pirmenybė teikiama stabdymui. Vien ranki
 - Pravažiuok siaurą vietą ir pasistatyk atbulomis. Patikrink, ar kontaktas su kliūtimi atitinka matomą automobilio gabaritą.
 - Paklausyk variklio nuo laisvos eigos iki aukštų sūkių. Patikrink perjungimus, skydelį ir, jei taikoma, peržiūrėk automobilį iš kito žaidėjo perspektyvos.
 
-### Šilo ir Vėtros atskaitos matavimai
+### Automobilių atskaitos matavimai
 
-Simuliacijos rezultatai iš `8f7b1d5` ant lygaus sauso asfalto. Šoninį poslinkį matuojame per pusę sekundės, nuo 150 km/h laikant gazą ir pilnai sukant vairą. Tuos pačius bandymus galima pakartoti iš projekto šaknies komanda `node scripts/vehicle.cjs`. [Bandymų scenarijus](../../scripts/vehicle.cjs)
+Simuliacijos rezultatai ant lygaus sauso asfalto. Šoninį poslinkį matuojame per pusę sekundės, nuo 150 km/h laikant gazą ir pilnai sukant vairą. Tuos pačius bandymus galima pakartoti iš projekto šaknies komanda `node scripts/vehicle.cjs`. [Bandymų scenarijus](../../scripts/vehicle.cjs)
 
 | Automobilis | 0–100 km/h | 100–0 km/h | Šoninis poslinkis |
 | --- | ---: | ---: | ---: |
 | Vėtra GT | 4,79 s | 20,74 m | 1,67 m |
 | Šilas R | 4,07 s | 19,85 m | 1,58 m |
-| X2 | [Išorės modelis ir „Blender“ įskiepis](x2/README.md) |
+| X2 | 2,71 s | 20,91 m | 1,32 m |
 
 ## Kur ieškoti kode
 

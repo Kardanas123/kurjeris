@@ -6,7 +6,7 @@ const vm = require('node:vm')
 
 const audio = readFileSync(join(__dirname, '../../public/game/audio/drive-audio.js'), 'utf8')
 const mix = vm.runInNewContext(audio + '\ntireSoundMix', {
-  vetraAudio() {}, silasAudio() {}, addEventListener() {},
+  vetraAudio() {}, sampledProfiles: [], addEventListener() {},
   clip: (n, min, max) => Math.max(min, Math.min(n, max))
 })
 

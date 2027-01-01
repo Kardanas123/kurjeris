@@ -23,7 +23,13 @@ const vehicleDefinitions = [
     idleRPM:950, redlineRPM:8400, shiftUp:8100, shiftDown:3600, vtecRpm:5700,
     overrides:{gripMultiplier:1.04, dryLateralGrip:1.10, dryRearGrip:1.32, powerSlipDamping:1.1,
       brakeDecelG:1.94, steerRate:.8, steeringLockDeg:38.96, gripAssist:9, steerKick:.7,
-      handBrake:3.8, steerSpeed:.0035, steerSpeedHigh:.001}}
+      handBrake:3.8, steerSpeed:.0035, steerSpeedHigh:.001}},
+  {id:'x2', name:'X2', description:'V8 Twin Turbo', modelRef:'X2.glb', class:'sports',
+    massKg:1450, powerKW:1000*.73549875, drivetrain:'AWD', driveBiasFront:.3, topSpeedKmh:350,
+    markers:{front:1.41,rear:-1.62,track:1.812,radius:.364}, lengthM:4.89, widthM:2.2,
+    frontWeightFraction:.43, torqueNm:1100, finalDrive:3.55, gearRatios:[3.45,2.38,1.8,1.44,1.2,1.04,.9],
+    idleRPM:900, redlineRPM:8500, shiftUp:8200, shiftDown:3800, shiftDelay:.06, efficiency:.92,
+    maxDriveForce:15450, steerSpeed:.004, steerSpeedHigh:.0016, dryRearGrip:1.16, brakeDecelG:1.85}
 ]
 
 // Version 1 defaults are part of saved handling. Add a new version for retuning.
@@ -81,7 +87,7 @@ function vehicleConfig(definition) {
   resolve('steerSpeedHigh',config.steerSpeed,'derived')
   resolve('rearPeakMu',config.peakMu,'derived')
   resolve('rearSlidingMu',definition.class==='drift'?config.rearPeakMu*.96:config.slidingMu,'derived')
-  for(const key of ['topSpeedKmh','gearRatios','torqueNm','vtecRpm'])
+  for(const key of ['topSpeedKmh','gearRatios','torqueNm','vtecRpm','maxDriveForce'])
     if(Object.hasOwn(definition,key)||Object.hasOwn(overrides,key))resolve(key)
   if(config.gearRatios&&!Object.hasOwn(config,'torqueNm'))
     resolve('torqueNm',config.powerKW*1000*30/(Math.PI*config.redlineRPM*.85),'derived')
