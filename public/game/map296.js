@@ -97,12 +97,11 @@ function mapControls296(map,getView,refresh,close,hover){
   const road=closest(x,y)
   if(road)angle=Math.atan2(road.s.dy,road.s.dx)+(road.o.direction<0?Math.PI:0)
   const dx=Math.cos(angle),dy=Math.sin(angle)
-  for(const a of [-2.2,0,2.2])for(const b of [-.95,0,.95]){
-   if(surface(x+a*dx-b*dy,y+a*dy+b*dx,true)<0){
-    popup.textContent='Vieta užimta';return
-   }
+  if(vehiclePoseBlocked(x,y,dx,dy,car.handling||handling297)){
+   popup.textContent='Vieta užimta';return
   }
-  Object.assign(car,{x,y,a:angle,v:0,side:0,steer:0,yaw:0,spin296:0,kick296:0,indicator:0,yieldGap:Infinity,street:''})
+  stopVehicle(car)
+  Object.assign(car,{x,y,a:angle,indicator:0,yieldGap:Infinity,street:''})
   hudText('street15','');resetCam();world?.invalidate();close()
  }
  return stop

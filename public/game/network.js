@@ -40,7 +40,8 @@ const liveDrivers=(()=>{
    if(msg.chaseStatus){panels.chaseStatus(msg.chaseStatus);return}
    if(msg.pursuitFix&&car){
     const [x,y]=msg.pursuitFix
-    Object.assign(car,{x,y,v:0,side:0,yaw:0});resetCam();world?.invalidate();return
+    stopVehicle(car)
+    Object.assign(car,{x,y});resetCam();world?.invalidate();return
    }
    if(msg.vetraResult){panels.vetraResult(msg.vetraResult);return}
    if('saved' in msg){panels.saved(msg.saved);return}
@@ -52,13 +53,14 @@ const liveDrivers=(()=>{
    if(msg.contact){
     if(!driving||!car||entry.flying||panels.paused)return
     const [nx,nz,push,dv,spin]=msg.contact,c=Math.cos(car.a),s=Math.sin(car.a)
-    const lateral=c*nz-s*nx
+    const lateral=c*nz-s*nx,tune=car.handling||handling297
     for(let i=0,n=Math.ceil(push/.24);i<n;i++){
      const x=car.x+nx*push/n,y=car.y+nz*push/n
-     if([-2.11,0,2.11].some(p=>[-.85,.85].some(q=>surface(x+p*c-q*s,y+p*s+q*c,true)<0)))break
+     if(vehiclePoseBlocked(x,y,c,s,tune))break
      car.x=x;car.y=y
     }
-    car.v=clip(car.v+(nx*c+nz*s)*dv,-75,75)
+    const speedBound=Math.max(75,Math.abs(car.v),tune.maxSpeed)
+    car.v=clip(car.v+(nx*c+nz*s)*dv,-speedBound,speedBound)
     car.side=clip(car.side+lateral*dv,-32,32)
     if(dv>1){
      car.spin296=spin;car.kick296=clip(lateral*dv*.035,-.34,.34)

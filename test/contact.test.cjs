@@ -1,5 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict')
 const contacts=require('../contact.cjs')
+const {garageCars}=require('../public/game/vehicleData.js')
 const player=(id,x,z,v,a=0)=>({id,pos:[x,z,a,v,0],contacts:true,last:0,readyState:1,messages:[],send(data){this.messages.push(JSON.parse(data))}})
 test('stationary player gets equal opposite impact and no double hit',()=>{
  const a=player(1,0,0,9),b=player(2,4,0,0),tick=contacts()
@@ -21,7 +22,7 @@ test('parallel lanes, stale and legacy clients stay clear',()=>{
  b.contacts=true;tick([a,b],2000);assert.equal(a.messages.length,0)
 })
 test('side impact causes spin',()=>{
- const a=player(1,1,-3,14,Math.PI/2),b=player(2,0,0,0)
+ const a=player(1,1,-2.9,14,Math.PI/2),b=player(2,0,0,0)
  contacts()([a,b],0)
  assert.ok(Math.abs(b.messages[0].contact[4])>0)
 })
@@ -36,10 +37,25 @@ test('roll finishes upright without residual height or angle',()=>{
  now=1501;assert.equal(frame().angle,0);assert.equal(frame().position.y,0);assert.ok(!car.flip)
 })
 test('side impact can roll only the struck car',()=>{
- const a=player(1,0,-3,25,Math.PI/2),b=player(2,0,0,0)
+ const a=player(1,0,-2.9,25,Math.PI/2),b=player(2,0,0,0)
  contacts()([a,b],0)
  const packet=a.messages[1].flip
  assert.equal(packet[3],null)
  assert.ok(packet[4][3]>1)
  assert.deepEqual(packet,b.messages[1].flip)
+})
+
+test('garage mass determines impulse and garage width determines overlap',()=>{
+ const vetra=player(1,0,0,9),silas=player(2,4,0,0)
+ vetra.vehicle=4;silas.vehicle=5
+ contacts()([vetra,silas],0)
+ const impulseRatio=silas.messages[0].contact[3]/vetra.messages[0].contact[3]
+ assert.ok(Math.abs(impulseRatio-garageCars[4][2].mass/garageCars[5][2].mass)<1e-12)
+
+ for(const [vehicle,overlap] of [[5,false],[2,true]]){
+  const first=player(1,0,0,8),second=player(2,0,1.86,8)
+  first.vehicle=second.vehicle=vehicle
+  contacts()([first,second],0)
+  assert.equal(first.messages.length,Number(overlap))
+ }
 })

@@ -25,7 +25,7 @@ const panels=(()=>{
  let view,hovered,dirty=false
  function pause(){
   $('ride').dispatchEvent(new Event('releasecontrols'))
-  keys={};hornEnd?.();car.v=car.side=car.yaw=car.steer=0
+  keys={};hornEnd?.();stopVehicle(car)
  }
  function showAdmin(){
   if(!entry.admin||!driving)return false

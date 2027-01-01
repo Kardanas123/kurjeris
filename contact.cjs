@@ -1,3 +1,5 @@
+const {garageCars}=require('./public/game/vehicleData.js')
+
 // Sweep the two oriented footprints between server ticks, including head-on passes.
 function contact(a,b){
  const dx=b.x-a.x,dz=b.z-a.z
@@ -5,7 +7,7 @@ function contact(a,b){
  const mx=dx-relX,mz=dz-relZ
  let enter=0,exit=1,depth=Infinity,nx,nz
  for(const [x,z] of [[a.c,a.s],[-a.s,a.c],[b.c,b.s],[-b.s,b.c]]){
-  const reach=p=>2.16*Math.abs(p.c*x+p.s*z)+.92*Math.abs(p.c*z-p.s*x)
+  const reach=p=>p.halfLength*Math.abs(p.c*x+p.s*z)+p.halfWidth*Math.abs(p.c*z-p.s*x)
   const r=reach(a)+reach(b),start=relX*x+relZ*z,d=mx*x+mz*z
   if(Math.abs(d)<1e-6){if(Math.abs(start)>r)return}
   else{
@@ -37,7 +39,9 @@ module.exports=function contacts(){
    if(!s.contacts||s.readyState!==1||!s.pos||now-s.last>(Math.abs(s.pos[3])<.1?1600:450))continue
    const [x,z,angle,v]=s.pos,old=previous.get(s.id)
    const sweep=old&&Math.hypot(x-old.x,z-old.z)<10
-   cars.push({ws:s,x,z,px:sweep?old.x:x,pz:sweep?old.z:z,c:Math.cos(angle),s:Math.sin(angle),v,m:[1390,1140,1910,1435,1390,980][s.vehicle]||1390})
+   const {mass,lengthM,widthM}=(garageCars[s.vehicle]??garageCars[0])[2]
+   cars.push({ws:s,x,z,px:sweep?old.x:x,pz:sweep?old.z:z,c:Math.cos(angle),s:Math.sin(angle),v,
+    m:mass,halfLength:lengthM/2,halfWidth:widthM/2})
   }
   previous.clear()
   for(const a of cars)previous.set(a.ws.id,a)

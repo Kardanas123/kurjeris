@@ -9,7 +9,8 @@ const physics = readFileSync(resolve(__dirname, '../public/game/physics.js'), 'u
 const silas = readFileSync(resolve(__dirname, '../public/game/silas.js'), 'utf8')
 const garage = readFileSync(resolve(__dirname, '../public/game/garage33.js'), 'utf8')
 
-function simulation({wet = 0, road = true, speed = 0, layout = 'fwd', useSilas = false, useVetra = false} = {}) {
+function simulation({wet = 0, road = true, speed = 0, layout = 'fwd', useSilas = false, useVetra = false,
+  surface = () => road ? 1 : 0} = {}) {
   const car = {x: 0, y: 0, a: 0, v: speed / 3.6, side: 0, steer: 0, throttle: 0, dist: 0}
   const context = vm.createContext({
     car,
@@ -17,7 +18,7 @@ function simulation({wet = 0, road = true, speed = 0, layout = 'fwd', useSilas =
     env: {wet, water: 0},
     clip: (value, min, max) => Math.max(min, Math.min(max, value)),
     elev: () => 0,
-    surface: () => road ? 1 : 0,
+    surface,
     addEventListener() {},
     glass301: {bump() {}},
     roadImpact46: {contact: () => null}
@@ -32,6 +33,8 @@ function simulation({wet = 0, road = true, speed = 0, layout = 'fwd', useSilas =
     car,
     keys: context.keys,
     tick(frames = 1) { for (let i = 0; i < frames; i++) step(1 / 120) },
+    stop: () => vm.runInContext('stopVehicle(car)', context),
+    blockedHere: () => vm.runInContext('vehiclePoseBlocked(car.x,car.y,1,0,car.handling)', context),
     smoke: () => Array.from(smoke(car))
   }
 }
@@ -48,6 +51,28 @@ test('service brake stops promptly from 50 km/h', () => {
   assert.ok(stoppingDistance() < 7, 'dry asphalt stopping distance should be under 7 m')
   assert.ok(stoppingDistance({wet: 1}) < 11, 'wet asphalt stopping distance should be under 11 m')
   assert.ok(stoppingDistance({road: false}) < 13, 'loose-surface stopping distance should be under 13 m')
+})
+
+test('a configured longer car detects an obstruction beyond the shorter car nose', () => {
+  const surface = (x, y, collision) => collision && x > 2.2 ? -1 : 1
+  assert.equal(simulation({useSilas: true, surface}).blockedHere(), false)
+  assert.equal(simulation({useVetra: true, surface}).blockedHere(), true)
+})
+
+test('stopping for a teleport clears the previous handling state', () => {
+  const {car, keys, tick, stop, smoke} = simulation({useVetra: true, speed: 80})
+  keys.Space = keys.KeyD = 1
+  tick(30)
+  assert.ok(car.handBrakePressure > .65 && car.drift > 0)
+  const travelled = car.dist
+  stop()
+  assert.equal(car.v, 0)
+  assert.equal(car.ax, 0)
+  assert.equal(car.handBrakePressure, 0)
+  assert.equal(car.drift, 0)
+  assert.equal(car.telemetry, undefined)
+  assert.equal(car.dist, travelled)
+  assert.deepEqual(smoke(), [false, false])
 })
 
 test('handbrake smoke comes from the rear on every drivetrain, in either direction', () => {

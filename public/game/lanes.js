@@ -116,12 +116,20 @@ function roadSound(crash=false,level=1){
 }
 // Minimum translation along the separating axes of the two car bodies.
 function vehicleImpact(c,dt){
- if(tour||Math.hypot(car.x-c.x,car.y-c.z)>(c.tow?6.8:c.i>=7?8.6:5.5))return
+ if(tour)return
+ const tune=car.handling||handling297
+ const halfLength=tune.lengthM/2,halfWidth=tune.widthM/2
+ const otherTune=c.vetra?garageCars[4][2]:null
+ const otherHalfLength=otherTune?otherTune.lengthM/2:c.tow?3.78:[2.25,2.3,2,2.5,2.25,2.55,2.75,5.23,5.8][c.i]
+ const otherHalfWidth=otherTune?otherTune.widthM/2:c.tow||c.i>=6?1.25:.92
+ const dx=car.x-c.x,dz=car.y-c.z
+ if(Math.hypot(dx,dz)>Math.hypot(halfLength,halfWidth)+Math.hypot(otherHalfLength,otherHalfWidth))return
  const ax=Math.cos(car.a),az=Math.sin(car.a),bx=Math.sin(c.angle),bz=Math.cos(c.angle)
  let depth=Infinity,nx,nz
  for(let [x,z] of [[ax,az],[-az,ax],[bx,bz],[-bz,bx]]){
-  const d=(car.x-c.x)*x+(car.y-c.z)*z
-  const q=2.2*Math.abs(ax*x+az*z)+.88*Math.abs(ax*z-az*x)+(c.tow?3.78:[2.25,2.3,2,2.5,2.25,2.55,2.75,5.23,5.8][c.i])*Math.abs(bx*x+bz*z)+(c.tow||c.i>=6?1.25:.92)*Math.abs(bx*z-bz*x)-Math.abs(d)
+  const d=dx*x+dz*z
+  const q=halfLength*Math.abs(ax*x+az*z)+halfWidth*Math.abs(ax*z-az*x)+
+   otherHalfLength*Math.abs(bx*x+bz*z)+otherHalfWidth*Math.abs(bx*z-bz*x)-Math.abs(d)
   if(q<=0)return
   if(q<depth){depth=q;nx=d<0?-x:x;nz=d<0?-z:z}
  }
@@ -132,9 +140,9 @@ function vehicleImpact(c,dt){
   const shift=c.push*Math.min(dt,.06)*2.9
   car.spin296=clip((car.spin296||0)-shift*(ax*bx+az*bz)*1.6,-1.35,1.35)
   const u=x+bz*shift,w=z-bx*shift
-  if(surface(u,w,true)>=0){x=u;z=w}
+  if(!vehiclePoseBlocked(u,w,ax,az,tune)){x=u;z=w}
  }
- if(surface(x,z,true)>=0){car.x=x;car.y=z}
+ if(!vehiclePoseBlocked(x,z,ax,az,tune)){car.x=x;car.y=z}
  car.v+=impulse*(ax*nx+az*nz);car.side+=impulse*(ax*nz-az*nx)
  if(c.id&&!c.wreck&&!c.push&&impulse<=1.3&&!(c.nudge>env.elapsed)&&
     (keys.KeyW||keys.KeyS||keys.ArrowUp||keys.ArrowDown)&&Math.abs(car.v)<4){

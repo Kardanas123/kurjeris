@@ -113,7 +113,7 @@ test('HUD locks reset, handles a result once and ignores a previous map destinat
  hud.receive(null)
 })
 
-test('Grass slows a coasting car gently while keeping lower grip and a speed limit',()=>{
+test('Grass increases rolling resistance and reduces grip without capping speed at 17 m/s',()=>{
  const fs=require('node:fs'),path=require('node:path')
  const code=fs.readFileSync(path.join(__dirname,'../public/game/vehicleData.js'),'utf8')+'\n'+fs.readFileSync(path.join(__dirname,'../public/game/physics.js'),'utf8').split('const terrainIndex')[0]
  const simulate=new Function('ground','gas','start',code+`
@@ -125,7 +125,8 @@ test('Grass slows a coasting car gently while keeping lower grip and a speed lim
  const grass=simulate(0,false,25)
  assert.ok(grass>23.7&&grass<simulate(1,false,25))
  assert.ok(simulate(0,true,0)<simulate(1,true,0))
- assert.equal(simulate(0,true,17),17)
+ assert.ok(simulate(0,true,17)>17)
+ assert.ok(simulate(0,true,25)>25)
 })
 
 

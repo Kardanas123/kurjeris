@@ -23,7 +23,6 @@ function cityTraffic(T,scene,height){
  const obj=new T.Object3D(),streetLife=sidewalkLife(T,scene,height)
  let clock=0
  return (focus,online=[])=>{
-  const x=focus.x,z=focus.y,dist=c=>Math.hypot(c.x-x,c.z-z)
   const dt=clip(env.elapsed-clock,0,.1);clock=env.elapsed
   const cars=citySync.nearby(focus)
   sport.begin()
@@ -37,14 +36,14 @@ function cityTraffic(T,scene,height){
      car.yieldGap=Math.min(car.yieldGap,a*dx+b*dz);hudText('warning15','Praleisk sukantį dešinėn')
     }
    }
-   if(!panels.paused&&!(c.air>1.3)&&dist(c)<9)vehicleImpact(c,dt)
+   if(!panels.paused&&!(c.air>1.3))vehicleImpact(c,dt)
    if(behind39(c.x,c.z,35))continue
    const dx=Math.sin(c.angle),dz=Math.cos(c.angle),h=height(c.x,c.z),pitch=Math.atan2(height(c.x+dx,c.z+dz)-height(c.x-dx,c.z-dz),2)
    if(c.i===6){
     const a=c.trailerAngle??c.angle,u=c.x-1.6*dx-4.55*Math.sin(a),w=c.z-1.6*dz-4.55*Math.cos(a)
     obj.position.set(u,height(u,w)+.05,w);obj.rotation.set(0,a,0,'YXZ');obj.scale.setScalar(1);obj.updateMatrix()
     trailer.setMatrixAt(trailer.count++,obj.matrix)
-    if(!panels.paused&&dist(c)<18)vehicleImpact({x:u,z:w,v:c.v,angle:a,i:8},dt)
+    if(!panels.paused)vehicleImpact({x:u,z:w,v:c.v,angle:a,i:8},dt)
    }
    const roll=c.roll||0,center=c.i>=6?1.38:c.i>=5?1.08:c.i===3?.89:.72
    // Roll around the centre of the body while keeping the tyres/roof above ground.

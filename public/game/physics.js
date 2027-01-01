@@ -5,6 +5,22 @@ function tireSmokeAxles(b){
  return [spinning&&frontDrive>0,!!b.rearTireSlide||spinning&&rearDrive>0]
 }
 const vehicleDt=1/120
+function vehiclePoseBlocked(x,y,dx,dy,tune){
+ const halfLength=tune.lengthM/2,halfWidth=tune.widthM/2
+ if(surface(x,y,true)<0)return true
+ for(const p of [-halfLength,0,halfLength])for(const q of [-halfWidth,halfWidth]){
+  if(surface(x+p*dx-q*dy,y+p*dy+q*dx,true)<0)return true
+ }
+ return false
+}
+
+function stopVehicle(b){
+ Object.assign(b,{v:0,side:0,yaw:0,steer:0,throttle:0,ax:0,handBrakePressure:0,reverseDelay:0,
+  drift:0,lift:0,skid296:0,spin296:0,kick296:0,slip:0,roll:0,pitch:0,
+  gear:1,rpm:0,shiftTime:0,wheelspin:0,burnout:false,rearTireSlide:false,brake56:false,
+  telemetry:undefined,flip:undefined})
+}
+
 function advanceVehicle(remainder,dt,turn){
  const elapsed=remainder+dt
  const ticks=Math.floor(elapsed/vehicleDt+1e-9)
@@ -154,7 +170,6 @@ function step(dt, tiltTurn=0){
  const response=(!turn?19:b.steer*turn<0?15:9)*tune.steerRate
  const skid=clip(b.skid296||0,0,1)
  b.skid296=Math.max(0,skid-dt*.96)
- b.spin296=(b.spin296||0)*Math.exp(-dt*(2.45+(road?.9:.46)*(1-wet*.36)*tune.grip))
  b.kick296=(b.kick296||0)*Math.exp(-dt*5)
  const blend=clip((speed-4)/4,0,1)
  // A handbrake slide leaves a short tail so the rear stays loose long enough to
@@ -169,6 +184,8 @@ function step(dt, tiltTurn=0){
  const f=telemetry.front,r=telemetry.rear
  axleSurface(f,surface(x+dx*tune.frontMarker,y+dy*tune.frontMarker),wet,dt)
  axleSurface(r,surface(x+dx*tune.rearMarker,y+dy*tune.rearMarker),wet,dt)
+ const surfaceGrip=(f.grip+r.grip)*.5
+ b.spin296=(b.spin296||0)*Math.exp(-dt*(2.45+.9*surfaceGrip*tune.grip))
  const mass=tune.mass,weight=mass*9.81
  const transfer=mass*(b.ax||0)*tune.comHeightM/L
  const frontLoad=clip(tune.frontLoad-transfer,0,weight)
@@ -208,7 +225,6 @@ function step(dt, tiltTurn=0){
  v=Math.sign(rollingSpeed)*Math.max(0,Math.abs(rollingSpeed)-decel*dt)
  if((brake||hand&&!target)&&v*b.v<=0)v=0
  if(b.burnout)v=0
- if(!road&&Math.abs(v)>17)v=Math.sign(v)*Math.min(Math.abs(v),Math.max(17,Math.abs(b.v)-1.15*dt))
  b.ax=(b.ax||0)+((v-b.v)/dt-(b.ax||0))*(1-Math.exp(-dt*10))
  // Estimate wheelspin from launch demand versus longitudinal adhesion.
  const launchLimit=weight*tune.grip*(bias*f.grip+(1-bias)*r.grip)*.81
@@ -240,7 +256,9 @@ function step(dt, tiltTurn=0){
  b.rearTireSlide=Math.abs(v)>1.2&&(rearLocked||b.drift>.45&&Math.abs(b.side-rear*b.yaw)>1)
  dx=Math.cos(a);dy=Math.sin(a)
  let u=x+(dx*v-dy*b.side)*dt,w=y+(dy*v+dx*b.side)*dt
- for(let p of [-tune.lengthM/2,0,tune.lengthM/2])for(let q of [-tune.widthM/2,tune.widthM/2])if(surface(u+p*dx-q*dy,w+p*dy+q*dx,true)<0){glass301.bump(Math.abs(v));b.v=-v*.16;b.side=0;return}
+ if(vehiclePoseBlocked(u,w,dx,dy,tune)){
+  glass301.bump(Math.abs(v));b.v=-v*.16;b.side=0;return
+ }
  const hit=roadImpact46.contact(x,y,u,w,dx,dy,v,b.side,tune.lengthM/2,tune.widthM/2)
  if(hit){
   glass301.bump(Math.abs(v))
