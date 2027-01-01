@@ -55,7 +55,8 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
     const mapTexture=/^\/data\/pnvz\/map\/[a-z]+\.(?:png|webp)$/.test(file)
     const pedestrian=/^\/game\/models\/pedestrians\/ped\d{2}_[mf]_[a-z]+\.glb$/.test(file)
     const sound=/^\/game\/sounds\/[\w.-]+\.wav$/.test(file)||file==='/game/sounds/syncIntro.mp3'
-    const image=file==='/game/images/syncIntro.png'||file==='/game/images/radio.avif'
+    const image=file==='/game/images/syncIntro.png'||file==='/game/images/radio.avif'||
+      /^\/game\/models\/previews\/[\w-]+\.webp$/.test(file)
     const standalone=['/game/models/Kniaudiskiu75.glb','/data/panevezys_city.json',
       '/data/katedros-ortofoto.json','/game/kurjeris.webmanifest','/index.html'].includes(file)
     if(!pnvz&&!mapTexture&&!pedestrian&&!sound&&!image&&!standalone&&!garageModels.has(file)&&!gameCode.test(file))

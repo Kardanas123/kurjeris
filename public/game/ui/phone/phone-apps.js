@@ -53,10 +53,9 @@
  const carApp = app('car','Garažas',`
   <div class="garageGrid" id="garageGrid"></div>
   <p class="garageStatus" id="garageStatus" role="status" aria-live="polite"></p>`,()=>refreshGarage())
+ carApp.page.classList.add('garageApp')
  const garageVisible=()=>!phone.hidden&&!carApp.page.hidden&&!panels.paused
  const garageGrid=$('garageGrid'),garageStatus=$('garageStatus')
- const carColors=[0x828f9b,0x828f9b,0x828f9b,0x828f9b,0xd94b3a,0xe6e1d4,0x2f6fb0,0x3fae7a]
- const carGlyph=color=>`<svg viewBox="0 0 128 64" aria-hidden="true" focusable="false"><circle cx="34" cy="46" r="11" fill="#0b1420"/><circle cx="34" cy="46" r="4.5" fill="#54687a"/><circle cx="94" cy="46" r="11" fill="#0b1420"/><circle cx="94" cy="46" r="4.5" fill="#54687a"/><path fill="#${(color>>>0).toString(16).padStart(6,'0')}" d="M8 46C8 39 12 33 20 31L30 29C39 17 52 13 64 13S89 17 98 29L108 31C116 33 120 39 120 46V47H8Z"/><path fill="#0b1420" fill-opacity=".5" d="M33 30C41 20 52 17 64 17S87 20 95 30Z"/></svg>`
  const garageIndices=[0,...Array.from({length:Math.max(0,garageCars.length-4)},(_,k)=>k+4)]
  function bindCarCard(card,index){
   const badge=card.querySelector('.garageBadge')
@@ -96,7 +95,8 @@
   card.type='button'
   card.className='garageCard'
   card.setAttribute('aria-pressed','false')
-  card.innerHTML=`<span class="garagePreview">${carGlyph(carColors[index]??0x828f9b)}<b class="garageBadge" hidden></b></span><span class="garageName"></span><span class="garageDesc"></span><span class="garageChips"><i></i><i></i></span><span class="garageMeta"></span>`
+  card.innerHTML=`<span class="garagePreview"><img width="480" height="276" alt="" loading="lazy" decoding="async"><b class="garageBadge" hidden></b></span><span class="garageName"></span><span class="garageDesc"></span><span class="garageChips"><i></i><i></i></span><span class="garageMeta"></span>`
+  card.querySelector('img').src='game/models/previews/'+handling.id+'.webp'
   card.querySelector('.garageName').textContent=name
   card.querySelector('.garageDesc').textContent=description
   const chips=card.querySelectorAll('.garageChips i')

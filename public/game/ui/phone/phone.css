@@ -49,21 +49,25 @@
 #phoneTiltStatus:empty {display:none}
 #phoneRadioVolume {display:grid;gap:8px}
 #phoneRadioVolume input {width:100%}
-#ride #phone .garageGrid {display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:10px}
+#ride #phone .garageApp:not([hidden]) {display:block}
+#ride #phone .garageGrid {clear:both;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}
 #ride #phone .ordScreen .garageCard {
- display:grid;gap:3px;width:100%;padding:0 0 10px;border:1px solid #ffffff2e;border-radius:14px;
- background:#0e2740;color:#eaf7ff;text-align:left;overflow:hidden;font:13px system-ui;
+ display:grid;align-content:start;gap:3px;min-width:0;width:100%;padding:0 0 10px;border:1px solid #ffffff2e;border-radius:14px;
+ background:#0e2740;color:#eaf7ff;text-align:left;overflow:hidden;overflow-wrap:anywhere;font:13px system-ui;
 }
 #ride #phone .ordScreen .garageCard:hover {background:#14314e}
 #ride #phone .ordScreen .garageCard.garageActive {border-color:#19bead;box-shadow:inset 0 0 0 2px #19bead}
+#ride #phone .ordScreen .garageCard:focus-visible {outline:2px solid #b5fff2;outline-offset:2px}
 #ride #phone .ordScreen .garageCard:disabled {opacity:.55}
-#ride #phone .garagePreview {position:relative;display:block;padding:10px 8px 4px;background:linear-gradient(180deg,#16384f,#0a1c2c)}
-#ride #phone .garagePreview svg {display:block;width:100%;height:auto}
+#ride #phone .garagePreview {
+ position:relative;display:block;background:radial-gradient(ellipse at 50% 30%,#325772,#101f31 85%);
+}
+#ride #phone .garagePreview img {display:block;width:100%;height:auto;filter:drop-shadow(0 5px 4px #071322b3)}
 #ride #phone .garageBadge {position:absolute;top:7px;right:7px;padding:2px 7px;border-radius:9px;background:#12866f;color:#ecfff9;font:600 9.5px system-ui}
 #ride #phone .garageBadge[hidden] {display:none}
-#ride #phone .garageName {padding:4px 10px 0;font-weight:600}
+#ride #phone .garageName {padding:4px 10px 0;font-weight:700}
 #ride #phone .garageDesc {padding:0 10px;font:10.5px system-ui;color:#9fc2d6}
-#ride #phone .garageChips {display:flex;gap:5px;padding:3px 10px 0}
+#ride #phone .garageChips {display:flex;flex-wrap:wrap;gap:4px;padding:3px 10px 0}
 #ride #phone .garageChips i {padding:2px 7px;border-radius:9px;background:#ffffff14;color:#d8ecf6;font:10px system-ui;font-style:normal}
 #ride #phone .garageMeta {padding:1px 10px 0;font:10px system-ui;color:#9fc2d6}
 #ride #phone .garageStatus:empty {display:none}
