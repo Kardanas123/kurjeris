@@ -257,11 +257,16 @@ function step(dt, tiltTurn=0){
  dx=Math.cos(a);dy=Math.sin(a)
  let u=x+(dx*v-dy*b.side)*dt,w=y+(dy*v+dx*b.side)*dt
  if(vehiclePoseBlocked(u,w,dx,dy,tune)){
-  glass301.bump(Math.abs(v));b.v=-v*.16;b.side=0;return
+  const impactSpeed=Math.hypot(v,b.side)
+  glass301.bump(Math.abs(v))
+  if(impactSpeed>1.6&&typeof roadSound==='function')roadSound(true,Math.min(1,impactSpeed/16),'wall')
+  b.v=-v*.16;b.side=0;return
  }
  const hit=roadImpact46.contact(x,y,u,w,dx,dy,v,b.side,tune.lengthM/2,tune.widthM/2)
  if(hit){
+  const impactSpeed=Math.hypot(v,b.side)
   glass301.bump(Math.abs(v))
+  if(impactSpeed>1.6&&typeof roadSound==='function')roadSound(true,Math.min(1,impactSpeed/16),'prop')
   if(!hit.down){b.v=-v*.12;b.side=0;b.yaw=0;return}
   v*=hit.retain;b.side*=hit.retain
  }

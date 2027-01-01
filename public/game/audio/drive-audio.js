@@ -29,16 +29,20 @@ function placeMotor(node,space,t){
  node.positionZ.setTargetAtTime(space.back,t,.04)
 }
 
-// Shared noise buffer, independent rolling noise for each moving vehicle.
-let sprayBuffer,driverSpray
-function tireSpray(ac,output){
- if(!sprayBuffer){
-  sprayBuffer=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate)
-  const data=sprayBuffer.getChannelData(0)
+const vehicleNoiseBuffers=new WeakMap()
+function vehicleNoise(ac){
+ let buffer=vehicleNoiseBuffers.get(ac)
+ if(!buffer){
+  buffer=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate)
+  const data=buffer.getChannelData(0)
   for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
+  vehicleNoiseBuffers.set(ac,buffer)
  }
+ return buffer
+}
+function tireSpray(ac,output){
  const src=ac.createBufferSource(),band=ac.createBiquadFilter(),level=ac.createGain()
- src.buffer=sprayBuffer;src.loop=true
+ src.buffer=vehicleNoise(ac);src.loop=true
  band.type='bandpass';band.Q.value=.72;level.gain.value=0
  src.connect(band).connect(level).connect(output)
  src.start(0,Math.random()*2)
@@ -48,6 +52,70 @@ function tireSpray(ac,output){
   level.gain.setTargetAtTime((.052*env.wet+.018*env.storm)*roll*(1-d/46)**2,t,.12)
  }
 }
+
+// Gain, cutoff and the share of the slip sound that has a pitched squeal.
+const tireSurfaces={dry:[.12,560,1],wet:[.1,670,.65],grass:[.21,390,.07],gravel:[.25,850,.12],ice:[.06,500,.18]}
+function tireSoundMix(car){
+ const speed=Math.abs(car.v),wheelspin=clip(car.wheelspin||0,0,1)
+ const spin=car.burnout?1:wheelspin
+ const roll=clip((speed-.4)/25,0,1)
+ const axles=car.telemetry?[car.telemetry.front,car.telemetry.rear]:[{},{}]
+ let rolling=0,cutoff=0,squeal=0,scrub=0
+ for(const [index,axle] of axles.entries()){
+  const surface=Object.hasOwn(tireSurfaces,axle.surface)?axle.surface:car.road===false?'grass':'dry'
+  const [level,frequency,pitched]=tireSurfaces[surface]
+  const cornerSlip=clip((Math.abs(axle.slip||0)-.12)/.28,0,1)*clip(((axle.usage||0)-.65)/.35,0,1)
+  const locked=index===1&&car.rearTireSlide ? .8 : 0
+  const movingSlip=Math.max(cornerSlip,locked)*clip((speed-2)/11,0,1)
+  const bias=car.handling?.driveBiasFront??1
+  const driven=index===0?bias>0:bias<1
+  const slip=Math.max(movingSlip,driven?spin:0)
+  rolling+=level*roll/2
+  cutoff+=(frequency+speed*18)/2
+  squeal=Math.max(squeal,.038*pitched*slip)
+  scrub=Math.max(scrub,(.055+.045*(1-pitched))*slip)
+ }
+ return {rolling,cutoff,squeal,scrub,speed}
+}
+
+function driverTireSound(ac,output){
+ const noise=ac.createBufferSource(),tone=ac.createOscillator()
+ noise.buffer=vehicleNoise(ac);noise.loop=true
+ tone.type='triangle'
+ function layer(source,type,q){
+  const filter=ac.createBiquadFilter(),level=ac.createGain()
+  filter.type=type;filter.Q.value=q;level.gain.value=0
+  source.connect(filter).connect(level).connect(output)
+  return {filter,level}
+ }
+ const rolling=layer(noise,'lowpass',.6),scrub=layer(noise,'bandpass',1.2),squeal=layer(tone,'lowpass',.65)
+ squeal.filter.frequency.value=2500
+ noise.start(0,Math.random()*2);tone.start()
+ return (t,car)=>{
+  const mix=tireSoundMix(car)
+  rolling.filter.frequency.setTargetAtTime(mix.cutoff,t,.14)
+  rolling.level.gain.setTargetAtTime(mix.rolling,t,.12)
+  scrub.filter.frequency.setTargetAtTime(930+13*mix.speed,t,.09)
+  scrub.level.gain.setTargetAtTime(mix.scrub,t,.065)
+  tone.frequency.setTargetAtTime(650+12*mix.speed,t,.07)
+  squeal.level.gain.setTargetAtTime(mix.squeal,t,.065)
+ }
+}
+
+function impactNoise(ac,output,t,level,surface){
+ const src=ac.createBufferSource(),filter=ac.createBiquadFilter(),gain=ac.createGain()
+ const duration=surface==='wall'?.18:surface==='prop'?.1:.14
+ src.buffer=vehicleNoise(ac)
+ filter.type='lowpass';filter.frequency.value=surface==='prop'?2150:1250
+ filter.frequency.exponentialRampToValueAtTime(240,t+duration)
+ gain.gain.setValueAtTime(.17*level,t)
+ gain.gain.exponentialRampToValueAtTime(.0001,t+duration)
+ src.connect(filter).connect(gain).connect(output)
+ src.onended=()=>{src.disconnect();filter.disconnect();gain.disconnect()}
+ src.start(t,Math.random(),duration)
+}
+
+let driverSpray,driverTires
 let voices=null,nextMotorUpdate=0
 function motorSound(traffic){
  if(!soundBus||!volume||tour||env.muted)return
@@ -55,7 +123,9 @@ function motorSound(traffic){
  if(ac.state!=='running'||t<nextMotorUpdate)return
  nextMotorUpdate=t+1/30
  if(!driverSpray)driverSpray=tireSpray(ac,volume)
+ if(!driverTires)driverTires=driverTireSound(ac,volume)
  driverSpray(t,car.v)
+ driverTires(t,car)
  // Network positions remain valid even when their meshes are culled.
  const cars=traffic.slice()
  for(const p of liveDrivers.players()){
@@ -77,8 +147,8 @@ function motorSound(traffic){
   if(d<nearestDistance){nearestSilas=c;nearestDistance=d}
  }
  remoteSilasMotor(ac,volume,t,nearestSilas,car)
- if(!hybridVoice&&!drivingSilas)hybridVoice=hybridDrive(ac,volume)
- hybridVoice?.(drivingVetra||drivingSilas,drivingSilas?.32:1)
+ if(!hybridVoice&&!drivingSilas&&!drivingVetra)hybridVoice=hybridDrive(ac,volume)
+ hybridVoice?.(drivingVetra||drivingSilas)
  if(!voices){
   voices=[]
   Promise.all(engineSamples.map(async data=>{

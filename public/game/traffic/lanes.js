@@ -101,17 +101,24 @@ function approachArrows(g,o){
 function sidewalkOffset(o){
  return o.width/2+(o.direction&&o.k==='m'?(o.n==='Nemuno g.'?3.9:o.n==='Klaipėdos g.'&&o.a< -2000?4.6:1.55):o.k==='m'?1.36:1.03)
 }
-function roadSound(crash=false,level=1){
+let lastStaticImpact=-Infinity
+function roadSound(crash=false,level=1,surface='vehicle'){
  if(!crash)return horn(false,level)
- if(!soundBus||!volume||env.muted||tour)return
+ if(!soundBus||soundBus.state!=='running'||!volume||env.muted||tour||level<=0)return
  const t=soundBus.currentTime
- for(let hz of crash?[88,145,221]:[345,435]){
+ if(surface!=='vehicle'){
+  if(t-lastStaticImpact<.16)return
+  lastStaticImpact=t
+ }
+ impactNoise(soundBus,volume,t,level,surface)
+ for(const hz of surface==='prop'?[145,221]:[88,145,221]){
   let osc=soundBus.createOscillator(),amp=soundBus.createGain()
-  osc.type=crash?'sawtooth':'triangle';osc.frequency.value=hz
-  if(crash)osc.frequency.exponentialRampToValueAtTime(27,t+.21)
+  osc.type='sawtooth';osc.frequency.value=hz
+  osc.frequency.exponentialRampToValueAtTime(27,t+.21)
   amp.gain.setValueAtTime(.001,t);amp.gain.linearRampToValueAtTime(.14*level,t+.009)
-  amp.gain.exponentialRampToValueAtTime(.001,t+(crash?.36:.52))
+  amp.gain.exponentialRampToValueAtTime(.001,t+.36)
   osc.connect(amp).connect(volume);osc.start(t);osc.stop(t+.54)
+  osc.onended=()=>{osc.disconnect();amp.disconnect()}
  }
 }
 // Minimum translation along the separating axes of the two car bodies.

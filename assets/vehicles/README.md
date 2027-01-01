@@ -9,9 +9,13 @@
 
 Žaidimas įkelia eksportuotus GLB failus iš `public/game/models/`, o WAV įkelia iš `public/game/sounds/`. Žaidimo automobilių parametrai skaitomi iš [vehicle-data.js](../../public/game/vehicles/vehicle-data.js), o važiavimą skaičiuoja [physics.js](../../public/game/vehicles/physics.js).
 
+Variklio įrašų paruošimas, sūkių susiejimas ir garso bandymai aprašyti atskirai. [Automobilių garso taisyklės](audio.md)
+
 ## Ką pateikti AI
 
 Pateik žaidimui eksportuotą GLB, pavadinimą, klasę, masę kilogramais, galią kilovatais ir varomą ašį. Jei žinai greičio ribą, ratų bazę, svorio pasiskirstymą, pavarų santykius ar rankinio tipą, pridėk ir juos. AI parengia JSON, patikrina modelį, įrašo automobilį į sąrašą ir palygina bandymus. Vairuojant parametrus skaičiuoja bendras žaidimo kodas.
+
+Jei automobiliui reikia savito garso, pateik turimus įrašus, variklio tipą, laisvos eigos ir ribotuvo sūkius, jei juos žinai. [Ko reikia garsui](audio.md#ką-pateikti)
 
 | Laukas | Reikšmė |
 | --- | --- |
@@ -49,7 +53,7 @@ Pavyzdys naudoja esamą „Vėtros“ failą bandymui. Išsaugok kaip `/tmp/auto
 1. Naudok projekto GLB eksporto formatą su viena medžiaga, įterptomis tekstūromis, `Body` ir `Wheel_FL/FR/RL/RR`. Vienetas – metras, priekis +X, aukštis +Y. Žymekliai yra ratų stebulių centruose. [Eksportas](vetra/export_game.py)
 2. Iš projekto šaknies vykdyk `node scripts/vehicle.cjs /tmp/auto.json > /tmp/auto-result.json`. Rezultate yra papildytas aprašas `definition`, patikrinta konfigūracija `config` ir matavimai `result`. Leistinas ratų geometrijos skirtumas yra 2 cm. Jei patikra sustoja dėl neatitikimo, sutikrink modelio mastelį ir duomenis.
 3. Peržiūrėk `config.provenance`. `input` reiškia pateiktą reikšmę, `preset` – prielaidą pagal šabloną, `derived` – skaičiavimo rezultatą, `override` – ranka pasirinkto derinimo prioritetą. Pakartotiniam skaičiavimui naudok `definition` su išsaugotais `overrides`. Ištrynus konkrečią išimtį vėl įsigalioja pateikta arba numatytoji reikšmė.
-4. Įrašyk rezultato `definition` į **`vehicleDefinitions` sąrašo galą**. Indeksas yra tinklo ID. Serveris ir naršyklė skaito tą patį sąrašą. Paleisk serverį iš naujo ir atnaujink naršyklę. Telefono garažas automatiškai prideda naują GLB. Individualiam variklio garsui reikia atskiro garso paruošimo. [Automobilių sąrašas](../../public/game/vehicles/vehicle-data.js)
+4. Įrašyk rezultato `definition` į **`vehicleDefinitions` sąrašo galą**. Indeksas yra tinklo ID. Serveris ir naršyklė skaito tą patį sąrašą. Paleisk serverį iš naujo ir atnaujink naršyklę. Telefono garažas automatiškai prideda naują GLB. Jei paruoštas individualus garsas, susiek jį su automobilio ID garso kode. [Automobilių sąrašas](../../public/game/vehicles/vehicle-data.js), [Garso taisyklės](audio.md#susiejimas-su-žaidimu)
 5. Vykdyk `node scripts/vehicle.cjs` ir `npm test`. Žaidime atverk `/?physics=1`. Geltonas taškas žymi masės centrą, žalios linijos – ašių jėgas. Stebėk dangą, apkrovas ir kiek procentų prieinamo sukibimo išnaudota.
 
 ## Kaip veikia fizika
