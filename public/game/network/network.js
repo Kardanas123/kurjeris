@@ -5,7 +5,26 @@ const liveDrivers=(()=>{
  const peers=new Map()
  let self,ws,last,backoff=1000,retry,connected=false
  const labels=new Map()
+ const crew=document.createElement('div')
+ crew.id='carCrew';crew.hidden=true
+ $('ride').append(crew)
+ function occupants(){
+  const local=onFoot.person
+  const id=local?Math.abs(local.seat||0):self
+  const names=[]
+  function add(walker,owner,name){
+   if(!id)return
+   if((!walker&&id===owner)||walker?.seat===-id)names.unshift('Vairuotojas · '+name)
+   if(walker?.seat===id)names.push('Keleivis · '+name)
+  }
+  add(local,self,$('nick331').textContent)
+  for(const p of peers.values())add(p.walker,p.id,p.name)
+  const text=names.join('\n')
+  if(crew.textContent!==text)crew.textContent=text
+  crew.hidden=tour||names.length<2
+ }
  function tags(camera,T,height){
+  occupants()
   for(const [id,l] of labels)if(!peers.has(id)){l.remove();labels.delete(id)}
   for(const p of peers.values()){
    let l=labels.get(p.id)
@@ -17,7 +36,7 @@ const liveDrivers=(()=>{
    const focus=onFoot.person||car
    const x=p.walker?.x??p.x,z=p.walker?.y??p.z
    const pt=new T.Vector3(x,height(x,z)+(p.walker?2.3:3.6),z).project(camera)
-   l.hidden=tour||Math.hypot(x-focus.x,z-focus.y)>100||Math.max(Math.abs(pt.x),Math.abs(pt.y),Math.abs(pt.z))>1
+   l.hidden=!p.walker||p.walker.seat!=null||tour||Math.hypot(x-focus.x,z-focus.y)>100||Math.max(Math.abs(pt.x),Math.abs(pt.y),Math.abs(pt.z))>1
    if(!l.hidden)l.style.transform='translate('+((pt.x+1)*W/2)+'px,'+((1-pt.y)*H/2-9)+'px)'
   }
  }
@@ -38,6 +57,12 @@ const liveDrivers=(()=>{
     return
    }
    const msg=codec.unpack(raw);hud296.packet(e.data,msg.players?.length)
+   if('driver' in msg){onFoot.confirm(msg.driver,true,msg.reason);return}
+   if(msg.parked&&car){
+    const [x,y,a]=msg.parked
+    Object.assign(car,{x,y,a,v:0,guestSpeed:0});return
+   }
+   if('shareVehicle' in msg){$('shareVehicle').checked=msg.shareVehicle;return}
    if('passenger' in msg){onFoot.confirm(msg.passenger);return}
    if('pursuit' in msg)pursuitHUD.receive(msg.pursuit)
    if(msg.chaseStatus){panels.chaseStatus(msg.chaseStatus);return}
@@ -49,7 +74,7 @@ const liveDrivers=(()=>{
    if(msg.vetraResult){panels.vetraResult(msg.vetraResult);return}
    if('saved' in msg){panels.saved(msg.saved);return}
    if(msg.player){
-    if(msg.id){pursuitHUD.receive(null);socket.walking=msg.walking;socket.visual56=msg.visual56;socket.fast=msg.fast55;hud296.data.rtt=null;self=msg.id;backoff=1000;connected=true}
+    if(msg.id){$('shareVehicle').checked=false;pursuitHUD.receive(null);socket.walking=msg.walking;socket.visual56=msg.visual56;socket.fast=msg.fast55;hud296.data.rtt=null;self=msg.id;backoff=1000;connected=true}
     entry.updatePlayer(msg.player)
     return
    }
@@ -89,19 +114,22 @@ const liveDrivers=(()=>{
    if(msg.beep)return
    if(!Array.isArray(msg.players))return
    const seen=new Set()
-   for(const [id,x,z,a,v,indicator,name,vehicle=0,color56=0x777b86,flags56=0,walker] of msg.players){
-    if(id===self)continue
+   for(const [id,x,z,a,v,indicator,name,vehicle=0,color56=0x777b86,flags56=0,walker,shared=false] of msg.players){
+    if(id===self){
+     if(car&&onFoot.person&&msg.players.some(row=>row[10]?.[5]===-self))Object.assign(car,{x,y:z,a,guestSpeed:v})
+     continue
+    }
     seen.add(id)
     let p=peers.get(id)
     if(!p){
      p={id,x,z,a,i:0,color:'hsl('+((id*137)%360)+',85%,62%)'}
      peers.set(id,p)
     }
-    Object.assign(p,{tx:x,tz:z,ta:a,v,indicator,name,vehicle,color56,flags56})
+    Object.assign(p,{tx:x,tz:z,ta:a,v,indicator,name,vehicle,color56,flags56,shared})
     if(walker){
-     const [wx,wy,wa,speed,progress,seat]=walker
+     const [wx,wy,wa,speed,progress,seat,roll]=walker
      p.walker??={x:wx,y:wy,a:wa}
-     Object.assign(p.walker,{tx:wx,ty:wy,ta:wa,v:speed,progress,seat})
+     Object.assign(p.walker,{tx:wx,ty:wy,ta:wa,v:speed,progress,seat,roll})
     }else p.walker=null
    }
    for(const id of peers.keys())if(!seen.has(id))peers.delete(id)
@@ -113,7 +141,7 @@ const liveDrivers=(()=>{
    if(ws!==socket)return
    const checkSession=!connected||event.code===4001
    ws=null;connected=false
-   peers.clear();if(driving&&panels.mapOpen)panels.blips();citySync.clear();entry.clearPermissions()
+   $('shareVehicle').checked=false;peers.clear();if(driving&&panels.mapOpen)panels.blips();citySync.clear();entry.clearPermissions()
    status.textContent='Jungiamasi…'
    if(checkSession)await entry.sessionEnded()
    if(!entry.active||ws)return
@@ -216,8 +244,8 @@ const liveDrivers=(()=>{
      w.a+=Math.atan2(Math.sin(w.ta-w.a),Math.cos(w.ta-w.a))*k
     }
     const showWalker=w&&!tour&&Math.hypot(w.x-focus.x,w.y-focus.y)<150
-    const rider=onFoot.passenger(p.id)
-    if(showWalker||rider)m.driver??=walkingDriver(T,scene,height)
+    const rider=onFoot.passenger(p.id),guest=onFoot.passenger(-p.id)
+    if(showWalker||rider||guest)m.driver??=walkingDriver(T,scene,height)
     m.obj.visible=!tour&&Math.hypot(p.x-focus.x,p.z-focus.y)<150&&!behind39(p.x,p.z,32)
     if(!m.obj.visible)m.driver?.update(showWalker?w:null,m.obj,p.vehicle,now)
     if(!m.obj.visible)continue
@@ -231,7 +259,7 @@ const liveDrivers=(()=>{
     }
     m.obj.position.set(p.x,height(p.x,p.z)+.017,p.z)
     m.obj.rotation.set(0,-p.a,0);roll(m.obj,p)
-    m.driver?.update(showWalker?w:null,m.obj,p.vehicle,now,rider)
+    m.driver?.update(showWalker?w:null,m.obj,p.vehicle,now,rider,guest)
     nearby.push(p)
    }
    return nearby

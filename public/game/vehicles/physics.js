@@ -21,10 +21,10 @@ function stopVehicle(b){
   telemetry:undefined,flip:undefined})
 }
 
-function advanceVehicle(remainder,dt,turn){
+function advanceVehicle(remainder,dt,turn,vehicle=car){
  const elapsed=remainder+dt
  const ticks=Math.floor(elapsed/vehicleDt+1e-9)
- for(let i=0;i<ticks;i++)step(vehicleDt,turn)
+ for(let i=0;i<ticks;i++)step(vehicleDt,turn,vehicle)
  return Math.max(0,elapsed-ticks*vehicleDt)
 }
 
@@ -117,8 +117,8 @@ function headingAssist(tune,drift,lift,rearGrip,steer){
   kick:kick*steer
  }
 }
-function step(dt, tiltTurn=0){
- let b=car,{x,y,a,v}=b,dx=Math.cos(a),dy=Math.sin(a),ground=surface(x,y),road=ground===1||ground==="dry"||ground==="wet"||ground==="ice"
+function step(dt, tiltTurn=0,b=car){
+ let {x,y,a,v}=b,dx=Math.cos(a),dy=Math.sin(a),ground=surface(x,y),road=ground===1||ground==="dry"||ground==="wet"||ground==="ice"
  const terrainHeight=typeof activePNVZ!=='undefined'&&activePNVZ?activePNVZ.height:elev
  let grade=(terrainHeight(x+dx*10,y+dy*10)-terrainHeight(x-dx*10,y-dy*10))/20
  let gas=+(keys.KeyW||keys.ArrowUp||0)- +(keys.KeyS||keys.ArrowDown||0)

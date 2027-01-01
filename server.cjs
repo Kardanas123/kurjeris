@@ -175,11 +175,37 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       ws.adminPending=false
     }
   }
+  function leaveDriver(ws){
+    const owner=ws.drive
+    if(!owner)return
+    owner.guest=null;ws.drive=null
+    if(owner.pos){
+      owner.pos[3]=0
+      if(owner.readyState===1)owner.send(JSON.stringify({parked:owner.pos.slice(0,3)}))
+    }
+    if(ws.readyState===1)ws.send(JSON.stringify({driver:0}))
+  }
+  function driverRequest(ws,id){
+    if(!id)return leaveDriver(ws)
+    const owner=[...hub.clients].find(peer=>peer.id===id)
+    const reject=reason=>ws.send(JSON.stringify({driver:0,reason}))
+    if(!owner?.shared)return reject('Automobilis užrakintas')
+    if(!ws.walker||ws.walker[4]!==1||ws.seat||ws.drive||owner===ws||
+       !owner.pos||owner.readyState!==1||Date.now()-owner.last>2500||
+       !owner.walker||owner.guest||Math.abs(owner.pos[3])>.45||
+       (!owner.seat&&!owner.drive&&owner.walker[4]!==1))return reject('Vairuotojo vieta užimta')
+    const [x,y,a]=owner.pos,r=garageCars[owner.vehicle??0][2].widthM/2+.83
+    const dx=ws.walker[0]-x,dy=ws.walker[1]-y
+    if(Math.hypot(dx*Math.cos(a)+dy*Math.sin(a)+.18,dy*Math.cos(a)-dx*Math.sin(a)+r)>1.85||
+       dy*Math.cos(a)-dx*Math.sin(a)>-r+.7)return reject('Prieik prie vairuotojo durelių')
+    owner.guest=ws;ws.drive=owner;ws.driveAt=Date.now()
+    ws.send(JSON.stringify({driver:id}))
+  }
   function passengerRequest(ws,id){
     const target=[...hub.clients].find(peer=>peer.id===id)
     const reject=()=>ws.send(JSON.stringify({passenger:0}))
     if(!id){ws.seat=null;return}
-    if(!ws.walker||ws.walker[4]!==1||ws.seat||!target?.pos||target.readyState!==1||
+    if(!ws.walker||ws.walker[4]!==1||ws.seat||ws.drive||!target?.pos||target.readyState!==1||
        Date.now()-target.last>2500||Math.abs(target.pos[3])>.45)return reject()
     for(const rider of hub.clients)if(rider.seat===target)return reject()
     const [x,y,a]=target.pos,r=garageCars[target.vehicle??0][2].widthM/2+.83
@@ -199,7 +225,7 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
     ws.send(JSON.stringify({id:ws.id,player:ws.player,fast55:true,visual56:true,walking:true}))
     orders.join(ws)
     ws.on('error',()=>ws.terminate())
-    ws.on('close',()=>orders.leave(ws))
+    ws.on('close',()=>{leaveDriver(ws);if(ws.guest)leaveDriver(ws.guest);orders.leave(ws)})
     ws.on('message',(data,binary)=>{
       if(ws.readyState!==1)return
       if(binary||--ws.budget<0)return ws.terminate()
@@ -209,6 +235,13 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
         void adminCommand(ws,p.setWorld)
         return
       }
+      if(typeof p?.shareVehicle==='boolean'){
+        ws.shared=p.shareVehicle
+        if(!ws.shared&&ws.guest)leaveDriver(ws.guest)
+        ws.send(JSON.stringify({shareVehicle:ws.shared}))
+        return
+      }
+      if(Number.isSafeInteger(p?.driver)){driverRequest(ws,p.driver);return}
       if(Number.isSafeInteger(p?.passenger)){passengerRequest(ws,p.passenger);return}
       if(p?.chaseAll===true){void chaseAll(ws);return}
       if(p?.summonVetra===true){
@@ -229,9 +262,15 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       if(p&&typeof p==='object'&&p.order){void orders.command(ws,p.order);return}
       if(world.command(ws,p))return
       // Keep the parked vehicle position for traffic, police and order logic.
-      let walker=null
+      let walker=null,roll=0,control=null
       if(Array.isArray(p)&&p.length===9){
         walker=p.pop()
+        if(Array.isArray(walker)&&walker.length===6){
+          const extra=walker.pop()
+          if(Array.isArray(extra))control=extra
+          else if(Number.isFinite(extra)&&extra>=0&&extra<=1)roll=extra
+          else return ws.terminate()
+        }
         if(!Array.isArray(walker)||walker.length!==5||!walker.every(Number.isFinite)||
            Math.abs(walker[0])>8400||Math.abs(walker[1])>5100||Math.abs(walker[2])>3.142||
            walker[3]<0||walker[3]>4.81||walker[4]<0||walker[4]>1||p[3]!==0)return ws.terminate()
@@ -244,12 +283,24 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       if(Array.isArray(p)&&p.length===6){
         const vehicle=p.pop()
         if(!Number.isInteger(vehicle)||vehicle<0||vehicle>=garageCars.length)return ws.terminate()
-        ws.vehicle=vehicle
+        if(!ws.guest)ws.vehicle=vehicle
       }
       if(p!==null && (!Array.isArray(p)||p.length!==5||!p.every(Number.isFinite)||
          Math.max(Math.abs(p[0]),Math.abs(p[1]))>50000||Math.abs(p[2])>1e5||
          Math.abs(p[3])>100||![-1,0,1].includes(p[4])))return ws.terminate()
+      if(ws.drive&&!walker)leaveDriver(ws)
+      if(ws.guest&&!walker)leaveDriver(ws.guest)
+      if(ws.guest)p=ws.pos
       if(!chase.accept(ws,p,Date.now()))return
+      if(ws.drive&&control&&walker[4]===0){
+        const owner=ws.drive,now=Date.now()
+        if(control.length!==4||!control.every(Number.isFinite)||Math.abs(control[0])>8400||
+           Math.abs(control[1])>5100||Math.abs(control[2])>1e5||Math.abs(control[3])>100||
+           Math.hypot(control[0]-owner.pos[0],control[1]-owner.pos[1])>3+Math.min(1,(now-ws.driveAt)/1000)*100||
+           !chase.accept(owner,[...control,0],now))return leaveDriver(ws)
+        owner.pos=[...control,0];ws.driveAt=now
+      }
+      ws.roll=roll
       if(ws.pos&&Date.now()-ws.last<250){ws.recent=ws.pos;ws.recentAt=ws.last}
       if(!walker)ws.seat=null
       ws.walker=walker
@@ -263,13 +314,23 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
     const players=[]
     for(const ws of hub.clients){
       ws.budget=Math.min(40,ws.budget+1.25)
+      if(ws.drive&&(Date.now()-ws.last>2500||Date.now()-ws.drive.last>2500))leaveDriver(ws)
       if(ws.seat&&(!ws.seat.pos||ws.seat.readyState!==1||Date.now()-ws.seat.last>2500||Date.now()-ws.last>2500)){
         ws.seat=null
         if(ws.readyState===1)ws.send(JSON.stringify({passenger:0}))
       }
       const age=Date.now()-ws.last
       if(age>12000)ws.terminate()
-      else if(ws.readyState===1&&ws.pos&&age<2500)players.push([ws.id,...ws.pos,ws.player.nickname,ws.vehicle??0,...(ws.color56===undefined?[]:[ws.color56,ws.flags56]),...(ws.walker?[ws.seat?[...ws.walker,ws.seat.id]:ws.walker]:[])])
+      else if(ws.readyState===1&&ws.pos&&age<2500){
+        const row=[ws.id,...ws.pos,ws.player.nickname,ws.vehicle??0]
+        if(ws.color56!==undefined||ws.shared)row.push(ws.color56??0x777b86,ws.flags56??0)
+        if(ws.walker){
+          const seat=ws.drive?-ws.drive.id:ws.seat?.id
+          row.push(ws.roll?[...ws.walker,seat??null,ws.roll]:seat?[...ws.walker,seat]:ws.walker)
+        }
+        if(ws.shared){if(!ws.walker)row.push(null);row.push(true)}
+        players.push(row)
+      }
     }
     // Deliver changed player positions between the 60 ms physics ticks.
     if(simulate){

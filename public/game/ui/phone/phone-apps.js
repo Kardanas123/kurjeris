@@ -51,9 +51,16 @@
  const garageRefreshers=[]
  function refreshGarage(){for(const refresh of garageRefreshers)refresh()}
  const carApp = app('car','Garažas',`
+  <label class="shareVehicle"><input type="checkbox" id="shareVehicle"> Transportą gali vairuoti visi</label>
   <div class="garageGrid" id="garageGrid"></div>
   <p class="garageStatus" id="garageStatus" role="status" aria-live="polite"></p>`,()=>refreshGarage())
  carApp.page.classList.add('garageApp')
+ $('shareVehicle').onchange=e=>{
+  if(!liveDrivers.send({shareVehicle:e.target.checked})){
+   e.target.checked=false
+   garageStatus.textContent='Nėra ryšio su serveriu'
+  }
+ }
  const garageVisible=()=>!phone.hidden&&!carApp.page.hidden&&!panels.paused
  const garageGrid=$('garageGrid'),garageStatus=$('garageStatus')
  const garageIndices=[0,...Array.from({length:Math.max(0,garageCars.length-4)},(_,k)=>k+4)]
@@ -68,6 +75,10 @@
    if(!card.disabled)garageStatus.textContent=''
   }
   card.onclick=async()=>{
+   if(liveDrivers.id&&onFoot.passenger(-liveDrivers.id)){
+    garageStatus.textContent='Automobilį vairuoja kitas žaidėjas'
+    return
+   }
    if(!garageVisible()||!driving||card.disabled||garage33.id===index)return
    const account=entry.active
    if(index>=4){

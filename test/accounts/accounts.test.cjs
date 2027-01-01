@@ -180,6 +180,23 @@ test('accounts, sessions, WebSocket identity and admin authorization', {timeout:
   const rides=message(driver,data=>data.players?.some(p=>p[0]===guestHello.id&&p[10]?.[5]===hello.id))
   guest.send(JSON.stringify([25,20,0,0,0,0,0x112233,0,[10,20.4,0,0,0]]))
   await rides
+  guest.send(JSON.stringify({passenger:0}))
+  guest.send(JSON.stringify([25,20,0,0,0,0,0x112233,0,[10,18.3,0,0,1]]))
+  const locked=message(guest,data=>'driver' in data)
+  guest.send(JSON.stringify({driver:hello.id}))
+  assert.equal((await locked).driver,0)
+  const shared=message(driver,data=>data.shareVehicle===true)
+  driver.send(JSON.stringify({shareVehicle:true}))
+  await shared
+  const access=message(guest,data=>'driver' in data)
+  guest.send(JSON.stringify({driver:hello.id}))
+  assert.equal((await access).driver,hello.id)
+  const moved=message(driver,data=>data.players?.some(p=>p[0]===hello.id&&p[1]===10.5))
+  guest.send(JSON.stringify([25,20,0,0,0,0,0x112233,0,[10,19.5,0,0,0,[10.5,20,0,2]]]))
+  await moved
+  const ended=message(guest,data=>data.driver===0)
+  driver.send(JSON.stringify({shareVehicle:false}))
+  await ended
   guest.close()
   await once(guest,'close')
   const seated=message(driver,data=>data.players?.some(p=>p[8]===0x224466&&!p[10]))

@@ -151,7 +151,7 @@ async function makeWorld(){
  }
  van.position.set(b.x,height(b.x,b.y)+.017,b.y)
  liveDrivers.roll(van,b)
- driver.update(onFoot.person,van,garage33.id,performance.now(),onFoot.passenger(liveDrivers.id))
+ driver.update(onFoot.person,van,garage33.id,performance.now(),onFoot.passenger(liveDrivers.id),liveDrivers.id?onFoot.passenger(-liveDrivers.id):null)
  shadow.visible=!b.flip&&garage33.id===0
  body.rotation.x=(b.roll||0)+(b.kick296||0);body.rotation.z=b.pitch||0
  for(let {wheel,i} of tires){wheel.rotation.order='YXZ';wheel.rotation.y=i>0?-b.steer:0;wheel.rotation.z=-(i>0?wheelTravel:rearWheelTravel)/.317-((i>0?frontDrive:rearDrive)?burnAngle:0)}
@@ -248,10 +248,10 @@ const showVehicleDebug=new URLSearchParams(location.search).get('physics')==='1'
 let physicsRemainder=0
 function tick(t){
  if(!driving){showVehicleDebug?.(car);return}
- mouseCamera.update()
  if(document.hidden){last=t;frame=requestAnimationFrame(tick);return}
  hud296.frame(t,t-last)
  let dt=clip((t-last)/1000,0,.1);last=t
+ mouseCamera.update(dt)
  if(panels.paused)physicsRemainder=0
  garage33.update(car)
  onFoot.update(dt)
@@ -276,8 +276,8 @@ function tick(t){
   }
  }else b.candidate=null
  hudText('warning15',link&&link.o.direction&&Math.sign(b.v)*link.o.direction*(Math.cos(b.a)*link.s.dx+Math.sin(b.a)*link.s.dy)<-.5&&Math.abs(b.v)>1?'PRIEŠ EISMĄ':'')
- dash331(focus);hudText('speed15',Math.round(Math.abs(onFoot.seated?onFoot.rideSpeed:focus.v)*3.6))
- if(onFoot.person)hudText('gear331',onFoot.seated?'K':'–')
+ dash331(onFoot.borrowed||focus);hudText('speed15',Math.round(Math.abs(onFoot.seated?onFoot.rideSpeed:focus.v)*3.6))
+ if(onFoot.person&&!onFoot.borrowed)hudText('gear331',onFoot.seated?'K':'–')
  hudText('dash',(b.dist<1000?Math.round(b.dist)+' m':(b.dist/1000).toFixed(2)+' km')+'　'+(100*b.grade).toFixed(1)+' %')
  }
  if(panels.mapOpen)dashboard([],dt)

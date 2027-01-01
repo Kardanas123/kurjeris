@@ -50,6 +50,9 @@
 #phoneRadioVolume {display:grid;gap:8px}
 #phoneRadioVolume input {width:100%}
 #ride #phone .garageApp:not([hidden]) {display:block}
+#ride #phone .shareVehicle {display:flex;align-items:center;gap:9px;padding:10px;background:#123249;color:#eaf7ff;border-radius:12px;font:600 13px system-ui}
+#ride #phone .shareVehicle input {margin:0;width:18px;height:18px;accent-color:#19bead}
+#ride #carCrew {position:absolute;top:15px;right:15px;max-width:42vw;padding:9px 13px;border-radius:12px;background:#071423df;color:#eaf7ff;font:600 13px/1.6 system-ui;white-space:pre-line;overflow-wrap:anywhere;pointer-events:none}
 #ride #phone .garageGrid {clear:both;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}
 #ride #phone .ordScreen .garageCard {
  display:grid;align-content:start;gap:3px;min-width:0;width:100%;padding:0 0 10px;border:1px solid #ffffff2e;border-radius:14px;

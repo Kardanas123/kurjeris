@@ -1,9 +1,10 @@
 const mouseCamera=(()=>{
+ let dx=0,dy=0
  let free=false,requesting=false,locked=false,yaw=0,pitch=0
  const enabled=()=>driving&&!tour&&entry.active&&!entry.flying&&!panels.paused&&$('phone')?.hidden!==false&&!document.hidden
  const view=target=>target===document.body||target===document.documentElement||target===$('scene')||target===$('ride')
  function release(){
-  free=true
+  free=true;dx=dy=0
   if(document.pointerLockElement===document.body)document.exitPointerLock()
  }
  function capture(){
@@ -39,17 +40,29 @@ const mouseCamera=(()=>{
  window.addEventListener('mousemove',e=>{
   if(free||!enabled()||e.sourceCapabilities?.firesTouchEvents)return
   if(!document.pointerLockElement&&!view(e.target))return
-  const dx=clip(e.movementX||0,-150,150),dy=clip(e.movementY||0,-150,150)
-  if(onFoot.person&&!onFoot.seated)onFoot.turn(dx)
-  else yaw-=dx*.004
-  pitch=clip(pitch+dy*.085,-23,6)
+  // Accumulate events between frames. Ignore cursor warps after lock changes.
+  if(Math.abs(e.movementX)>600||Math.abs(e.movementY)>600)return
+  dx=clip(dx+(e.movementX||0),-380,380)
+  dy=clip(dy+(e.movementY||0),-180,180)
  })
  return {
   release,
   get yaw(){return yaw},
   get pitch(){return pitch},
-  reset(){yaw=pitch=0},
-  update(){if(!enabled()&&(locked||requesting))release()}
+  reset(){yaw=pitch=dx=dy=0},
+  update(dt=1/60){
+   if(!enabled()){if(locked||requesting)release();dx=dy=0;return}
+   if(free)return
+   const blend=-Math.expm1(-dt*38)
+   const x=clip(dx*blend,-Math.min(70,dt*2600),Math.min(70,dt*2600))
+   const y=clip(dy*blend,-Math.min(40,dt*1500),Math.min(40,dt*1500))
+   dx-=x;dy-=y
+   if(Math.abs(dx)<.01)dx=0
+   if(Math.abs(dy)<.01)dy=0
+   if(onFoot.person&&!onFoot.seated)onFoot.turn(x)
+   else yaw=(yaw-x*.004)%(2*Math.PI)
+   pitch=clip(pitch+y*.085,-23,6)
+  }
  }
 })()
 const look295=(()=>{

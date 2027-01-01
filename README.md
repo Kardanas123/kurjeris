@@ -8,7 +8,9 @@ Sustok ir spausk **F**. Eik **W A S D** arba rodyklėmis. Vienu metu spausk du g
 
 Automobilio vietą radare žymi geltonas stačiakampis. Prieik prie vairuotojo durelių ir vėl spausk **F**. Laikyk **Shift** judėdamas, kad bėgtum. **Delete** grąžina į pradinę vietą.
 
-Norėdamas važiuoti keleiviu, prieik prie sustojusio automobilio priekinių dešiniųjų durelių ir spausk **F**. Kai automobilis sustos, vėl spausk **F**, kad išliptum. Keleivis automobilio nevaldo.
+Norėdamas važiuoti keleiviu, prieik prie sustojusio automobilio priekinių dešiniųjų durelių ir spausk **F**. Spausk **F**, kad išliptum arba iššoktum važiuojant. Automobilyje yra viena keleivio vieta. Kartu važiuojančių žaidėjų vardai rodomi ekrano kampe.
+
+Vairuoti gali tik savininkas, kol telefono garaže įjungia „Transportą gali vairuoti visi“. Tada kitas žaidėjas gali prieiti prie laisvos vairuotojo vietos ir spausti **F**. Keleivio vietai šis nustatymas netaikomas. Prisijungus iš naujo vairavimo leidimas išjungiamas.
 
 ## Paleidimas ir testai
 

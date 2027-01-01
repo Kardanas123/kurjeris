@@ -10,9 +10,9 @@ function start(){
  const tick=(n=120)=>{for(let i=0;i<n;i++)foot.update(1/60)}
  return {ctx,foot,car,events,tick}
 }
-test('F exits only when stopped and clear, then returns through the driver door',()=>{
+test('F exits when the door is clear, then returns through the driver door',()=>{
  const {ctx,foot,car,tick}=start()
- car.v=5;foot.toggle();assert.equal(foot.person,null)
+ car.v=5;foot.toggle();assert.ok(foot.person.roll);tick();foot.reset()
  car.v=0;ctx.surface=()=>-1;foot.toggle();assert.equal(foot.person,null)
  ctx.surface=()=>1;foot.toggle();tick(48)
  assert.ok(foot.person.progress>.4&&foot.person.progress<.6)
@@ -52,11 +52,16 @@ test('door rotates original body geometry and restores the vehicle materials',()
  const original=panel.material
  car.add(panel);car.position.set(130,3,-250);car.rotation.y=.82
  const door=create(T,car,{widthM:1.8,lengthM:4.2})
- door.open(1.1)
- assert.equal(panel.material.clippingPlanes.length,5)
+ door.open(1.1,.64)
+ assert.equal(car.children[2].rotation.y,.64)
+ door.open(0,.84)
+ assert.equal(car.children[1].visible,false)
+ assert.equal(car.children[2].rotation.y,.84)
+ door.open(1.1,.84)
+ assert.notEqual(panel.material,original)
  const hinge=car.children[1]
  assert.equal(hinge.rotation.y,-1.1)
- assert.equal(hinge.children[0].children[0].geometry,panel.geometry)
+ assert.ok(hinge.children[0].children.some(mesh=>mesh.geometry===panel.geometry))
  door.dispose();assert.equal(panel.material,original);assert.equal(car.children.length,1)
 })
 
@@ -89,7 +94,7 @@ test('right door seats a passenger without driving, F exits on the same side',()
  assert.ok(foot.person.y>16.5)
  assert.equal(foot.person.seat,undefined)
 })
-test('passenger follows a peer, cannot jump out at speed and is released on disconnect',()=>{
+test('passenger follows a peer, can jump out at speed and recover',()=>{
  const {ctx,foot,tick,car}=start()
  const peer={id:2,x:23,z:14,a:0,v:0,vehicle:0}
  const sent=[]
@@ -103,8 +108,10 @@ test('passenger follows a peer, cannot jump out at speed and is released on disc
  peer.x=43;peer.v=15;tick();foot.camera()
  assert.ok(ctx.X>43&&foot.person.x>43)
  assert.equal(car.x,10)
- foot.toggle();tick()
- assert.ok(foot.seated)
+ foot.toggle();tick(20)
+ assert.ok(!foot.seated&&foot.person.roll>0&&foot.person.x>43)
+ assert.equal(sent.at(-1),0)
+ assert.equal(peer.v,15)
  ctx.liveDrivers.players=()=>[]
  tick()
  assert.equal(foot.person.progress,1)

@@ -38,10 +38,11 @@ test('walking, passenger camera, menus and escape share the cursor state',()=>{
  const {handlers,ctx,doc,phone,move,click,tick,camera}=start()
  let walk=0
  ctx.onFoot={person:{},turn:x=>walk+=x}
- move(30);assert.equal(walk,30)
- click(2);move(55);assert.equal(walk,30)
- click(0);move(10);assert.equal(walk,40)
- ctx.onFoot.seated=true;move(30);assert.ok(camera.yaw<0)
+ move(30);tick();assert.ok(walk>0&&walk<30)
+ const held=walk
+ click(2);move(55);tick();assert.equal(walk,held)
+ click(0);move(10);tick();assert.ok(walk>held)
+ ctx.onFoot.seated=true;move(30);tick();assert.ok(camera.yaw<0)
  phone.hidden=false;tick();assert.equal(doc.pointerLockElement,null)
  phone.hidden=true;click(0);handlers.keydown({code:'Escape'})
  assert.equal(doc.pointerLockElement,null)
@@ -49,11 +50,11 @@ test('walking, passenger camera, menus and escape share the cursor state',()=>{
 })
 test('mouse pitch retains limits at rest and at speed',()=>{
  const {ctx,move,tick,camera}=start()
- move(0,150);tick()
+ move(0,150);for(let i=0;i<20;i++)tick()
  assert.equal(ctx.tilt,48.6)
  camera.reset();ctx.car.v=25
  for(let i=0;i<240;i++)tick()
  const normal=ctx.tilt
- move(0,150);tick()
+ move(0,150);for(let i=0;i<20;i++)tick()
  assert.ok(Math.abs(ctx.tilt-normal-(65-normal)*1.1)<.001)
 })
