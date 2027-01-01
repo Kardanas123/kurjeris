@@ -8,7 +8,8 @@ const silasHandling={
  // with the handbrake or a lift and then asks the front tyres to pull it straight.
  // It is the most planted car in the garage: a strong arcade grip assist keeps
  // the nose locked to the line, while a lift still tucks the rear in.
- layout:'fwd',grip:1.04,gripAssist:9,steerKick:.7,handBrake:3.8,steerSpeed:.0035,steerSpeedHigh:.001
+ layout:'fwd',grip:1.04,dryLateralGrip:1.10,dryRearGrip:1.18,powerSlipDamping:1.1,
+ gripAssist:9,steerKick:.7,handBrake:3.8,steerSpeed:.0035,steerSpeedHigh:.001
 }
 
 function silasDrivetrain(state,speed,throttle,grip){

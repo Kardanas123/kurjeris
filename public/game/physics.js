@@ -56,7 +56,9 @@ function step(dt, tiltTurn=0){
  brake=!!(brake||b.reverseDelay)
  if(gas*v<0&&!brake)v=0
  b.brake56=!!(hand||brake)
- const target=brake||hand?0:gas
+ // The handbrake acts on the rear wheels, so front-wheel drive can still pull forwards.
+ const handBrakeCutsDrive=hand&&(tune.layout!=='fwd'||gas<=0)
+ const target=brake||handBrakeCutsDrive?0:gas
  let acceleration
  if(tune.ratios){
   b.throttle=target
@@ -96,7 +98,9 @@ function step(dt, tiltTurn=0){
  b.kick296=(b.kick296||0)*Math.exp(-dt*5)
  const blend=clip((v-4)/4,0,1)
  const steps=Math.ceil(dt*120)||1,h=dt/steps
- const traction=grip*17.8*(1-.65*skid)*(brake?.82:1)
+ const dryRoad=road?(1-wet)**2:0
+ const dryGrip=1+((tune.dryLateralGrip??1)-1)*dryRoad
+ const traction=grip*17.8*dryGrip*(1-.65*skid)*(brake?.82:1)
  // The driving force already spent on an axle eats into its cornering budget.
  const demand=clip(Math.abs(b.throttle)*Math.abs(acceleration)/(traction||1),0,1)
  // A handbrake slide leaves a short tail so the rear stays loose long enough to
@@ -108,6 +112,9 @@ function step(dt, tiltTurn=0){
  const liftTarget=gas<=0&&!brake&&speed>8&&Math.abs(b.steer||0)>.15?1:0
  b.lift=(b.lift||0)+(liftTarget-(b.lift||0))*(1-Math.exp(-dt*(liftTarget?5:3)))
  const [frontGrip,rearGrip]=axleGrip(tune,demand,b.lift,b.drift)
+ const dryRearGrip=1+((tune.dryRearGrip??1)-1)*dryRoad*(1-b.drift)
+ // Under power the front tyres can pull the car out of a sideslip on dry asphalt.
+ const powerSlipDamping=(tune.powerSlipDamping??0)*dryRoad*Math.max(0,b.throttle)*(1-b.drift)*(1-skid)
  const arc=headingAssist(tune,b.drift,b.lift,rearGrip,b.steer)
  let yaw=b.yaw||0
  for(let i=0;i<steps;i++){
@@ -119,8 +126,8 @@ function step(dt, tiltTurn=0){
    const af=b.steer-Math.atan2(b.side+front*yaw,v)
    const ar=-Math.atan2(b.side-rear*yaw,v)
    const f=.59*traction*frontGrip*Math.tanh(10*af)*Math.cos(b.steer)
-   const r=.41*traction*rearGrip*Math.tanh(13*ar)
-   lateral=f+r
+   const r=.41*traction*rearGrip*dryRearGrip*Math.tanh(13*ar)
+   lateral=f+r-powerSlipDamping*b.side
    // Pull the heading back under the velocity vector so a slip angle heals, and
    // add the bite of the steering so the car turns in as sharply as it is pointed.
    const slip=Math.atan2(b.side,Math.max(3,v))
