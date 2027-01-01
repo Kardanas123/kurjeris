@@ -15,7 +15,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 x2.register()
 bpy.ops.mesh.add_x2()
 root = bpy.context.active_object
-assert len(root.children) == 7
+assert len(root.children) == 8
 for obj in root.children:
     assert not obj.data.validate(), obj.name
     assert all(face.area > 1e-10 for face in obj.data.polygons), obj.name
@@ -63,6 +63,8 @@ shader.inputs["Roughness"].default_value = .49
 bpy.context.object.data.materials.append(floor)
 
 for position, size, energy in (
+    ((4.8, .7, .85), (1.7, .35), 65),
+    ((-4.9, 1.2, 1.08), (1.6, .76), 95),
     ((.25, 3.8, 5.75), (4.2, 1.15), 245),
     ((-3, -3, 3.8), (4.4, .85), 290),
     ((4, -3.3, 1.8), (1.15, 2), 90),
@@ -80,23 +82,26 @@ scene.camera = bpy.context.object
 scene.camera.data.lens = 56
 scene.camera.data.clip_end = 2000
 scene.render.engine = 'CYCLES'
-scene.cycles.samples = 8
+scene.cycles.samples = 10
 scene.cycles.max_bounces = 4
 scene.cycles.use_denoising = True
 scene.render.resolution_x = 1440
 scene.render.resolution_y = 904
-scene.render.resolution_percentage = 75
+scene.render.resolution_percentage = 90
 scene.render.image_settings.file_format = 'JPEG'
 scene.render.image_settings.quality = 94
 scene.view_settings.view_transform = 'AgX'
-scene.view_settings.look = 'AgX - High Contrast'
+scene.view_settings.look = 'AgX - Medium High Contrast'
 
 for name, location in (
-    ("X2.jpg", (7.57, -5.15, 2.42)),
-    ("X2-side.jpg", (.22, -9.35, 1.55)),
-    ("X2-rear.jpg", (-7.76, 5.34, 2.25)),
+    ("X2.jpg", (7.42, -4.49, 2.48)),
+    ("X2-side.jpg", (.02, -9.12, 1.25)),
+    ("X2-rear.jpg", (-7.39, 5.15, 2.58)),
+    ("X2-front.jpg", (6.03, 0, 1.39)),
+    ("X2-back.jpg", (-6.39, 0, 1.48)),
+    ("X2-high.jpg", (5.83, -6.21, 3.95)),
 ):
     scene.camera.location = location
-    aim(scene.camera, (0, 0, .545))
+    aim(scene.camera, (location[0]*.258 if location[1] == 0 else 0, 0, .517))
     scene.render.filepath = str(BASE / name)
     bpy.ops.render.render(write_still=True)
