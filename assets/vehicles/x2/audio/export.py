@@ -62,3 +62,18 @@ valve = recording("bov.wav")
 cut = valve[round(.18*rate):round(.62*rate)].copy()
 cut[-4800:] *= np.cos(np.linspace(0, np.pi/2, 4800))**2
 save('bov', np.interp(np.arange(0, len(cut)-1, .72), np.arange(len(cut)), cut))
+
+# Hold the strongest low exhaust order at 120 Hz, the second order at 3600 RPM.
+# Match whole groups of five periods to preserve the slower exhaust pulses.
+growl = recording("X2-growl.wav")
+start,end = round(1.7*rate),round(4.5*rate)
+indices = np.arange(start,end)
+frequency = np.interp(indices/rate,[1.7,2.4,3.8,4.5],[98,100,102,102])
+phase = np.cumsum(frequency)/rate
+fade = round(.24*rate)
+periods = int((phase[-1]-.25*120)/5)*5
+length = periods*rate//120
+audio = np.interp(np.arange(length+fade)*periods/length,phase,growl[start:end])
+blend = np.sin(np.linspace(0,np.pi/2,fade))**2
+audio[:fade] = audio[:fade]*blend + audio[length:]*(1-blend)
+save('growl',audio[:length])

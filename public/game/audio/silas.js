@@ -6,10 +6,11 @@
 const silasSamples=['940','2610','3480','4270','5120','6320','7190','pop']
 const silasSampleRpm=[940,2610,3480,4270,5120,6320,7190]
 const silasProfile={prefix:'Silas',tune:silasHandling,rpms:silasSampleRpm,samples:silasSamples,banks:new WeakMap()}
-// X2 uses six exhaust loops, a turbo loop and a single blow-off sample.
+// The X2's exhaust layers, compressor and blow-off valve are recorded WAVs.
 const x2SampleRpm=[950,1800,2850,3750,4800,6300]
 const x2Profile={prefix:'X2',tune:garageCars[6][2],rpms:x2SampleRpm,
- samples:[...x2SampleRpm,'turbo','bov'],banks:new WeakMap(),turbo:true}
+ samples:[...x2SampleRpm,'turbo','bov','growl'],banks:new WeakMap(),turbo:true}
+const exhaustPopBank={prefix:'Exhaust',samples:['lift','upshift','downshift','burble'],banks:new WeakMap()}
 
 function silasMix(rpm){return engineSampleMix(rpm,silasSampleRpm)}
 const sampledProfiles=[silasProfile,x2Profile]
@@ -68,16 +69,25 @@ function motorSampleVoice(ac,bus,buffers,local,{rpms,turbo}){
   return {src,gain}
  }
  const loops=buffers.slice(0,rpms.length).map(buffer=>loop(buffer,filter))
- const compressor=turbo?loop(buffers[rpms.length],out):null
- const running=compressor?[...loops,compressor]:loops
+ const [compressorSample,bov,growlSample]=buffers.slice(rpms.length)
+ const compressor=turbo?loop(compressorSample,out):null
+ const growlFilter=turbo?ac.createBiquadFilter():null
+ if(growlFilter){
+  growlFilter.type='lowpass'
+  growlFilter.frequency.value=620
+  growlFilter.Q.value=.5
+  growlFilter.connect(filter)
+ }
+ const growl=turbo?loop(growlSample,growlFilter):null
+ const running=turbo?[...loops,compressor,growl]:loops
  loops[loops.length-1].src.onended=()=>{
   for(const {src,gain} of running){src.disconnect();gain.disconnect()}
+  if(growlFilter)growlFilter.disconnect()
   filter.disconnect()
   if(exhaustOutput!==filter)exhaustOutput.disconnect()
   out.disconnect();pan.disconnect()
  }
- return {out,pan,filter,loops,compressor,running,
-  pop:turbo?null:buffers[rpms.length],bov:turbo?buffers[rpms.length+1]:null}
+ return {out,pan,filter,loops,compressor,growl,running,pop:turbo?null:compressorSample,bov}
 }
 
 function motorOneShot(ac,out,buffer,level,rate,time){
@@ -87,6 +97,13 @@ function motorOneShot(ac,out,buffer,level,rate,time){
  src.connect(gain).connect(out)
  src.onended=()=>{src.disconnect();gain.disconnect()}
  src.start(time)
+}
+
+function playExhaustPop(ac,output,samples,cue,time,level,rate){
+ const buffer=samples?.[exhaustPopBank.samples.indexOf(cue)]
+ if(!buffer)return false
+ motorOneShot(ac,output,buffer,level,rate,time)
+ return true
 }
 
 // Estimate boost to control the two turbo WAV samples.
@@ -105,6 +122,7 @@ function turboPlayback(voice,ac,t,dt,throttle,rpm,upshift,doppler){
  const {src,gain}=voice.compressor
  src.playbackRate.setTargetAtTime((.31+.52*boost+.21*rpm/8500)*doppler,t,.11)
  gain.gain.setTargetAtTime(.18*boost,t,release?.028:.08)
+ return release
 }
 
 function sampledMotor(profile,local){
@@ -173,7 +191,7 @@ function sampledMotor(profile,local){
   const blip=Math.exp(-(t-lastDown)/.16)
   const overrun=clip((soundRpm-2800)/3500,0,1)*(1-load)
   const exhaust=(.22+.58*load+.14*overrun)*(1-.30*Math.exp(-(t-lastUp)/.12))*(1+.22*blip)
-  const exhaustLevel=exhaust*(turbo?1.17:1)
+  const exhaustLevel=exhaust*(turbo?1.22:1)
   voice.loops.forEach(({src,gain},i)=>{
    src.playbackRate.setTargetAtTime(clip(exhaustRpm/rpms[i],.33,2.6)*doppler,t,.028)
    gain.gain.setTargetAtTime(exhaustLevel*mix[i],t,i===0?.063:.028)
@@ -191,7 +209,25 @@ function sampledMotor(profile,local){
   placeMotor(voice.pan,space,t)
   const lifted=local?previousThrottle>.60&&throttle<.18:load>.63&&acceleration<-2.5
   if(turbo){
-   turboPlayback(voice,ac,t,fresh?0:elapsed,throttle,soundRpm,change>0,doppler)
+   const {src,gain}=voice.growl
+   const growlLoad=clip((soundRpm-1800)/2100,0,1)*load
+   src.playbackRate.setTargetAtTime(exhaustRpm/3600*doppler,t,.055)
+   gain.gain.setTargetAtTime(.54*growlLoad*exhaust,t,.085)
+   const released=turboPlayback(voice,ac,t,fresh?0:elapsed,throttle,soundRpm,change>0,doppler)
+   const pops=motorSoundBank(ac,t,exhaustPopBank)
+   if(!fresh&&t-lastPop>.48&&revs>2800){
+    let cue,delay=.045,level=.43
+    if((released||lifted)&&revs>4100){
+     cue='lift';delay=released?.29:.09;level=.63
+    }else if(change>0&&throttle>.72){
+     cue='upshift';level=.51
+    }else if(change<0&&throttle<.4){
+     cue='downshift'
+    }else if(released||lifted){
+     cue='burble';delay=released?.28:.06;level=.36
+    }
+    if(cue&&playExhaustPop(ac,voice.out,pops,cue,t+delay,level,.86*doppler))lastPop=t+delay
+   }
   }else if(!fresh&&t-lastPop>.34){
    const downshiftPop=change<0&&revs>3000
    const burble=revs>2900&&load<.22&&acceleration<-1&&t-lastPop>.85&&Math.random()<.16

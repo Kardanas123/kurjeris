@@ -23,8 +23,16 @@
 | Pavyzdys | Kaip sudėtas garsas |
 | --- | --- |
 | Šilas R | Septynios mono kilpos pagal sūkius ir atskiras pokštelėjimas. Vietinis garsas seka fizikos sūkius ir pavarą. Garažo aprašas nurodo K20, o garso šaltinis dokumentuotas kaip B18C. [Garso šaltiniai ir eksportas](silas/audio/README.md) |
-| X2 | Šešios V8 kilpos, atskira turbinos kilpa ir vienas slėgio išleidimo garsas. [Įrašai ir eksportas](x2/audio/README.md) |
+| X2 | Šešios V8 kilpos, žemas išmetimo sluoksnis, turbinos kilpa ir vienas slėgio išleidimo garsas. [Įrašai ir eksportas](x2/audio/README.md) |
 | Vėtra GT | Esama stereo išmetimo kilpa. Tono kaita ir penkios garso pavaros skaičiuojamos garso kode. [vetra.js](../../public/game/audio/vetra.js) |
+
+## Išmetimo pokštelėjimai
+
+„OpenAI Sound“ sugeneruotame šaltinyje yra keli atskiri sportinio išmetimo pokštelėjimai. Eksporto scenarijus iš jų paruošia 48 kHz, 16 bitų mono WAV pavaros perjungimui aukštyn, perjungimui žemyn, staigiam gazo atleidimui ir švelnesniam burbuliavimui. Trumpas perjungimo aukštyn garsas paimtas iš pirmo gazo atleidimo impulso. Tą patį rinkinį naudoja „Vėtra GT“ ir X2. [Šaltinis](audio/Exhaust-pops.wav)
+
+```sh
+python3 assets/vehicles/audio/export-exhaust-pops.py
+```
 
 ## Patikra
 

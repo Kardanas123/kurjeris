@@ -127,34 +127,6 @@ function vetraGear(gear,speed,load,acceleration){
  return gear
 }
 
-const vetraPops=new WeakMap()
-function playVetraPop(ac,filter,t,level,doppler){
- let buffer=vetraPops.get(ac)
- if(!buffer){
-  buffer=ac.createBuffer(1,Math.round(ac.sampleRate*.13),ac.sampleRate)
-  const samples=buffer.getChannelData(0)
-  let body=0,crack=0
-  for(let i=0;i<samples.length;i++){
-   const time=i/ac.sampleRate,noise=Math.random()*2-1
-   body+=.04*(noise-body)
-   crack+=.28*(noise-crack)
-   const attack=Math.min(1,time/.0018)
-   const fade=Math.min(1,(samples.length-i)/120)
-   const thump=Math.sin(2*Math.PI*(116*time-290*time*time))
-   samples[i]=attack*fade*(.61*(crack-body)*Math.exp(-time*52)+
-    (.48*thump+1.25*body)*Math.exp(-time*40))
-  }
-  vetraPops.set(ac,buffer)
- }
- const source=ac.createBufferSource(),gain=ac.createGain()
- source.buffer=buffer
- source.playbackRate.value=doppler*(.86+Math.random()*.32)
- gain.gain.value=level*(.82+Math.random()*.26)
- source.connect(gain).connect(filter)
- source.onended=()=>{source.disconnect();gain.disconnect()}
- source.start(t)
-}
-
 // Use a continuous source so the exhaust follows the simulated car, even
 // if it slows down, stops or changes direction during a pass.
 function vetraAudio(){
@@ -168,6 +140,7 @@ function vetraAudio(){
    id=undefined;lastTime=undefined
    return
   }
+  const pops=motorSoundBank(ac,t,exhaustPopBank)
   if(!buffer){
    if(!loading&&t>=retry){
     loading=true
@@ -219,11 +192,10 @@ function vetraAudio(){
   gain.gain.setTargetAtTime(exhaust*distanceGain,t,.065)
   const popChance=change>0&&load>=.66?.35:change<0&&acceleration< -1.15&&(throttle??0)<.4?.28:0
   if(overrunPop&&d<70&&t-lastPop>.55){
-   playVetraPop(ac,filter,t+.11,.57*distanceGain,doppler*.90)
-   lastPop=t
+   if(playExhaustPop(ac,filter,pops,'lift',t+.11,.57*distanceGain,doppler*.95))lastPop=t
   }else if(popChance&&d<70&&t-lastPop>1.1&&Math.random()<popChance){
-   playVetraPop(ac,filter,t+.045,.29*distanceGain,doppler)
-   lastPop=t
+   const cue=change>0?'upshift':'downshift'
+   if(playExhaustPop(ac,filter,pops,cue,t+.045,.38*distanceGain,doppler))lastPop=t
   }
   filter.frequency.setTargetAtTime((390+(740+v*116)/(1+d/18))*motorSpace(x,z,d).cutoff,t,.08)
   placeMotor(pan,motorSpace(x,z,d),t)

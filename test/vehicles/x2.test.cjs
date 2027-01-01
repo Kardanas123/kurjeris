@@ -32,7 +32,7 @@ test('X2 WAV profile loads independent mono samples and continuous loop boundari
     {garageCars, silasHandling:garageCars[5][2], clip:(x,l,h)=>Math.max(l,Math.min(x,h))})
   assert.equal(x2Profile.tune, tune)
   const {prefix, samples, rpms} = x2Profile
-  assert.deepEqual([...samples], [...rpms,'turbo','bov'])
+  assert.deepEqual([...samples], [...rpms,'turbo','bov','growl'])
   for (const name of samples) {
     const wav = fs.readFileSync(path.join(game, 'sounds', prefix+'-'+name+'.wav'))
     assert.equal(wav.toString('ascii', 0, 4), 'RIFF')
@@ -45,7 +45,7 @@ test('X2 WAV profile loads independent mono samples and continuous loop boundari
     if (name === 'bov') continue
     const seam = Math.abs(wav.readInt16LE(44)-wav.readInt16LE(wav.length-2))
     assert.ok(seam < 1600, name+' rpm join: '+seam)
-    if (name === 'turbo') continue
+    if (name === 'turbo' || name === 'growl') continue
     assert.equal(engineSampleMix(name,rpms)[rpms.indexOf(name)], 1)
   }
 })
