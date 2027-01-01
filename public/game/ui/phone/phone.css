@@ -68,7 +68,9 @@
 #ride #phone .garageName {padding:4px 10px 0;font-weight:700}
 #ride #phone .garageDesc {padding:0 10px;font:10.5px system-ui;color:#9fc2d6}
 #ride #phone .garageChips {display:flex;flex-wrap:wrap;gap:4px;padding:3px 10px 0}
-#ride #phone .garageChips i {padding:2px 7px;border-radius:9px;background:#ffffff14;color:#d8ecf6;font:10px system-ui;font-style:normal}
+#ride #phone .garageChips > span {
+ flex:none;padding:2px 7px;border-radius:9px;background:#ffffff14;color:#d8ecf6;font:10px/1.2 system-ui;white-space:nowrap;
+}
 #ride #phone .garageMeta {padding:1px 10px 0;font:10px system-ui;color:#9fc2d6}
 #ride #phone .garageStatus:empty {display:none}
 #ride #phone .garageStatus {font:12px system-ui;color:#ffd98a}

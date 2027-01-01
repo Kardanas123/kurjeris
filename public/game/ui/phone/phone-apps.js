@@ -95,11 +95,11 @@
   card.type='button'
   card.className='garageCard'
   card.setAttribute('aria-pressed','false')
-  card.innerHTML=`<span class="garagePreview"><img width="480" height="276" alt="" loading="lazy" decoding="async"><b class="garageBadge" hidden></b></span><span class="garageName"></span><span class="garageDesc"></span><span class="garageChips"><i></i><i></i></span><span class="garageMeta"></span>`
+  card.innerHTML=`<span class="garagePreview"><img width="480" height="276" alt="" loading="lazy" decoding="async"><b class="garageBadge" hidden></b></span><span class="garageName"></span><span class="garageDesc"></span><span class="garageChips"><span></span><span></span></span><span class="garageMeta"></span>`
   card.querySelector('img').src='game/models/previews/'+handling.id+'.webp'
   card.querySelector('.garageName').textContent=name
   card.querySelector('.garageDesc').textContent=description
-  const chips=card.querySelectorAll('.garageChips i')
+  const chips=card.querySelector('.garageChips').children
   chips[0].textContent=Math.round(handling.powerKW)+' kW'
   chips[1].textContent=handling.layout.toUpperCase()
   card.querySelector('.garageMeta').textContent=Math.round(handling.topSpeedKmh??handling.maxSpeed*3.6)+' km/h · '+Math.round(handling.mass)+' kg'
