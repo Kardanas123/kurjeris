@@ -4,7 +4,7 @@ Daugelio žaidėjų vairavimo žaidimas Panevėžyje. Naršyklės klientas atvai
 
 ## Išlipimas ir ėjimas
 
-Sustok ir spausk **F**. Eik **W A S D** arba rodyklėmis. Vienu metu spausk du gretimų krypčių klavišus, kad eitum įstrižai. Pele suk žvilgsnį į šonus. **Esc** atlaisvina pelės žymeklį, o spustelėjimas žaidimo vaizde jį vėl užfiksuoja.
+Sustok ir spausk **F**. Eik **W A S D** arba rodyklėmis. Vienu metu spausk du gretimų krypčių klavišus, kad eitum įstrižai. Einant ir važiuojant kamera seka pelės judesius. **Dešinysis pelės mygtukas** arba **Esc** atlaisvina žymeklį. **Kairiuoju pelės mygtuku** spustelėk žaidimo vaizdą, kad vėl valdytum kamerą.
 
 Automobilio vietą radare žymi geltonas stačiakampis. Prieik prie vairuotojo durelių ir vėl spausk **F**. Laikyk **Shift** judėdamas, kad bėgtum. **Delete** grąžina į pradinę vietą.
 

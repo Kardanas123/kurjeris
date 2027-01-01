@@ -1,29 +1,66 @@
+const mouseCamera=(()=>{
+ let free=false,requesting=false,locked=false,yaw=0,pitch=0
+ const enabled=()=>driving&&!tour&&entry.active&&!entry.flying&&!panels.paused&&$('phone')?.hidden!==false&&!document.hidden
+ const view=target=>target===document.body||target===document.documentElement||target===$('scene')||target===$('ride')
+ function release(){
+  free=true
+  if(document.pointerLockElement===document.body)document.exitPointerLock()
+ }
+ function capture(){
+  if(!enabled())return
+  free=false
+  if(requesting||document.pointerLockElement||!document.body.requestPointerLock)return
+  requesting=true
+  try{
+   document.body.requestPointerLock()?.catch(()=>{requesting=false})
+  }catch{requesting=false}
+ }
+ document.addEventListener('pointerlockchange',()=>{
+  requesting=false
+  const active=document.pointerLockElement===document.body
+  if(locked&&!active)free=true
+  locked=active
+  if(active&&(free||!enabled()))release()
+ })
+ document.addEventListener('pointerlockerror',()=>{requesting=false})
+ window.addEventListener('blur',release)
+ window.addEventListener('contextmenu',e=>{
+  if(enabled()&&view(e.target))e.preventDefault()
+ })
+ window.addEventListener('mousedown',e=>{
+  if(!enabled()||!view(e.target)||e.sourceCapabilities?.firesTouchEvents)return
+  if(e.button===2){e.preventDefault();release()}
+  else if(e.button===0)capture()
+ })
+ window.addEventListener('keydown',e=>{
+  if(e.code==='Escape'&&enabled()){release();return}
+  if(!free&&!e.repeat&&/^(Key[WASDF]|Arrow(Up|Down|Left|Right))$/.test(e.code))capture()
+ })
+ window.addEventListener('mousemove',e=>{
+  if(free||!enabled()||e.sourceCapabilities?.firesTouchEvents)return
+  if(!document.pointerLockElement&&!view(e.target))return
+  const dx=clip(e.movementX||0,-150,150),dy=clip(e.movementY||0,-150,150)
+  if(onFoot.person&&!onFoot.seated)onFoot.turn(dx)
+  else yaw-=dx*.004
+  pitch=clip(pitch+dy*.085,-23,6)
+ })
+ return {
+  release,
+  get yaw(){return yaw},
+  get pitch(){return pitch},
+  reset(){yaw=pitch=0},
+  update(){if(!enabled()&&(locked||requesting))release()}
+ }
+})()
 const look295=(()=>{
- let forward=0,held=false,lastX=0,lastY=0,yaw=0,pitch=0
- const enabled=()=>driving&&!(typeof onFoot!=='undefined'&&onFoot.person)&&!tour&&!panels.paused&&!entry.flying
- window.addEventListener('contextmenu',e=>{if(enabled())e.preventDefault()})
- window.addEventListener('pointerdown',e=>{
-  if(e.button!==2||!enabled()||e.target.closest?.('button,input,dialog,label'))return
-  e.preventDefault();held=true;lastX=e.clientX;lastY=e.clientY
- })
- window.addEventListener('pointermove',e=>{
-  if(!held)return
-  if(!(e.buttons&2)||!enabled()){held=false;return}
-  yaw-=(e.clientX-lastX)*.007
-  pitch=clip(pitch+(e.clientY-lastY)*.14,-23,6)
-  lastX=e.clientX;lastY=e.clientY
- })
- for(const key of ['pointerup','pointercancel','blur'])window.addEventListener(key,()=>{held=false})
+ let forward=0
  return (dt,fast)=>{
-  if(!held){
-   yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw))*Math.exp(-dt*5)
-   pitch*=Math.exp(-dt*5)
-  }
+  const {yaw,pitch}=mouseCamera
   azimuth+=yaw
   forward+=(Math.max(0,car.v)-forward)*(1-Math.exp(-dt*2.2))
   const motion=1-Math.exp(-forward/9)
   const autoTilt=42+20*motion
-  // Tilt is measured from vertical. Limit how far right drag can lower the camera.
+  // Tilt is measured from vertical. Limit how far the mouse can lower the camera.
   const offset=clip(pitch,20-autoTilt,65-autoTilt)
   tilt=autoTilt+(offset>0?offset*1.1:offset)
   const narrowTouch=$('ride')?.classList?.contains('touch29')

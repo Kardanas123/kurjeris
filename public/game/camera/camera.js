@@ -1,6 +1,6 @@
 let aim=0,previousSpeed=0,loadShift=0
 function resetCam(){
- onFoot.reset()
+ onFoot.reset();mouseCamera.reset()
  aim=follow=car.a;previousSpeed=camSpeed=Math.abs(car.v);loadShift=0;X=car.x;Y=car.y
 }
 function trail(dt){

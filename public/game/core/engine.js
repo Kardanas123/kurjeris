@@ -248,6 +248,7 @@ const showVehicleDebug=new URLSearchParams(location.search).get('physics')==='1'
 let physicsRemainder=0
 function tick(t){
  if(!driving){showVehicleDebug?.(car);return}
+ mouseCamera.update()
  if(document.hidden){last=t;frame=requestAnimationFrame(tick);return}
  hud296.frame(t,t-last)
  let dt=clip((t-last)/1000,0,.1);last=t

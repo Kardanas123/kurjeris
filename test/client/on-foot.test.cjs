@@ -3,7 +3,7 @@ const fs=require('node:fs'),vm=require('node:vm')
 const read=name=>fs.readFileSync(__dirname+'/../../public/game/'+name+'.js','utf8')
 function start(){
  const events={},car={x:10,y:15,a:0,v:0,handling:{lengthM:4.22,widthM:1.76}}
- const ctx={car,liveDrivers:{id:0,players:()=>[]},keys:{},entry:{},driving:true,panels:{},performance,window:{addEventListener:(k,f)=>events[k]=f},
+ const ctx={car,mouseCamera:{yaw:0,pitch:0,reset(){}},liveDrivers:{id:0,players:()=>[]},keys:{},entry:{},driving:true,panels:{},performance,window:{addEventListener:(k,f)=>events[k]=f},
   document:{body:{append(){}},createElement:()=>({style:{}})},$:()=>({hidden:true}),
   clip:(x,a,b)=>Math.max(a,Math.min(x,b)),surface:()=>1,resetCam(){foot.reset()}}
  const foot=vm.runInNewContext(read('vehicles/physics')+'\n'+read('controls/on-foot')+'\n;onFoot',ctx)
@@ -39,7 +39,7 @@ test('mouse directs W, diagonal speed is normalized, the parked car and walls bl
  tick(60)
  assert.ok(Math.abs(Math.hypot(p.x-x,p.y-startY)-1.85)<1e-6)
  assert.ok(p.x>x&&p.y<startY)
- events.mousemove({movementX:100});ctx.keys={KeyW:1}
+ foot.turn(100);ctx.keys={KeyW:1}
  const before=p.y;tick(30);assert.ok(p.y>before)
  ctx.surface=()=>-1
  const frozen=[p.x,p.y];tick();assert.deepEqual([p.x,p.y],frozen)

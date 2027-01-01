@@ -11,26 +11,16 @@ const onFoot=(()=>{
   hint.textContent=text;hint.hidden=false;noticeUntil=performance.now()+1900
  }
  const available=()=>driving&&!entry.flying&&!panels.paused&&$('phone')?.hidden!==false
- function unlock(){
-  if(document.pointerLockElement===document.body)document.exitPointerLock()
+ function turn(dx){
+  if(mode==='walk'&&available())heading+=dx*.004
  }
- function capture(){
-  if(!available()||document.pointerLockElement)return
-  try{document.body.requestPointerLock?.()?.catch(()=>{})}catch{}
- }
- window.addEventListener('mousemove',e=>{
-  if(mode==='walk'&&available()&&e.movementX)heading+=clip(e.movementX,-150,150)*.004
- })
- window.addEventListener('click',e=>{
-  if(mode==='walk'&&e.button===0&&!e.target.closest?.('button,input,dialog,label,a'))capture()
- })
  function release(){
   if((host||pending)&&liveDrivers.id)liveDrivers.send({passenger:0})
   host=pending=null
   if(person)delete person.seat
  }
  function reset(){
-  if(person){unlock();keys={}}
+  if(person)keys={}
   release();sprint=0
   person=null;approach=null;mode='drive';hint.hidden=true;noticeUntil=0
  }
@@ -77,7 +67,6 @@ const onFoot=(()=>{
  }
  function board(){
   approach={...person};mode='enter';person.v=0;keys={}
-  unlock()
  }
  function confirm(id){
   if(!id){
@@ -102,7 +91,7 @@ const onFoot=(()=>{
    keys={};heading=b.a;approach=null
    person={...door,a:heading,v:0,progress:0}
    if(host)person.seat=host.id
-   mode='exit';capture()
+   mode='exit';mouseCamera.reset()
    return
   }
   const choice=nearest()
@@ -127,14 +116,14 @@ const onFoot=(()=>{
    else if(peer)host=vehicle(peer)
    else confirm(0)
   }
-  if(!available()){if(person){unlock();person.v=0}hint.hidden=true;if(mode!=='ride')return}
+  if(!available()){if(person)person.v=0;hint.hidden=true;if(mode!=='ride')return}
   if(!person){if(performance.now()>noticeUntil)hint.hidden=true;return}
   car.v=car.side=car.yaw=0
   const p=person,b=host||vehicle(),side=host?1:-1
   if(mode==='ride'){
    const seat=local(b,.18,b.tune.widthM*.23)
    Object.assign(p,seat,{a:b.a,v:0})
-   heading=b.a
+   heading=b.a-mouseCamera.yaw
   }else if(mode!=='walk'){
    const exiting=mode==='exit'
    p.progress=clip(p.progress+(exiting?1:-1)*dt/1.65,0,1)
@@ -179,7 +168,7 @@ const onFoot=(()=>{
  }
  function camera(){
   const p=person,k=smooth(p.progress),b=host||vehicle()
-  follow=heading;azimuth=-Math.PI/2-follow;tilt=42+6*sprint*k
+  follow=heading;azimuth=-Math.PI/2-follow;tilt=42+6*sprint*k+mouseCamera.pitch
   range=36-19*k+($('ride')?.classList?.contains('touch29')?clip((.58-window.innerWidth/Math.max(1,window.innerHeight))*26,0,6):0)
   const lead=5.8-4.5*k+sprint*.75*k
   X=b.x+(p.x-b.x)*k+Math.cos(heading)*lead
@@ -191,5 +180,5 @@ const onFoot=(()=>{
   return [[+x.toFixed(2),+y.toFixed(2),+Math.atan2(Math.sin(a),Math.cos(a)).toFixed(3),+v.toFixed(2),+progress.toFixed(3)]]
  }
  return {get person(){return person},get seated(){return mode==='ride'},get rideSpeed(){return host?.v||0},
-  update,toggle,reset,camera,packet,passenger,confirm}
+  update,toggle,reset,camera,turn,packet,passenger,confirm}
 })()

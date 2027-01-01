@@ -1,48 +1,59 @@
 const test=require('node:test'),assert=require('node:assert/strict')
 const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path')
-test('right drag keeps chase height, and restores follow camera',()=>{
- const handlers={}
- const ctx={window:{addEventListener:(k,fn)=>handlers[k]=fn},document:{addEventListener(){}},
-  driving:true,tour:false,entry:{},panels:{},car:{v:0,x:0,y:0},follow:0,loadShift:0,
-  $:()=>({}),clip:(x,a,b)=>Math.max(a,Math.min(x,b))}
+function start(){
+ const handlers={},listen=(k,fn)=>handlers[k]=fn
+ const body={requestPointerLock(){doc.pointerLockElement=body;handlers.pointerlockchange()}}
+ const doc={body,addEventListener:listen,exitPointerLock(){doc.pointerLockElement=null;handlers.pointerlockchange()}}
+ const phone={hidden:true}
+ const ctx={window:{addEventListener:listen},document:doc,onFoot:{person:null},
+  driving:true,tour:false,entry:{active:true},panels:{},car:{v:0,x:0,y:0},follow:0,loadShift:0,
+  $:id=>id==='phone'?phone:null,clip:(x,a,b)=>Math.max(a,Math.min(x,b))}
  const code=fs.readFileSync(path.join(__dirname,'../../public/game/camera/vehicle-view.js'),'utf8')
- const tick=vm.runInNewContext(code.split('function wind295')[0]+';()=>{azimuth=0;look295(1/60,0)}',ctx)
- handlers.pointerdown({button:2,clientX:0,clientY:0,target:{},preventDefault(){}})
- handlers.pointermove({buttons:2,clientX:1200,clientY:-750})
- tick()
- assert.ok(ctx.azimuth< -2*Math.PI&&ctx.tilt===20&&ctx.range===36)
- handlers.pointerup()
- for(let n=0;n<160;n++)tick()
- assert.ok(Math.abs(ctx.azimuth)<.001&&Math.abs(ctx.tilt-42)<.01)
- assert.equal(ctx.range,36)
-})
-
-test('only right drag lowers the driving camera and release restores the automatic angle',()=>{
- const handlers={}
- const ctx={window:{addEventListener:(k,fn)=>handlers[k]=fn},driving:true,tour:false,
-  entry:{},panels:{},car:{v:0,x:0,y:0},follow:0,loadShift:0,azimuth:0,
-  $:()=>({}),clip:(x,a,b)=>Math.max(a,Math.min(x,b))}
- const code=fs.readFileSync(path.join(__dirname,'../../public/game/camera/vehicle-view.js'),'utf8')
- const tick=vm.runInNewContext(code+';look295',ctx)
- const settle=()=>{for(let n=0;n<240;n++)tick(1/60,1-Math.exp(-ctx.car.v/15))}
+ const camera=vm.runInNewContext(code+';mouseCamera',ctx)
+ const tick=()=>{camera.update();ctx.azimuth=0;ctx.look(1/60,1-Math.exp(-ctx.car.v/15))}
+ ctx.look=vm.runInNewContext('look295',ctx)
+ const click=(button,target=body)=>handlers.mousedown({button,target,preventDefault(){}})
+ const move=(movementX,movementY=0)=>handlers.mousemove({target:body,movementX,movementY,buttons:0})
+ return {handlers,phone,ctx,doc,move,click,tick,camera}
+}
+test('driving follows mouse motion without holding a button, and right click frees the cursor',()=>{
+ const {handlers,ctx,doc,move,click,tick}=start()
+ handlers.keydown({code:'KeyW'})
+ assert.equal(doc.pointerLockElement,doc.body)
+ move(100,30);tick()
+ assert.ok(ctx.azimuth<0&&ctx.tilt>42)
+ const angle=ctx.azimuth
+ click(2)
+ assert.equal(doc.pointerLockElement,null)
+ handlers.keydown({code:'KeyW'})
+ click(0,{id:'phone-button'})
+ move(90);tick()
+ assert.equal(ctx.azimuth,angle)
+ assert.equal(doc.pointerLockElement,null)
+ click(0);move(-100);tick()
+ assert.equal(ctx.azimuth,0)
  assert.equal(handlers.wheel,undefined)
- const drag=button=>{
-  handlers.pointerdown({button,clientX:0,clientY:0,target:{},preventDefault(){}})
-  handlers.pointermove({buttons:button===2?2:1,clientX:0,clientY:900})
-  settle()
- }
- drag(0)
- assert.equal(ctx.tilt,42)
- drag(2)
+})
+test('walking, passenger camera, menus and escape share the cursor state',()=>{
+ const {handlers,ctx,doc,phone,move,click,tick,camera}=start()
+ let walk=0
+ ctx.onFoot={person:{},turn:x=>walk+=x}
+ move(30);assert.equal(walk,30)
+ click(2);move(55);assert.equal(walk,30)
+ click(0);move(10);assert.equal(walk,40)
+ ctx.onFoot.seated=true;move(30);assert.ok(camera.yaw<0)
+ phone.hidden=false;tick();assert.equal(doc.pointerLockElement,null)
+ phone.hidden=true;click(0);handlers.keydown({code:'Escape'})
+ assert.equal(doc.pointerLockElement,null)
+ ctx.panels.paused=true;click(0);assert.equal(doc.pointerLockElement,null)
+})
+test('mouse pitch retains limits at rest and at speed',()=>{
+ const {ctx,move,tick,camera}=start()
+ move(0,150);tick()
  assert.equal(ctx.tilt,48.6)
- handlers.pointerup()
- ctx.car.v=25
- settle()
- assert.ok(ctx.tilt>60&&ctx.tilt<62&&ctx.X>10)
+ camera.reset();ctx.car.v=25
+ for(let i=0;i<240;i++)tick()
  const normal=ctx.tilt
- drag(2)
+ move(0,150);tick()
  assert.ok(Math.abs(ctx.tilt-normal-(65-normal)*1.1)<.001)
- handlers.pointerup()
- settle()
- assert.ok(Math.abs(ctx.tilt-normal)<.01)
 })
