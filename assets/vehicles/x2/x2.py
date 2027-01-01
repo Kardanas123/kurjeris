@@ -2,7 +2,7 @@
 bl_info = {
     "name": "Kurjeris X2",
     "author": "Kurjeris",
-    "version": (0, 3, 0),
+    "version": (0, 4, 0),
     "blender": (4, 5, 0),
     "location": "Add > Mesh > X2",
     "category": "Add Mesh",
@@ -40,11 +40,35 @@ def color(hexcode):
                  for v in values) + (1,)
 
 
+def carbon_weave(material, shader):
+    # Object coordinates keep the weave at the same scale across separate parts.
+    graph = material.node_tree
+    if graph.nodes.get("X2 weave"):
+        return
+    coords = graph.nodes.new("ShaderNodeTexCoord")
+    mapping = graph.nodes.new("ShaderNodeMapping")
+    mapping.inputs["Rotation"].default_value = (.31,.785,.42)
+    mapping.inputs["Scale"].default_value = (1,1.8,1)
+    weave = graph.nodes.new("ShaderNodeTexChecker")
+    weave.name = "X2 weave"
+    weave.inputs["Scale"].default_value = 205
+    weave.inputs["Color1"].default_value = color("17191E")
+    weave.inputs["Color2"].default_value = color("30333A")
+    graph.links.new(coords.outputs["Object"],mapping.inputs["Vector"])
+    graph.links.new(mapping.outputs["Vector"],weave.inputs["Vector"])
+    graph.links.new(weave.outputs["Color"],shader.inputs["Base Color"])
+    shader.inputs["Coat Weight"].default_value = .38
+    shader.inputs["Coat Roughness"].default_value = .21
+    for i,node in enumerate((coords,mapping,weave)):
+        node.location = (-1040+i*245,320)
+
+
 def palette():
     specs = {
         "Paint": ("CE9331", .86, .23), "Glass": ("101922", .45, .12),
         "Carbon": ("202127", .44, .31), "Black": ("0B0B10", .22, .45),
-        "Rim": ("32353C", .79, .2), "Tyre": ("212226", .02, .57),
+        "Rim": ("191B20", .66, .215), "Tyre": ("212226", .02, .57),
+        "Caliper": ("C27C1E", .54, .28),
         "Metal": ("BAC2CF", .9, .22), "Disc": ("65666A", .78, .35),
         "Projector": ("FFF1DB", .27, .12),
         "Lens": ("AEECFF", .18, .16), "Ruby": ("FF1234", .24, .18),
@@ -65,6 +89,8 @@ def palette():
         if name in ("Lens", "Ruby", "Projector"):
             shader.inputs["Emission Color"].default_value = mat.diffuse_color
             shader.inputs["Emission Strength"].default_value = 2.5 if name == "Ruby" else 4
+        if name == "Carbon":
+            carbon_weave(mat, shader)
         materials[name] = mat
     return materials
 
@@ -186,6 +212,100 @@ def deck(x, t, s):
     return (x - .144*t*t*max(0, (x-1.804)/.436), s*w*t, z)
 
 
+def side_channel(m, s):
+    back, nose = AXLES[0]+.393, AXLES[1]-.393
+    # Match the leading and trailing edges of the wheel openings.
+    stations = [back, -1.22, -.94, -.46, -.393, .26, .71, .757, .98, nose]
+    outward = (0,s,0)
+
+    def ledge(x,t):
+        _,y,z = deck(x,1,s)
+        d = profile([(0,0),(.38,.003),(.72,.012),(.9,.021),(1,.042)],t)
+        return x, y-s*d, z-.073*t
+
+    lip = [0,.38,.72,.9,1]
+    m.surface("Paint",stations,lip,ledge,outward)
+    m.tube("Carbon",[ledge(x,1) for x in stations],.006)
+    # Each longitudinal rail follows one bend in the concave side skin.
+    # Stagger the stations to sweep the lower edges back towards the axle.
+    rails = [
+        [ledge(x,1) for x in stations],
+        [(back,1.022,.567),(-1.215,1.012,.557),(-.95,.876,.473),(-.51,.817,.448),
+         (-.434,.814,.443),(.231,.801,.427),(.632,.836,.451),(.674,.849,.46),
+         (.948,.917,.512),(nose,1.01,.538)],
+        [(back,1.049,.463),(-1.17,1.037,.45),(-.952,.97,.416),(-.549,.896,.385),
+         (-.459,.879,.377),(.201,.831,.348),(.545,.797,.335),(.681,.81,.323),
+         (.934,.913,.329),(nose,1.028,.324)],
+        [(back,1.053,.168),(-1.126,1.059,.175),(-.922,1.057,.171),(-.756,1.043,.164),
+         (-.686,1.026,.163),(-.103,.825,.16),(.366,.778,.16),(.697,.796,.16),
+         (.94,.977,.16),(nose,1.043,.16)],
+        [(x,1.048,.126) for x in stations],
+    ]
+    for row in rails[1:]:
+        row[:] = [(x,s*y,z) for x,y,z in row]
+
+    def skin(i,t):
+        j = min(int(t),len(rails)-2)
+        point = Vector(rails[j][i]).lerp(Vector(rails[j+1][i]),t-j)
+        point.y -= s*.018*sin(pi*(t-j)) if j in (1,2) else 0
+        return point
+
+    for j,mat in enumerate(["Black","Paint","Paint","Carbon"]):
+        ts = steps(j,j+1,6)
+        m.surface(mat,range(len(stations)),ts,skin,(0,s,1 if j == 3 else 0))
+        for i in (4,7):
+            m.tube("Black",[skin(i,t) for t in ts],.0032)
+    for x in (-.393,.757):
+        m.tube("Black",[deck(x,t,s) for t in (.73,.79,.866,.94,1)]
+               +[ledge(x,t) for t in lip[1:]],.0032)
+
+    def point(x,y,z):
+        return Vector((x,s*y,z))
+
+    # Sweep the carbon floor up towards the door crease, following the skin.
+    def insert(u,v):
+        start = Vector(rails[2][4]).lerp(Vector(rails[2][5]),.6)
+        start.y += s*.017
+        top = start.lerp(point(.734,.881,.302),u)
+        bottom = point(-.651,1.029,.157).lerp(point(.866,.998,.142),u)
+        p = top.lerp(bottom,v)
+        p.y += s*(.012*sin(pi*v)+.023*sin(pi*u))
+        return p
+
+    grid = steps(0,1,8)
+    m.surface("Carbon",grid,grid,insert,outward)
+    m.tube("Rim",[insert(0,v) for v in grid],.004)
+    m.tube("Rim",[insert(u,0) for u in grid],.004)
+
+    # Recessed inlet behind the front wheel. The return is visible from the rear.
+    def blade(t,u):
+        top = point(.57,.987,.477).lerp(point(nose,1.048,.59),u)
+        bottom = point(.871,1.038,.145).lerp(point(nose,1.052,.124),u)
+        p = top.lerp(bottom,t)
+        p.y += s*(.012*sin(pi*u)-.015*sin(pi*t))
+        return p
+
+    m.surface("Paint",grid,grid,blade,outward)
+    m.tube("Paint",[blade(t,0) for t in grid],.009,8)
+    m.surface("Carbon",grid,[0,1],lambda t,v: blade(t,0).lerp(
+              point(.631+.165*t,.822,.449-.295*t),v),(-1,s,0))
+    m.surface("Carbon",grid,[0,.25,.75,1],lambda u,v: blade(0,u).lerp(
+              Vector(ledge(lerp(.57,nose,u),.68)),v),(0,s,1))
+    for t in (.23,.43,.63,.83):
+        p = blade(t,0)
+        m.tube("Rim",[p+point(-.012,-.018,0),p+point(-.039,-.14,.005)],.005)
+
+    # A thin outer sill, radiused on the upper edge and tucked in underneath.
+    def skirt(x,j):
+        y,z = [(1.037,.127),(1.058,.125),(1.066,.118),(1.067,.093),
+               (1.061,.082),(.692,.09)][j]
+        return x,s*(y-.023*sin(pi*(x-back)/(nose-back))),z
+    m.surface("Carbon",stations,range(6),skirt,
+              lambda x,j: (0,s,1 if j < 2 else -1))
+    m.tube("Rim",[skirt(x,2) for x in stations],.003)
+    m.tube("Paint",[skin(i,3) for i in range(5)],.005)
+
+
 def body(m):
     xs = sorted(set(PROFILES[0]) | {a+.393*cos(i*pi/40) for a in AXLES for i in range(41)})
     for s in (-1, 1):
@@ -212,37 +332,11 @@ def body(m):
 
             m.surface("Paint", arch, [0,.45,1], haunch, (0,s,0))
 
-        # Carry the shoulder into a recessed door and two projecting blades.
-        back, nose = AXLES[0]+.393, AXLES[1]-.393
-        mid = [x for x in xs if back <= x <= nose]
-        def door(x, t):
-            _, y, z = deck(x, 1, s)
-            hollow = min(1, (x-back)*3, (nose-x)*3)
-            d = profile([(0,0),(.14,.025),(.22,.122),(.76,.24),(1,.05)], t)
-            return x, y-s*d*hollow, lerp(z,.114,t)
-
-        for i,j,mat in [(0,.14,"Paint"),(.14,.22,"Black"),(.22,.76,"Paint"),(.76,1,"Carbon")]:
-            m.surface(mat, mid, [i,j], door, (0,s,0))
-        m.tube("Carbon", [door(x,.135) for x in mid], .008)
-
-        def flank(mat, pts):
-            m.panel(mat, [(x, s*y, z) for x,y,z in pts], (0,s,0))
-
-        flank("Black", [(back,1.048,.58),(back,1.055,.111),(-.78,.895,.159),(-.55,.88,.498)])
-        flank("Paint", [(back,1.058,.584),(-.54,.99,.505),(.13,.905,.47),(-.45,.963,.429)])
-        flank("Paint", [(back,1.058,.584),(-.45,.963,.429),(-.078,.877,.35),(-.712,1.06,.131),(back,1.055,.116)])
-        flank("Paint", [(-.45,.963,.429),(.13,.905,.47),(-.078,.877,.35)])
-        flank("Carbon", [(-.078,.877,.35),(.13,.905,.47),(.79,.849,.156),(-.712,1.06,.131)])
-        flank("Black", [(.42,.88,.488),(.935,1.035,.584),(.83,1.025,.127),(.64,.86,.206)])
-        flank("Paint", [(.613,.987,.495),(nose,1.052,.604),(nose,1.047,.113),(.862,1.044,.156)])
-        flank("Paint", [(.613,.987,.495),(.862,1.044,.156),(.805,.908,.184)])
-        flank("Carbon", [(back,1.058,.078),(nose,1.065,.078),(nose,1.049,.137),(back,1.055,.137)])
-        m.tube("Rim", [(back,s*1.058,.131),(-.28,s*1.048,.146),(nose,s*1.058,.133)], .008)
-        # Narrow secondary lip under the door, and dark sill return.
-        flank("Rim", [(back,1.058,.584),(-.54,.99,.505),(.13,.905,.47),(-.44,1.015,.484)])
-        flank("Carbon", [(back,1.055,.137),(nose,1.049,.137),(.8,.811,.166),(-.43,.852,.178)])
-        m.tube("Carbon",[(.608,s*.973,.494),(.384,s*.909,.514),(.195,s*.914,.514)],.009)
-        m.tube("Rim",[(back,s*1.055,.119),(-.712,s*1.06,.131),(-.078,s*.877,.35)],.005)
+        side_channel(m,s)
+        # Panel gap around the front service cover.
+        m.tube("Black",[deck(x,.57,s) for x in xs if 1.19 <= x <= 2.045],.0026)
+        for x in (1.19,2.045):
+            m.tube("Black",[deck(x,t,s) for t in (0,.32,.57)],.0026)
         # Forward fender tapers into the side light recess.
         front = [x for x in xs if x >= AXLES[1]+.393]
         def cheek(x,t):
@@ -296,10 +390,6 @@ def cabin(m):
             m.tube("Carbon",[window(u,v) for v in grid],.012 if u == 0 else .012)
         m.tube("Rim",[(x,y+s*.012,z) for x,y,z in [window(.675,v) for v in grid]],.003)
         m.tube("Black",[window(u,1) for u in grid],.012)
-        for u in (0,1):
-            x,y,z = window(u,1)
-            m.tube("Black",[(x,y,z),(x-.022,s*.867,z-.006),(x+.012,s*.944,.564)],.005)
-
         def hatch(u,v):
             return lerp(-.669+.048*u*u,-1.96,v),s*lerp(.542,.472,v)*u,lerp(1.054,.752,v)-(.049-.026*v)*u*u
         m.surface("Glass",grid,grid,hatch,(0,0,1))
@@ -458,6 +548,39 @@ def rear(m):
         line("Lens",[(-2.237,.002,.468),(-2.237,.099,.468)],.004)
 
 
+def brake_caliper(m):
+    # The caliper is fixed to the upright, independent of wheel roll.
+    def cast(t,j):
+        r,y = [(.176,.019),(.173,.072),(.181,.089),(.196,.094),
+               (.245,.094),(.26,.08),(.268,.048),(.264,.008),(.179,.008)][j]
+        a = .45*t
+        r -= .017*abs(t)**5
+        return r*cos(a),y,r*sin(a)
+
+    ts = steps(-1,1,14)
+    m.surface("Caliper",ts,range(9),cast,lambda t,j: (-1,1,0) if j < 2 else (1,1,0))
+    for t in (-1,1):
+        m.panel("Caliper",[cast(t,j) for j in range(9)],(0,0,t))
+    for t in (-.68,0,.68):
+        m.tube("Caliper",[cast(t,j) for j in range(2,7)],.008,8)
+    m.tube("Black",[(.221,.095,z) for z in (-.036,.036)],.005)
+    for z in (-.062,.062):
+        m.panel("Rim",[(.205+.008*cos(a),.095,z+.008*sin(a))
+                       for a in steps(0,2*pi,6)[:-1]],(0,1,0))
+
+
+def rotor(m):
+    m.lathe("Disc",[(.239,.012),(.242,.018),(.242,.044),(.237,.05),(.131,.05)],72)
+    m.lathe("Rim",[(.132,.05),(.114,.064),(.055,.064)],48)
+    for r in (.135,.148,.214,.232):
+        m.lathe("Rim",[(r,.05),(r-.001,.051)],72)
+    for a in steps(0,2*pi,24)[:-1]:
+        for j,r in enumerate((.161,.179,.197,.222)):
+            x,z = r*cos(a+.045*j),r*sin(a+.045*j)
+            m.panel("Black",[(x+.004*cos(b),.0504,z+.004*sin(b))
+                             for b in steps(0,2*pi,7)[:-1]],(0,1,0))
+
+
 def wheel(m):
     # Grooved tread and two concentric shoulders on the sidewall.
     tyre = [(.296,-.143),(.339,-.141),(.36,-.114),(.364,-.095)]
@@ -468,9 +591,7 @@ def wheel(m):
     m.lathe("Black",[(.339,.14),(.335,.145),(.332,.144)],72)
     m.lathe("Rim",[(.286,.135),(.286,-.143),(.301,-.144),(.308,.145),(.286,.135)],72)
     m.lathe("Metal",[(.303,.145),(.3,.15),(.296,.15)],72)
-    m.lathe("Carbon",[(.246,.026),(.245,.047),(.052,.047)],64)
-    for r in (.221,.227,.232):
-        m.lathe("Rim",[(r,.047),(r-.002,.048)],64)
+    rotor(m)
     m.lathe("Rim",[(.068,.046),(.073,.124),(.049,.153),(.001,.153)])
     m.lathe("Metal",[(.036,.153),(.034,.156),(.031,.156)])
     m.lathe("Black",[(.031,.156),(.001,.156)])
@@ -484,15 +605,16 @@ def wheel(m):
             def spoke(t,j):
                 r = lerp(.058,.297,t)
                 w,depth = [(-1,-.027),(-1,0),(.54,.002),(1,-.003),(1,-.027)][j]
-                angle = a+sign*(.108*t**1.65+.058*sin(pi*t))+.039*t+w*lerp(.013,.009,t)/r
-                return r*cos(angle),.122+.022*t+.019*sin(t*pi)+depth,r*sin(angle)
+                angle = a+sign*(.026+.126*t**1.7)+.035*t+w*lerp(.013,.0075,t)/r
+                return r*cos(angle),.114+.032*t+.011*sin(t*pi)+depth,r*sin(angle)
             ts = steps(0,1,7)
             for j in range(4):
                 mat = "Disc" if j == 2 and sign == 1 else "Rim"
                 m.surface(mat,ts,[j,j+1],spoke,(0,1,0))
             if sign == 1:
-                m.tube("Metal",[spoke(t,2) for t in ts[1:]],.002)
-        m.tube("Rim",[(.275*cos(a+b),.143,.275*sin(a+b)) for b in (-.101,0,.101)],.009)
+                m.tube("Metal",[spoke(t,2) for t in ts[1:]],.0028)
+        m.tube("Rim",[(.27*cos(a+b),.142,.27*sin(a+b)) for b in (-.128,0,.128)],.006)
+        m.tube("Metal",[(.27*cos(a+b),.148,.27*sin(a+b)) for b in (-.128,0,.128)],.0016)
 
 
 def create(context):
@@ -508,15 +630,21 @@ def create(context):
         mesh.object(name, materials, collection, root)
     rim = Mesh()
     wheel(rim)
-    first = rim.object("Wheel_FL", materials, collection, root)
-    first.location = (AXLES[1], WHEEL_TRACK, WHEEL_RADIUS)
-    for name, x, side in (("Wheel_FR", AXLES[1], -1), ("Wheel_RL", AXLES[0], 1),
-                          ("Wheel_RR", AXLES[0], -1)):
-        obj = first.copy()
-        collection.objects.link(obj)
-        obj.name = name
-        obj.location = (x, WHEEL_TRACK*side, WHEEL_RADIUS)
-        obj.rotation_euler.z = pi if side < 0 else 0
+    brake = Mesh()
+    brake_caliper(brake)
+    wheel_source = rim.object("Wheel_FL",materials,collection,root)
+    brake_source = brake.object("Caliper_FL",materials,collection,root)
+    for suffix,x,side in (("FL",AXLES[1],1),("FR",AXLES[1],-1),
+                          ("RL",AXLES[0],1),("RR",AXLES[0],-1)):
+        for source in (wheel_source,brake_source):
+            obj = source
+            if suffix != "FL":
+                obj = source.copy()
+                collection.objects.link(obj)
+                obj.name = source.name.replace("_FL","_"+suffix)
+            obj.location = (x,WHEEL_TRACK*side,WHEEL_RADIUS)
+            obj.rotation_euler.z = pi if side < 0 else 0
+            obj.rotation_euler.y = pi if source == brake_source and x*side > 0 else 0
     return root
 
 

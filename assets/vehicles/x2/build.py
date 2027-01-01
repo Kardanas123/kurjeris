@@ -15,7 +15,15 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 x2.register()
 bpy.ops.mesh.add_x2()
 root = bpy.context.active_object
-assert len(root.children) == 8
+assert len(root.children) == 12
+for suffix in ("FL","FR","RL","RR"):
+    wheel = bpy.data.objects["Wheel_" + suffix]
+    brake = bpy.data.objects["Caliper_" + suffix]
+    assert wheel.location == brake.location and brake.parent == root
+    assert wheel.data == bpy.data.objects["Wheel_FL"].data
+    assert brake.data == bpy.data.objects["Caliper_FL"].data
+    facing = brake.rotation_euler.to_matrix() @ Vector((1, 0, 0))
+    assert facing.x * wheel.location.x < 0
 for obj in root.children:
     assert not obj.data.validate(), obj.name
     assert all(face.area > 1e-10 for face in obj.data.polygons), obj.name
@@ -94,6 +102,7 @@ scene.view_settings.view_transform = 'AgX'
 scene.view_settings.look = 'AgX - Medium High Contrast'
 
 for name, location in (
+    ("X2-wheel.jpg", (2.18, -3.08, .805)),
     ("X2-detail.jpg", (5.63, -3.33, 1.724)),
     ("X2.jpg", (7.42, -4.49, 2.48)),
     ("X2-side.jpg", (.02, -9.12, 1.25)),
@@ -105,6 +114,10 @@ for name, location in (
     scene.camera.location = location
     scene.view_settings.exposure = -1.15 if name == "X2-detail.jpg" else 0
     target = (location[0]*.258 if location[1] == 0 else 0, 0, .517)
-    aim(scene.camera, (1.32, 0, .436) if name == "X2-detail.jpg" else target)
+    if name == "X2-wheel.jpg":
+        target = (1.265, -.984, .374)
+    elif name == "X2-detail.jpg":
+        target = (1.32, 0, .436)
+    aim(scene.camera, target)
     scene.render.filepath = str(BASE / name)
     bpy.ops.render.render(write_still=True)
