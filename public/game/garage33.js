@@ -31,7 +31,7 @@ const garage33=(()=>{
   obj.traverse(n=>{if(n.isMesh&&!n.material.transparent){n.castShadow=true;n.receiveShadow=true}})
   const previous=new WeakMap(),customCars=new WeakMap()
   const retryAt={4:0,5:0}
-  return (node,index,distance=0,steer=0,spin=0)=>{
+ return (node,index,distance=0,steer=0,spin=0,rearDistance=distance)=>{
    let skins=customCars.get(node)
    if(!skins){skins=new Map();customCars.set(node,skins)}
    let skin=skins.get(index)
@@ -58,7 +58,8 @@ const garage33=(()=>{
    if(skin)for(const wheel of skin.wheels){
     const side=Math.sign(wheel.position.z),front=wheel.position.x>0
     const radius=index===5?silasHandling.wheelRadius:.33
-    const roll=distance/radius+(index===5&&front?spin:0)
+    const drive=DRIVE_LAYOUT[cars[index][2].layout]
+    const roll=(front?distance:rearDistance)/radius+(drive[front?0:1]?spin:0)
     wheel.rotation.set(0,(side>0?Math.PI:0)-(front?steer:0),-side*roll,'YXZ')
    }
    return index===3?node.children[original.length+2]:null

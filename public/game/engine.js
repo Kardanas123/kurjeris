@@ -138,17 +138,20 @@ async function makeWorld(){
  const b=car,front=new T.Vector3(Math.cos(b.a),0,Math.sin(b.a)),up=new T.Vector3(height(b.x-1,b.y)-height(b.x+1,b.y),2,height(b.x,b.y-1)-height(b.x,b.y+1)).normalize()
  const right=new T.Vector3().crossVectors(front,up).normalize();front.crossVectors(up,right)
  van.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(front,up,right))
- const audi=skin33(van,garage33.id,b.dist,b.steer,b.burnAngle)
+ const wheelTravel=b.wheelTravel||0,rearWheelTravel=b.rearWheelTravel||0,burnAngle=b.burnAngle||0
+ const [frontDrive,rearDrive]=DRIVE_LAYOUT[b.handling?.layout]||DRIVE_LAYOUT.fwd
+ const audi=skin33(van,garage33.id,wheelTravel,b.steer,burnAngle,rearWheelTravel)
  if(audi)for(const m of audi.children.slice(1,5)){
+  const frontWheel=m.position.x>0
   m.rotation.order='YXZ'
-  m.rotation.y=(m.position.z>0?Math.PI:0)-(m.position.x>0?b.steer:0)
-  m.rotation.z=(m.position.z>0?1:-1)*b.dist/.324
+  m.rotation.y=(m.position.z>0?Math.PI:0)-(frontWheel?b.steer:0)
+  m.rotation.z=(m.position.z>0?1:-1)*((frontWheel?wheelTravel:rearWheelTravel)/.324+((frontWheel?frontDrive:rearDrive)?burnAngle:0))
  }
  van.position.set(b.x,height(b.x,b.y)+.017,b.y)
  liveDrivers.roll(van,b)
  shadow.visible=!b.flip&&garage33.id===0
  body.rotation.x=clip(b.side*.018+(b.kick296||0),-.4,.4);body.rotation.z=(keys.Space?-.035:keys.KeyW?.014:0)
- for(let {wheel,i} of tires){wheel.rotation.order='YXZ';wheel.rotation.y=i>0?-b.steer:0;wheel.rotation.z=-b.dist/.317-(i>0?b.burnAngle||0:0)}
+ for(let {wheel,i} of tires){wheel.rotation.order='YXZ';wheel.rotation.y=i>0?-b.steer:0;wheel.rotation.z=-(i>0?wheelTravel:rearWheelTravel)/.317-((i>0?frontDrive:rearDrive)?burnAngle:0)}
  paint.color.setHex(vehicle56.color)
  tail.emissiveIntensity=b.brake56?1.8:.42
  for(let lamp of lights)lamp.material.emissive.setHex(b.brake56?0xf82714:env.night>.45?0xb60d03:0x360000)

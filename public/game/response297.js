@@ -322,17 +322,21 @@ const list=citySync.tows||[]
   for(const m of [cones,truck,amber])if(m.count)m.instanceMatrix.needsUpdate=true
   incident.end()
   clock-=dt
-  if((car.burnout||car.wheelspin>.1||car.drift>.45)&&!tour&&!panels.paused&&clock<=0){
-   clock=.075
-   for(const s of [-1,1]){
+  const wheelSmoke=tireSmokeAxles(car)
+  if(wheelSmoke.some(Boolean)&&!tour&&!panels.paused&&clock<=0){
+   clock=wheelSmoke.every(Boolean)?.15:.075
+   const dx=Math.cos(car.a),dz=Math.sin(car.a),travelDirection=car.v<0?-1:1
+   const halfWheelbase=(car.handling||handling297).wheelbase*.5
+   for(let axle=0;axle<2;axle++)if(wheelSmoke[axle])for(const s of [-1,1]){
     let p=smoke.find(q=>!q.visible)
     if(!p&&smoke.length<36){
      p=new T.Sprite(new T.SpriteMaterial({map:mist,depthWrite:false}));scene.add(p);smoke.push(p)
     }
     if(!p)break
-    const dx=Math.cos(car.a),dz=Math.sin(car.a)
-    p.position.set(car.x+1.32*dx-s*.81*dz,height(car.x,car.y)+.25,car.y+1.32*dz+s*.81*dx)
-    p.visible=true;p.age=0;p.vx=-dx*.85-s*dz*.54;p.vz=-dz*.85+s*dx*.54
+    const offset=axle===0?halfWheelbase:-halfWheelbase
+    const x=car.x+offset*dx-s*.81*dz,z=car.y+offset*dz+s*.81*dx
+    p.position.set(x,height(x,z)+.25,z)
+    p.visible=true;p.age=0;p.vx=-travelDirection*dx*.85-s*dz*.54;p.vz=-travelDirection*dz*.85+s*dx*.54
    }
   }
   for(const p of smoke)if(p.visible){

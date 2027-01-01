@@ -5,25 +5,36 @@ const test = require('node:test')
 const vm = require('node:vm')
 
 const physics = readFileSync(resolve(__dirname, '../public/game/physics.js'), 'utf8')
+const silas = readFileSync(resolve(__dirname, '../public/game/silas.js'), 'utf8')
 
-function stoppingDistance({wet = 0, road = true} = {}) {
-  const car = {x: 0, y: 0, a: 0, v: 50 / 3.6, side: 0, steer: 0, dist: 0}
+function simulation({wet = 0, road = true, speed = 0, layout = 'fwd', useSilas = false} = {}) {
+  const car = {x: 0, y: 0, a: 0, v: speed / 3.6, side: 0, steer: 0, throttle: 0, dist: 0}
   const context = vm.createContext({
     car,
-    keys: {KeyS: 1},
+    keys: {},
     env: {wet, water: 0},
     clip: (value, min, max) => Math.max(min, Math.min(max, value)),
     elev: () => 0,
     surface: () => road ? 1 : 0,
     glass301: {bump() {}},
-    console,
-    Math,
-    WeakMap,
-    Map
+    roadImpact46: {contact: () => null}
   })
-  vm.runInContext(physics, context)
+  vm.runInContext(silas + '\n' + physics, context)
+  car.handling = useSilas ? vm.runInContext('silasHandling', context) : {...vm.runInContext('handling297', context), layout}
   const step = vm.runInContext('step', context)
-  for (let i = 0; i < 600 && car.v !== 0; i++) step(1 / 120)
+  const smoke = vm.runInContext('tireSmokeAxles', context)
+  return {
+    car,
+    keys: context.keys,
+    tick(frames = 1) { for (let i = 0; i < frames; i++) step(1 / 120) },
+    smoke: () => Array.from(smoke(car))
+  }
+}
+
+function stoppingDistance(options) {
+  const {car, keys, tick} = simulation({...options, speed: 50})
+  keys.KeyS = 1
+  for (let i = 0; i < 600 && car.v !== 0; i++) tick()
   assert.equal(car.v, 0, 'car should come to a complete stop')
   return car.dist
 }
@@ -32,4 +43,67 @@ test('service brake stops promptly from 50 km/h', () => {
   assert.ok(stoppingDistance() < 7, 'dry asphalt stopping distance should be under 7 m')
   assert.ok(stoppingDistance({wet: 1}) < 11, 'wet asphalt stopping distance should be under 11 m')
   assert.ok(stoppingDistance({road: false}) < 13, 'loose-surface stopping distance should be under 13 m')
+})
+
+test('handbrake smoke comes from the rear on every drivetrain, in either direction', () => {
+  for (const layout of ['fwd', 'rwd', 'awd']) for (const speed of [0, 40, -20]) {
+    const {keys, tick, smoke} = simulation({layout, speed})
+    keys.Space = 1
+    tick()
+    assert.deepEqual(smoke(), [false, speed !== 0], `${layout}, ${speed} km/h`)
+    keys.Space = 0
+    tick()
+    assert.deepEqual(smoke(), [false, false], 'straight coasting should end emission')
+  }
+})
+
+test('power smoke follows the driven axle and the handbrake does not force a burnout', () => {
+  for (const [layout, axles] of [['fwd', [true, false]], ['rwd', [false, true]], ['awd', [true, true]]]) {
+    const {car, keys, tick, smoke} = simulation({layout})
+    keys.KeyW = keys.KeyS = 1
+    tick()
+    assert.deepEqual(smoke(), axles, layout)
+    keys.Space = 1
+    tick()
+    assert.deepEqual(smoke(), [false, false], layout)
+    assert.equal(car.v, 0)
+  }
+  const {keys, tick, smoke} = simulation({useSilas: true})
+  keys.KeyW = 1
+  tick()
+  assert.deepEqual(smoke(), [true, false], 'front tyres spin at launch in the Šilas')
+  keys.KeyW = 0
+  tick()
+  assert.deepEqual(smoke(), [false, false], 'releasing the accelerator clears power smoke')
+  const combined = simulation({useSilas: true, speed: 6})
+  combined.keys.KeyW = combined.keys.Space = 1
+  combined.tick()
+  assert.deepEqual(combined.smoke(), [true, true], 'front wheelspin and rear drag can happen together')
+})
+
+test('handbrake allows FWD traction in both directions and keeps the stop before reverse', () => {
+  for (const setup of [{}, {useSilas: true}, {useSilas: true, wet: 1}, {useSilas: true, road: false}, {layout: 'rwd'}, {layout: 'awd'}]) {
+    const fwd = setup.layout === undefined
+    for (const direction of ['KeyW', 'KeyS']) {
+      const {car, keys, tick} = simulation(setup)
+      keys.Space = keys[direction] = 1
+      tick(120)
+      assert.equal(car.rearWheelTravel, 0)
+      if (fwd && direction === 'KeyS') {
+        assert.ok(car.v < 0 && car.wheelTravel < 0 && car.dist > 0)
+        keys.Space = 0
+        tick()
+        assert.ok(car.rearWheelTravel < 0)
+      } else if (fwd) assert.ok(car.v > 0 && car.wheelTravel > 0)
+      else assert.equal(car.v, 0)
+    }
+  }
+  const {car, keys, tick} = simulation({useSilas: true, speed: 30})
+  keys.Space = keys.KeyS = 1
+  let stopped = false
+  for (let i = 0; i < 240 && car.v >= 0; i++) {
+    tick()
+    if (car.v === 0) stopped = true
+  }
+  assert.ok(stopped && car.v < 0)
 })

@@ -1,6 +1,11 @@
 const handling297={mass:1390,power:153000,force:6030,maxSpeed:220/3.6,wheelbase:2.7,layout:'fwd'}
 // Which axle carries the driving force, as front and rear shares per layout.
 const DRIVE_LAYOUT={fwd:[1,0],rwd:[0,1],awd:[.5,.5]}
+function tireSmokeAxles(b){
+ const [frontDrive,rearDrive]=DRIVE_LAYOUT[b.handling?.layout]||DRIVE_LAYOUT.fwd
+ const spinning=b.burnout||b.wheelspin>.1
+ return [spinning&&frontDrive>0,!!b.rearTireSlide||spinning&&rearDrive>0]
+}
 // Cornering grip left on each axle once its tyres are also driving or sliding.
 // Front-wheel drive loses front grip under power (understeer) and must lean on
 // the handbrake or a lift to rotate; rear-wheel drive trades rear grip for
@@ -43,21 +48,22 @@ function step(dt, tiltTurn=0){
  // Yield warnings are advisory. Pedals always belong to the driver.
  const wet=clip(Math.max(env.wet,env.water*.8),0,1)
  const tune=b.handling||handling297
+ const frontWheelDrive=tune.layout==='fwd'
  let grip=(road?.9:.46)*(1-wet*.36)*(tune.grip||1),brake=gas*v<-.12,hand=keys.Space
  const pedals=(keys.KeyW||keys.ArrowUp)&&(keys.KeyS||keys.ArrowDown)
- b.burnout=!!(pedals&&Math.abs(v)<1.2)
+ b.burnout=!!(pedals&&!hand&&Math.abs(v)<1.2)
  if(b.burnout){v=0;b.burnAngle=((b.burnAngle||0)+59*dt)%(2*Math.PI)}
  brake=brake||pedals
 
  // Separate braking from engaging reverse, even on a downhill grade.
- if(gas>=0||hand)b.reverseDelay=0
+ if(gas>=0)b.reverseDelay=0
  else if(v>.12)b.reverseDelay=.27
  else b.reverseDelay=Math.max(0,(b.reverseDelay||0)-dt)
  brake=!!(brake||b.reverseDelay)
  if(gas*v<0&&!brake)v=0
  b.brake56=!!(hand||brake)
- // The handbrake acts on the rear wheels, so front-wheel drive can still pull forwards.
- const handBrakeCutsDrive=hand&&(tune.layout!=='fwd'||gas<=0)
+ // The handbrake acts on the rear wheels, leaving FWD traction in either direction.
+ const handBrakeCutsDrive=hand&&!frontWheelDrive
  const target=brake||handBrakeCutsDrive?0:gas
  let acceleration
  if(tune.ratios){
@@ -66,6 +72,7 @@ function step(dt, tiltTurn=0){
   acceleration=target<0?Math.min(grip*7.7,3.1):forward
   if(b.wheelspin>0)b.burnAngle=((b.burnAngle||0)+b.wheelspin*28*dt)%(2*Math.PI)
  }else{
+  b.wheelspin=0
   b.throttle=target?target+(Math.sign(b.throttle)===target?b.throttle-target:-target)*Math.exp(-dt*16):0
   acceleration=Math.min(grip*7.7,gas>0?tune.force/tune.mass:3.1,tune.power/tune.mass/Math.max(1,Math.abs(v)))
  }
@@ -78,7 +85,9 @@ function step(dt, tiltTurn=0){
  // Keep the service brake decisive at city speeds while preserving the
  // reduced grip on wet roads and loose surfaces.
  const pedalBraking=grip*(road?18:15)*(tune.brakeScale||1)
- const decel=(road?.15:.52)+(brake?pedalBraking:hand?grip*(tune.handBrake??arcade.handBrake):gas?0:.46)
+ // Reverse acceleration loads the front axle and unloads the dragging rear tyres.
+ const handBraking=grip*(tune.handBrake??arcade.handBrake)*(frontWheelDrive&&target<0?.65:1)
+ const decel=(road?.15:.52)+(brake?pedalBraking:hand?handBraking:gas?0:.46)
  v=Math.sign(v)*Math.max(0,Math.abs(v)-decel*dt)
  v=clip(v,-8,road?(tune.maxSpeed??46):Math.max(17,Math.abs(b.v)-1.15*dt))
  if(b.burnout)v=0
@@ -107,7 +116,7 @@ function step(dt, tiltTurn=0){
  // be caught. It is driven only by the input, never by the car's own motion,
  // otherwise a small slide would feed back and grow without bound.
  b.drift=Math.max(0,(b.drift||0)-dt*1.7)
- if(hand&&speed>4)b.drift=1
+ if(sliding)b.drift=1
  // Lifting off mid-corner moves weight to the front and unloads the rear.
  const liftTarget=gas<=0&&!brake&&speed>8&&Math.abs(b.steer||0)>.15?1:0
  b.lift=(b.lift||0)+(liftTarget-(b.lift||0))*(1-Math.exp(-dt*(liftTarget?5:3)))
@@ -143,6 +152,8 @@ function step(dt, tiltTurn=0){
  }
  b.yaw=yaw
  v=Math.min(v,tune.maxSpeed??46)
+ // A dragged rear axle smokes under the lever, or while it is still sliding after release.
+ b.rearTireSlide=Math.abs(v)>1.2&&(hand||b.drift>.45&&Math.abs(b.side-rear*yaw)>1)
  dx=Math.cos(a);dy=Math.sin(a)
  let u=x+(dx*v-dy*b.side)*dt,w=y+(dy*v+dx*b.side)*dt
  for(let p of [-2.11,0,2.11])for(let q of [-.85,.85])if(surface(u+p*dx-q*dy,w+p*dy+q*dx,true)<0){glass301.bump(Math.abs(v));b.v=-v*.16;b.side=0;return}
@@ -152,7 +163,9 @@ function step(dt, tiltTurn=0){
   if(!hit.down){b.v=-v*.12;b.side=0;b.yaw=0;return}
   v*=hit.retain;b.side*=hit.retain
  }
- Object.assign(b,{x:u,y:w,v,a,grade,road,dist:b.dist+Math.hypot(u-x,w-y)})
+ const wheelTravel=v*dt
+ Object.assign(b,{x:u,y:w,v,a,grade,road,dist:b.dist+Math.hypot(u-x,w-y),
+  wheelTravel:(b.wheelTravel||0)+wheelTravel,rearWheelTravel:(b.rearWheelTravel||0)+(hand?0:wheelTravel)})
 }
 const terrainIndex=new WeakMap()
 function tileItems(arr,X,Y){
