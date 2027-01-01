@@ -1,6 +1,12 @@
 let graphics34=2
 try{const q=localStorage.getItem('graphics34');if(['0','1','2'].includes(q))graphics34=+q}catch{}
 const options36={
+ layers:['Paviršių detalės','Asfalto grūdėtumas, nelygumai, dangos sluoksniai ir balos.'],
+ mirror:['Plokštuminiai atspindžiai','Vanduo ir šlapias asfaltas atspindi aplinką.'],
+ foliage:['Šviesa lapuose','Pro lapiją sklindanti šviesa.'],
+ shafts:['Tūrinė šviesa','Saulės spinduliai ir priekinių žibintų šviesa ore.'],
+ air:['Oro dalelės','Ore judančios dulkės ir vandens lašeliai.'],
+ focus:['Lauko gylis','Švelniai sulieja tolimą foną, automobilis lieka ryškus.'],
  bloom:['Emissive Bloom','Aplink ryškius žibintus sukuria švelnų švytėjimą.'],
  grade:['Warm Color Grading','Šilti saulės tonai ir švelnios vakaro spalvos, išlaikant tamsių vietų kontrastą.'],
  film:['ACES Filmic','Tolygiai sušvelnina ryškią šviesą ir išsaugo detales šviesiose vietose.'],
@@ -17,8 +23,9 @@ const fx36=preset36(graphics34)
 try{
  const saved=JSON.parse(localStorage.getItem('features36'))
  // Only migrate exact legacy presets. Keep individually configured combinations.
- const oldHigh=graphics34===2&&!localStorage.getItem('preset44')&&saved&&Object.keys(options36).every(k=>saved[k]===['curbs','shadows','wind','rim','spray','volume'].includes(k))
- const oldMedium=graphics34===1&&!localStorage.getItem('preset41')&&saved&&Object.keys(options36).every(k=>saved[k]===['curbs','wind'].includes(k))
+ const legacyKeys=['bloom','grade','film','mist','ao','shadows','spray','blur']
+ const oldHigh=graphics34===2&&!localStorage.getItem('preset44')&&saved&&legacyKeys.every(k=>saved[k]===['curbs','shadows','wind','rim','spray','volume'].includes(k))
+ const oldMedium=graphics34===1&&!localStorage.getItem('preset41')&&saved&&legacyKeys.every(k=>saved[k]===['curbs','wind'].includes(k))
  if(!oldHigh&&!oldMedium)for(const k in fx36)if(typeof saved?.[k]==='boolean')fx36[k]=saved[k]
 }catch{}
 const hud296=(()=>{

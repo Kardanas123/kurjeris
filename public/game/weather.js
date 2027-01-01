@@ -55,7 +55,7 @@ $('weather15').disabled=$('clock15').disabled=true
 
 document.addEventListener('visibilitychange',()=>{last=performance.now();keys={};if(!document.hidden&&soundBus)allowSound();else audioLevel()})
 function atmosphere(T,scene,van,key,sky,renderer,body,lens){
- const rainCount=compact32?480:840,pos=new Float32Array(rainCount*6),geo=new T.BufferGeometry()
+ const rainCount=compact32?720:1650,pos=new Float32Array(rainCount*6),geo=new T.BufferGeometry()
  const attr=new T.BufferAttribute(pos,3).setUsage(T.DynamicDrawUsage);geo.setAttribute('position',attr)
  const rain=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xeeeeeb,transparent:true,opacity:.38,depthWrite:false}))
  rain.layers.set(1);rain.frustumCulled=false;scene.add(rain)
@@ -68,19 +68,21 @@ function atmosphere(T,scene,van,key,sky,renderer,body,lens){
  warm.set(e.minutes<720?0xffad59:0xff9446);key.color.copy(dark).lerp(noon,day).lerp(warm,twilight)
  light331(day,wet,twilight,flash)
  key.color.lerp(glow,wet*.12*(1-twilight))
- key.intensity=(.27+3.15*day+twilight*1.28)*(1-.18*e.cloud)*(1-wet*(.62-.26*twilight))+flash*5.2
- sky.color.set(0xe5f0ff).lerp(dark,night*.78).lerp(glow,wet*.15)
- sky.color.lerp(warm,twilight*.48);sky.groundColor.set(0xb6a79b).lerp(dark,night*.67)
- sky.intensity=.42+1.14*day+flash*3.1-.25*twilight
- scene.fog.color.copy(haze).lerp(warm,twilight*(e.minutes<720?.48:.73)).lerp(glow,wet*.15).multiplyScalar(.11+.89*day+.16*e.mist)
+ key.intensity=(.48+2.94*day+twilight*1.28)*(1-.18*e.cloud)*(1-wet*(.62-.26*twilight))+flash*5.2
+ sky.color.set(0xe5f0ff).lerp(dark,night*.55).lerp(glow,wet*.15)
+ sky.color.lerp(warm,twilight*.48);sky.groundColor.set(0xb6a79b).lerp(dark,night*.42)
+ sky.intensity=.73+.83*day+flash*3.1-.25*twilight
+ scene.fog.color.copy(haze).lerp(warm,twilight*(e.minutes<720?.48:.73)).lerp(glow,wet*.15).multiplyScalar(.19+.81*day+.16*e.mist)
  lens.color.set(vehicle56.lit()?0xfff6df:0xbaceda)
  rain.visible=wet>.025
  if(rain.visible){
  let N=Math.floor(rainCount*wet*(.66+.34*storm))
- geo.setDrawRange(0,N*2);rain.material.opacity=.23+storm*.10
+ geo.setDrawRange(0,N*2);rain.material.opacity=.14+.09*day+storm*.065
+ rain.material.color.set(0xa6c8f2).lerp(new T.Color(0xeeeeeb),day)
  const t=e.elapsed,gust=4+storm*4+3*Math.sin(t*1.4)+2*Math.cos(t*.8),drift=t*(4+storm*4)-2.14*Math.cos(t*1.4)+2.5*Math.sin(t*.8)
  for(let i=0;i<N;i++){
- let n=i*6,xx=((i*43.1817+drift-X)%62+93)%62-31+X,yy=((i*19.2731-Y)%62+93)%62-31+Y,alt=((i*7.713-e.elapsed*(17+i%8))%25+25)%25
+ const span=i%3===0?32:i%3===1?64:112
+ let n=i*6,xx=((i*43.1817+drift-X)%span+span*1.5)%span-span*.5+X,yy=((i*19.2731-Y)%span+span*1.5)%span-span*.5+Y,alt=((i*7.713-e.elapsed*(17+i%8))%26+26)%26-2
  pos[n]=xx;pos[n+1]=h+alt;pos[n+2]=yy;pos[n+3]=xx-gust*.023;pos[n+4]=h+alt+.34+.16*storm;pos[n+5]=yy+.05*Math.sin(t)
  }
  attr.needsUpdate=true

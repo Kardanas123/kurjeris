@@ -34,7 +34,7 @@ const TX = {"asf":"game/pnvz/map/asf.webp","buk":"game/pnvz/map/buk.webp","gri":
 const dMat = (map, k) => { const m = new T3.MeshLambertMaterial({ map, vertexColors: true, transparent: true, depthWrite: false }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\ngl_Position.z-=${k}*1.6e-6*gl_Position.w;`) }; m.customProgramCacheKey = () => 'd' + k; return m };
 const juoMat = dMat(tex('juo', 1), 5.1), lipMat = dMat(tex('lip', 1, T3.ClampToEdgeWrapping), 5.3);   // vėžės; lopai, šulinėliai, įtrūkimai
 const kraMat = dMat(tex('kra', 1), 8.6);
-const gMat = new T3.MeshLambertMaterial({ vertexColors: true });   // k: 1 žolė 2 veja 3 gruntas/kiemas 4 vanduo 5 asfaltas 6 ženklinimas 7 plytelės 8 bortelis
+const gMat = new T3.MeshStandardMaterial({vertexColors:true,roughness:.92,metalness:0});   // k: 1 žolė 2 veja 3 gruntas/kiemas 4 vanduo 5 asfaltas 6 ženklinimas 7 plytelės 8 bortelis
 gMat.onBeforeCompile = s => { Object.assign(s.uniforms, { tm: U.tm, tA: U.tA, tK: U.tK, tC: U.tC, tZ: U.tZ, tG: U.tG }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float k;varying float vk;varying vec3 vw;').replace('#include <project_vertex>', '#include <project_vertex>\nvk=k;vw=(modelMatrix*vec4(transformed,1.)).xyz;gl_Position.z-=k*1.6e-6*gl_Position.w;');
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vk;varying vec3 vw;uniform float tm;uniform sampler2D tA,tK,tC,tZ,tG;' + NOISE).replace('#include <color_fragment>', `#include <color_fragment>
   {vec2 p=vw.xz;float px=fwidth(p.x)+fwidth(p.y);float near=1.-smoothstep(.15,.7,px);float mid=1.-smoothstep(1.5,8.,px);
@@ -56,9 +56,10 @@ gMat.onBeforeCompile = s => { Object.assign(s.uniforms, { tm: U.tm, tA: U.tA, tK
    float mis=old*step(.988-.03*smoothstep(.6,.8,vn(q*.35)),h2(id+41.));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.088,.062)*(.7+.6*vn(p*14.)),mis*smoothstep(-.01,.03,ed)*.9);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.105,.085,.06),old*(1.-smoothstep(.0,.012,ed))*.55*v);float mw=smoothstep(1.12-o*.72,1.34-o*.62,vn(p*.33)*.62+vn(p*1.9)*.42+.12);diffuseColor.rgb*=1.-jo*(big>.5?.20:.34)*cf;float wj=(1.-smoothstep(.008,.034+w*.28,ed+.035*vn(p*13.)))*max(v,.35)*(.35+.65*smoothstep(.35,.65,vn(p*3.1)));
    vec3 gr=vec3(.17,.215,.065)*(.6+.8*vn(p*9.));diffuseColor.rgb=mix(diffuseColor.rgb,gr,clamp(mw*(wj*.95+.35*smoothstep(.62,.8,vn(p*5.))),0.,.92));}}`) };
 const U = { tm: { value: 0 }, tA: { value: tex('asf') }, tK: { value: tex('itr') }, tC: { value: tex('buk', 0, T3.ClampToEdgeWrapping) }, tZ: { value: tex('zol') }, tG: { value: (() => { const t = tex('gri', 0, T3.ClampToEdgeWrapping); t.minFilter = t.magFilter = T3.NearestFilter; t.generateMipmaps = false; return t })() } };
+const windowGlow={value:0}
 const bMat = new T3.MeshLambertMaterial({ vertexColors: true });     // win: (u langų skaičius, v aukštai, langų rūšis + 10 × paviršius, sėkla). Paviršiai: 0 tinkas 1 plytos 2 plokštės 3 apšiltintas 4 skarda 5 medis 7 plokščias stogas 8 čerpės/skarda ant šlaito 9 sijos ant stogo
-bMat.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 win;varying vec4 vq;varying vec3 vb,bn;').replace('#include <project_vertex>', '#include <project_vertex>\nvq=win;bn=normal;vb=(modelMatrix*vec4(transformed,1.)).xyz;');
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vq;varying vec3 vb,bn;' + NOISE).replace('#include <color_fragment>', `#include <color_fragment>
+bMat.onBeforeCompile = s => { s.uniforms.windowGlow=windowGlow; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 win;varying vec4 vq;varying vec3 vb,bn;').replace('#include <project_vertex>', '#include <project_vertex>\nvq=win;bn=normal;vb=(modelMatrix*vec4(transformed,1.)).xyz;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float windowGlow;varying vec4 vq;varying vec3 vb,bn;' + NOISE).replace('#include <color_fragment>', `#include <color_fragment>
   {float ty=mod(vq.z+.01,10.),su=floor((vq.z+.01)/10.);vec2 q=vq.xy,f=fract(q),w=fwidth(q)*.7+1e-4;vec2 m2=vec2(vb.x*-bn.z+vb.z*bn.x,vb.y);float px=fwidth(m2.x)+fwidth(m2.y),nr=1.-smoothstep(.05,.22,px),md=1.-smoothstep(.25,1.4,px);
    if(su<6.5)diffuseColor.rgb*=(.95+.09*vn(m2*.35))*(1.-.16*smoothstep(.55,.0,vq.y+.25*vn(m2*.8))*step(.001,vq.y));
    if(su>.5&&su<1.5){vec2 c=vec2(m2.x/.26,m2.y/.085);c.x+=.5*mod(floor(c.y),2.);diffuseColor.rgb*=1.+(h2(floor(c))-.5)*.22*nr;c=fract(c);diffuseColor.rgb*=1.-.22*nr*max(step(.86,c.y),step(.95,c.x));diffuseColor.rgb*=.95+.1*vn(m2*vec2(1.2,3.));}
@@ -76,6 +77,8 @@ bMat.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include 
     float far=smoothstep(.35,.9,max(w.x,w.y)*1.4);float ar=(hi.x-lo.x)*(hi.y-lo.y);m=mix(m,ar,far);o=mix(o,ar*1.15,far);
     float mu=(ty>5.5?smoothstep(w.x*1.4,0.,min(f.x,1.-f.x)):smoothstep(w.x*1.2,0.,abs(f.x-(r>.5?.5:.42))))*(1.-far);vec3 gl=mix(vec3(.035,.055,.07),vec3(.13,.19,.23),.45*r+.45*(f.y-lo.y)/(hi.y-lo.y));if(ty<2.5&&r>.62)gl=mix(gl,vec3(.42,.38,.31),.55);
     gl=mix(gl,vec3(.55,.54,.50),mu*.75);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.58,.57,.53),clamp(o-m,0.,1.)*(ty<2.5?.75:.35));diffuseColor.rgb=mix(diffuseColor.rgb,gl,m);
+    float occupied=step(.73,h2(floor(q)+vec2(vq.w,41.)));
+    diffuseColor.rgb+=windowGlow*occupied*(1.-mu)*m*vec3(2.4,1.35,.59);
     float sh=smoothstep(hi.y-.10,hi.y,f.y)*m*(1.-far);diffuseColor.rgb*=1.-.35*sh;}}}`) };
 const tMat = new T3.MeshLambertMaterial({ vertexColors: true }), lampMat = new T3.MeshBasicMaterial({ toneMapped: false }), confMat = new T3.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -60 });
 /* ---------- blokas ---------- */
@@ -252,7 +255,10 @@ function houses(t, i, j) { const B = new Buf(); B.w = []; B.id = []; const g = n
 function edgeHeight(w,i,p) {
   const d=w.y[i]*kH, t=w.blend?.[i]||0;
   if(!t)return d;
-  const h=H(...p);
+  // A wide bridge spans several terrain triangles. Clear the ridge between the kerbs.
+  const a=w.l[i],b=w.r[i]
+  let h=H(...p)
+  for(let k=1;k<8;k++)h=Math.max(h,H(a[0]+(b[0]-a[0])*k/8,a[1]+(b[1]-a[1])*k/8))
   return Math.max(d+(h-d)*t,h);
 }
 function deckY(w,x,z){
@@ -282,6 +288,32 @@ function bridges(sc) { const b = new Buf(), D = (q, d) => q * kH + d; for (const
     for (const s of w.m) { const l = Math.hypot(s[2]-s[0],s[3]-s[1])||1,nx=-(s[3]-s[1])/l*lw(s[4])/2,nz=(s[2]-s[0])/l*lw(s[4])/2,y=p=>deckY(w,...p)+.082, y1 = y([s[0], s[1]]), y2 = y([s[2], s[3]]); b.quad([s[0] + nx, y1, s[1] + nz], [s[2] + nx, y2, s[3] + nz], [s[2] - nx, y2, s[3] - nz], [s[0] - nx, y1, s[1] - nz], [0, 1, 0], C.mark, 9); b.quad([s[0] - nx, y1, s[1] - nz], [s[2] - nx, y2, s[3] - nz], [s[2] + nx, y2, s[3] + nz], [s[0] + nx, y1, s[1] + nz], [0, 1, 0], C.mark, 9) } } const m = b.mesh(gMat); if (m) { m.castShadow = m.receiveShadow = true; m.name = 'tiltai'; sc.add(m) } }
 /* ---------- scena ---------- */
 const drop = o => { if (!o) return; sc.remove(o); o.traverse(m => { if (m.isMesh) { lampSet.delete(m); if (!TREE.includes(m.geometry) && m.geometry !== lampG && !m.userData.bid) m.geometry.dispose(); if (m.isInstancedMesh) m.dispose() } }) };
+// Stable world-space patches, one small mesh per nearby tile.
+const grassMat=new T3.MeshLambertMaterial({vertexColors:true,side:T3.DoubleSide})
+function scatter(o){
+ const rand=rnd(hash(o.i+','+o.j)),v=[],c=[],t=o.t
+ const has=(k,u,v)=>t[k]?.some(poly=>inside(poly,u,v))
+ for(let i=0;i<320;i++){
+   const u=rand()*S*100,z=rand()*S*100
+   if(!has('g',u,z)&&!has('f',u,z))continue
+   if(['a','w','v','c','ca','wa','y'].some(k=>has(k,u,z)))continue
+   const x=o.i*S+u/100,y=o.j*S+z/100
+   for(let j=0;j<12;j++){
+     const a=x+rand()*.65,b=y+rand()*.65,h=H(a,b)+.018
+     const angle=rand()*6.283,dx=.026*Math.cos(angle),dz=.026*Math.sin(angle)
+     v.push(a-dx,h,b-dz,a+dx,h,b+dz,a+.06,h+.07+rand()*.17,b+.035)
+     c.push(.046,.079,.014,.046,.079,.014,.25,.38,.07)
+   }
+ }
+ if(!v.length)return null
+ const geo=new T3.BufferGeometry()
+ geo.setAttribute('position',new T3.Float32BufferAttribute(v,3))
+ geo.setAttribute('color',new T3.Float32BufferAttribute(c,3))
+ geo.computeVertexNormals()
+ const mesh=new T3.Mesh(geo,grassMat)
+ mesh.receiveShadow=true
+ return mesh
+}
 const sc=new T3.Group()
 scene.add(sc)
 sc.visible=false
@@ -392,10 +424,16 @@ function update(x,z){
  for(const [key,o] of tiles){
    const dist=Math.hypot((o.i+.5)*S-x,(o.j+.5)*S-z)
    if(dist>radius+250){release(o);tiles.delete(key);continue}
+   if(o.d&&dist<190&&fx36.layers&&o.grass===undefined){
+     o.grass=scatter(o)
+     if(o.grass)o.d.add(o.grass)
+   }
+   if(o.grass)o.grass.visible=fx36.layers&&dist<200
    models(o)
  }
  if(start-lastSweep>2000){assets.sweep();lastSweep=start}
  if(start-lastLight>250){lamps(start/1000);lastLight=start}
+ windowGlow.value=typeof env==='undefined'?0:env.night*env.night
  U.tm.value=start/1000
  elapsed=performance.now()-start
  sc.visible=tiles.has(i+'_'+j)
@@ -442,6 +480,22 @@ function radar(ctx,x,z){
  ctx.restore()
 }
 
-const api={update,height,surface,clear,radar,stats:()=>[tiles.size,built,waiting,+elapsed.toFixed(2)]}
+const materials=cityMaterials(T3,gMat,lMat)
+function waterLevel(x,z){
+ let distance=65*65,level
+ for(const o of tiles.values()){
+   if(!o.t.v||Math.abs((o.i+.5)*S-x)>165||Math.abs((o.j+.5)*S-z)>165)continue
+   for(const poly of o.t.v){
+     if(inside(poly,(x-o.i*S)*100,(z-o.j*S)*100))return H(x,z)-1.5
+     const ring=poly[0]
+     for(let q=0;q<ring.length;q+=2){
+       const a=o.i*S+ring[q]/100,b=o.j*S+ring[q+1]/100,d=(x-a)**2+(z-b)**2
+       if(d<distance){distance=d;level=H(a,b)-1.5}
+     }
+   }
+ }
+ return level
+}
+const api={materials,waterLevel,update,height,surface,clear,radar,stats:()=>[tiles.size,built,waiting,+elapsed.toFixed(2)]}
 return api
 }

@@ -5,18 +5,19 @@ function behind39(x,z,margin){
 
 function visual36(T,renderer,scene,camera,key){
  // A single, texel-stabilized local sun map. Never refresh it for the mirror.
+ const mirror=cityMirror(T,renderer,scene,key),air=cityAir(T,scene)
  const sun=key.shadow,sm=renderer.shadowMap
  sm.type=T.PCFSoftShadowMap;sm.autoUpdate=false
  sun.bias=-.00022;sun.normalBias=.055
  const basis=new T.Matrix4(),offset=new T.Vector3(),up=new T.Vector3(0,1,0)
  let lastSize=0,lastShadow=-Infinity
  function localShadow(day){
-  const active=fx36.shadows&&day>.06&&!tour&&!entry.flying
+  const active=fx36.shadows&&!tour&&!entry.flying
   key.castShadow=sm.enabled=active
   const stamp=performance.now()
   sm.needsUpdate=active&&(!sun.map||stamp-lastShadow>=14)
   if(!active)return
-  const size=graphics34===2?1024:768,extent=graphics34===2?44:35
+  const size=graphics34===2&&!compact32?1536:768,extent=graphics34===2?44:35
   if(lastSize!==size){
    lastSize=size;sm.needsUpdate=true
    sun.map?.dispose();sun.map=null
@@ -41,6 +42,11 @@ function visual36(T,renderer,scene,camera,key){
  const stage=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,2)
  const vp=new T.Matrix4()
  const uniforms={film40:{value:false},mist40:{value:0},inverse40:{value:new T.Matrix4()},origin40:{value:new T.Vector3()},toneMappingExposure:{value:.84},depth37:{value:null},blur37:{value:0},ao37:{value:false},nearFar:{value:new T.Vector2()},useBloom:{value:false},useGrade:{value:false},source:{value:null},halo:{value:null},pixel:{value:new T.Vector2()},weather:{value:new T.Vector3()}}
+ Object.assign(uniforms,{
+   focusOn:{value:false},focusDepth:{value:10},shafts:{value:false},airTime:{value:0},headPower:{value:0},
+   eyeWorld:{value:new T.Vector3()},sunWorld:{value:new T.Vector3()},carWorld:{value:new T.Vector3()},
+   forwardWorld:{value:new T.Vector3()},sunVP:{value:new T.Matrix4()},sunDepth:{value:null},haveShadow:{value:false}
+ })
  const vertexShader='varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}'
  const pass=fragmentShader=>new T.ShaderMaterial({uniforms,vertexShader,depthTest:false,depthWrite:false,fragmentShader:`
   #include <tonemapping_pars_fragment>
@@ -48,6 +54,7 @@ function visual36(T,renderer,scene,camera,key){
   uniform sampler2D depth37;uniform float blur37;uniform bool ao37;uniform vec2 nearFar;
   float linear37(float d){return nearFar.x*nearFar.y/(nearFar.y-d*(nearFar.y-nearFar.x));}
   varying vec2 coord;uniform bool useBloom,useGrade;uniform sampler2D source,halo;uniform vec2 pixel;uniform vec3 weather;
+  ${cityAtmosphereGLSL}
   void main(){`+fragmentShader+'\n}'})
  const bright=pass(`
   vec3 sum=vec3(0.);
@@ -59,8 +66,9 @@ function visual36(T,renderer,scene,camera,key){
   gl_FragColor=vec4(sum/9.,1.);`)
  const grade=pass(`
   vec3 c=texture2D(source,coord).rgb;
-  float depth=(ao37||mist40>0.)?texture2D(depth37,coord).x:1.;
+  float depth=(ao37||mist40>0.||focusOn||shafts)?texture2D(depth37,coord).x:1.;
   float distance37=linear37(depth);
+  ${cityDepthGLSL}
   // Screen-space speed streaks keep the chase car and road ahead readable.
   if(blur37>0.){
    vec2 offset=coord-vec2(.5,.52);
@@ -78,14 +86,14 @@ function visual36(T,renderer,scene,camera,key){
   if(ao37 && depth<1. && distance37<70.){
    float occ=0.;
    float radius=clamp(.65/max(distance37,.1),pixel.y*2.,pixel.y*13.);
-   for(int i=0;i<5;i++){
-    float a=float(i)*.628319;
+   for(int i=0;i<7;i++){
+    float a=float(i)*.448799;
     vec2 d=vec2(cos(a)*pixel.x/pixel.y,sin(a))*radius;
     float left=distance37-linear37(texture2D(depth37,coord+d).r);
     float right=distance37-linear37(texture2D(depth37,coord-d).r);
     occ+=smoothstep(.03,.46,left+right)*(1.-smoothstep(.8,2.,max(abs(left),abs(right))));
    }
-   c*=1.-occ*.082*(1.-smoothstep(40.,70.,distance37));
+   c*=1.-occ*.062*(1.-smoothstep(40.,70.,distance37));
   }
   if(mist40>0. && depth<1. && distance37>14.){
    vec4 p=inverse40*vec4(vec3(coord,depth)*2.-1.,1.);
@@ -107,10 +115,13 @@ function visual36(T,renderer,scene,camera,key){
   if(useGrade){
    float l=dot(c,vec3(.2126,.7152,.0722));
    float warm=(.58+.42*coord.y+.55*weather.z)*(1.-.32*weather.y*(1.-weather.z));
-   c*=mix(vec3(1.),vec3(1.115,1.012,.865),warm*smoothstep(.014,.42,l));
+   c*=mix(vec3(1.),vec3(1.092,1.01,.92),warm*smoothstep(.014,.42,l));
+   c*=mix(vec3(1.),vec3(.95,1.01,1.09),weather.x*(1.-smoothstep(.06,.68,l)));
+   c=mix(c,c*vec3(.92,.98,1.045),weather.y*.76);
    c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.10-.06*weather.x-.08*weather.y);
    c=max(c,vec3(0.))+vec3(.003,.002,.0035)*(1.-smoothstep(.0,.17,l));
   }
+  if(useGrade)c*=1.+.38*weather.x;
   if(film40)c=ACESFilmicToneMapping(c);
   gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
@@ -119,12 +130,14 @@ function visual36(T,renderer,scene,camera,key){
  quad.frustumCulled=false;stage.add(quad)
  return (h,wet,night,day)=>{
   const enabled=!tour&&!entry.flying
-  const post=enabled&&(fx36.bloom||fx36.grade||fx36.ao||fx36.blur||fx36.film||fx36.mist)
+  const post=enabled&&(fx36.focus||fx36.shafts||fx36.bloom||fx36.grade||fx36.ao||fx36.blur||fx36.film||fx36.mist)
   if(!post&&frame){frame.dispose();frame=null;uniforms.source.value=null}
   if((!post||!fx36.bloom)&&glow){glow.dispose();glow=null;uniforms.halo.value=null}
   renderer.getDrawingBufferSize(size)
   const w=size.x,hgt=size.y
   localShadow(day)
+  air(X,h,Y,day,env.wet)
+  mirror(camera,h,wet)
   if(!post){renderer.setRenderTarget(null);renderer.render(scene,camera);return}
   frame??=new T.WebGLRenderTarget(w,hgt,{type:hdr?T.HalfFloatType:T.UnsignedByteType})
   frame.depthTexture??=new T.DepthTexture(w,hgt)
@@ -135,7 +148,16 @@ function visual36(T,renderer,scene,camera,key){
   uniforms.ao37.value=fx36.ao
   uniforms.film40.value=fx36.film
   uniforms.mist40.value=fx36.mist ? .0013+.003*wet+.007*day*(1-day):0
-  if(fx36.mist){
+  uniforms.focusOn.value=fx36.focus&&!panels.free&&range<65
+  uniforms.shafts.value=fx36.shafts
+  uniforms.eyeWorld.value.copy(camera.position)
+  uniforms.sunWorld.value.subVectors(key.position,key.target.position).normalize()
+  uniforms.carWorld.value.set(car.x,h+.74,car.y)
+  uniforms.forwardWorld.value.set(Math.cos(car.a),0,Math.sin(car.a))
+  uniforms.focusDepth.value=-uniforms.carWorld.value.clone().applyMatrix4(camera.matrixWorldInverse).z
+  uniforms.headPower.value=vehicle56.lit()?1:0
+  uniforms.airTime.value=env.elapsed
+  if(fx36.mist||fx36.shafts){
    uniforms.inverse40.value.copy(vp).invert()
    uniforms.origin40.value.set(0,h,camera.position.y-h)
   }
@@ -143,6 +165,9 @@ function visual36(T,renderer,scene,camera,key){
   uniforms.depth37.value=frame.depthTexture
   uniforms.useBloom.value=fx36.bloom;uniforms.useGrade.value=fx36.grade
   renderer.setRenderTarget(frame);renderer.render(scene,camera)
+  uniforms.haveShadow.value=!!(sm.enabled&&sun.map)
+  uniforms.sunDepth.value=sm.enabled?sun.map?.texture||null:null
+  uniforms.sunVP.value.copy(sun.matrix)
   const stats={...renderer.info.render}
   uniforms.source.value=frame.texture;uniforms.pixel.value.set(1/w,1/hgt)
   uniforms.weather.value.set(night,wet,Math.max(0,1-Math.abs(Math.sin((env.minutes-360)*Math.PI/720)-.17)*2.65))
