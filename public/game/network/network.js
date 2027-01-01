@@ -38,6 +38,7 @@ const liveDrivers=(()=>{
     return
    }
    const msg=codec.unpack(raw);hud296.packet(e.data,msg.players?.length)
+   if('passenger' in msg){onFoot.confirm(msg.passenger);return}
    if('pursuit' in msg)pursuitHUD.receive(msg.pursuit)
    if(msg.chaseStatus){panels.chaseStatus(msg.chaseStatus);return}
    if(msg.pursuitFix&&car){
@@ -98,9 +99,9 @@ const liveDrivers=(()=>{
     }
     Object.assign(p,{tx:x,tz:z,ta:a,v,indicator,name,vehicle,color56,flags56})
     if(walker){
-     const [wx,wy,wa,speed,progress]=walker
+     const [wx,wy,wa,speed,progress,seat]=walker
      p.walker??={x:wx,y:wy,a:wa}
-     Object.assign(p.walker,{tx:wx,ty:wy,ta:wa,v:speed,progress})
+     Object.assign(p.walker,{tx:wx,ty:wy,ta:wa,v:speed,progress,seat})
     }else p.walker=null
    }
    for(const id of peers.keys())if(!seen.has(id))peers.delete(id)
@@ -215,7 +216,8 @@ const liveDrivers=(()=>{
      w.a+=Math.atan2(Math.sin(w.ta-w.a),Math.cos(w.ta-w.a))*k
     }
     const showWalker=w&&!tour&&Math.hypot(w.x-focus.x,w.y-focus.y)<150
-    if(showWalker)m.driver??=walkingDriver(T,scene,height)
+    const rider=onFoot.passenger(p.id)
+    if(showWalker||rider)m.driver??=walkingDriver(T,scene,height)
     m.obj.visible=!tour&&Math.hypot(p.x-focus.x,p.z-focus.y)<150&&!behind39(p.x,p.z,32)
     if(!m.obj.visible)m.driver?.update(showWalker?w:null,m.obj,p.vehicle,now)
     if(!m.obj.visible)continue
@@ -229,7 +231,7 @@ const liveDrivers=(()=>{
     }
     m.obj.position.set(p.x,height(p.x,p.z)+.017,p.z)
     m.obj.rotation.set(0,-p.a,0);roll(m.obj,p)
-    m.driver?.update(showWalker?w:null,m.obj,p.vehicle,now)
+    m.driver?.update(showWalker?w:null,m.obj,p.vehicle,now,rider)
     nearby.push(p)
    }
    return nearby
@@ -246,5 +248,5 @@ const liveDrivers=(()=>{
   if(!connected||ws?.readyState!==1)return false
   ws.send(JSON.stringify(data));return true
  }
- return {roll,world,radar,spawn,start,stop,tags,send,players:()=>peers.values()}
+ return {roll,world,radar,spawn,start,stop,tags,send,get id(){return connected?self:0},players:()=>peers.values()}
 })()

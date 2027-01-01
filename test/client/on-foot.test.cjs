@@ -3,7 +3,7 @@ const fs=require('node:fs'),vm=require('node:vm')
 const read=name=>fs.readFileSync(__dirname+'/../../public/game/'+name+'.js','utf8')
 function start(){
  const events={},car={x:10,y:15,a:0,v:0,handling:{lengthM:4.22,widthM:1.76}}
- const ctx={car,keys:{},entry:{},driving:true,panels:{},performance,window:{addEventListener:(k,f)=>events[k]=f},
+ const ctx={car,liveDrivers:{id:0,players:()=>[]},keys:{},entry:{},driving:true,panels:{},performance,window:{addEventListener:(k,f)=>events[k]=f},
   document:{body:{append(){}},createElement:()=>({style:{}})},$:()=>({hidden:true}),
   clip:(x,a,b)=>Math.max(a,Math.min(x,b)),surface:()=>1,resetCam(){foot.reset()}}
  const foot=vm.runInNewContext(read('vehicles/physics')+'\n'+read('controls/on-foot')+'\n;onFoot',ctx)
@@ -19,7 +19,7 @@ test('F exits only when stopped and clear, then returns through the driver door'
  foot.toggle();tick()
  assert.equal(foot.person.progress,1)
  assert.ok(foot.person.y<car.y-car.handling.widthM/2)
- foot.camera();assert.equal(ctx.tilt,42);assert.equal(ctx.range,36)
+ foot.camera();assert.equal(ctx.tilt,42);assert.equal(ctx.range,17)
  ctx.keys.KeyW=1;tick();foot.toggle();tick(3)
  assert.equal(foot.person.progress,1)
  ctx.keys={KeyS:1};tick(123);ctx.keys={}
@@ -58,4 +58,55 @@ test('door rotates original body geometry and restores the vehicle materials',()
  assert.equal(hinge.rotation.y,-1.1)
  assert.equal(hinge.children[0].children[0].geometry,panel.geometry)
  door.dispose();assert.equal(panel.material,original);assert.equal(car.children.length,1)
+})
+
+test('both shift keys sprint diagonally, lowering the close camera only while moving',()=>{
+ const {ctx,foot,tick}=start()
+ foot.toggle();tick()
+ for(const shift of ['ShiftLeft','ShiftRight']){
+  ctx.keys={KeyW:1,KeyA:1,[shift]:1}
+  const {x,y}=foot.person
+  tick(60);foot.camera()
+  assert.ok(Math.abs(Math.hypot(foot.person.x-x,foot.person.y-y)-4.8)<.001)
+  assert.ok(ctx.tilt>47&&ctx.tilt<=48)
+  assert.equal(ctx.range,17)
+  ctx.keys={[shift]:1};tick();foot.camera()
+  assert.ok(Math.abs(ctx.tilt-42)<.01)
+ }
+})
+test('right door seats a passenger without driving, F exits on the same side',()=>{
+ const {ctx,car,foot,tick}=start()
+ foot.toggle();tick()
+ Object.assign(foot.person,{x:10,y:16.7})
+ foot.toggle();tick()
+ assert.ok(foot.seated)
+ ctx.keys={KeyW:1,ShiftRight:1};tick()
+ assert.equal(foot.person.progress,0)
+ assert.equal(car.v,0)
+ assert.equal(car.x,10)
+ foot.toggle();tick()
+ assert.equal(foot.person.progress,1)
+ assert.ok(foot.person.y>16.5)
+ assert.equal(foot.person.seat,undefined)
+})
+test('passenger follows a peer, cannot jump out at speed and is released on disconnect',()=>{
+ const {ctx,foot,tick,car}=start()
+ const peer={id:2,x:23,z:14,a:0,v:0,vehicle:0}
+ const sent=[]
+ ctx.garageCars=[[null,null,car.handling]]
+ ctx.liveDrivers={id:1,players:()=>[peer],send:m=>{sent.push(m.passenger);return true}}
+ foot.toggle();tick()
+ Object.assign(foot.person,{x:23,y:15.72})
+ foot.toggle();assert.deepEqual(sent,[2])
+ foot.confirm(2);tick()
+ assert.ok(foot.seated)
+ peer.x=43;peer.v=15;tick();foot.camera()
+ assert.ok(ctx.X>43&&foot.person.x>43)
+ assert.equal(car.x,10)
+ foot.toggle();tick()
+ assert.ok(foot.seated)
+ ctx.liveDrivers.players=()=>[]
+ tick()
+ assert.equal(foot.person.progress,1)
+ assert.equal(foot.seated,false)
 })

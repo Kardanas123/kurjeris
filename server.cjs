@@ -175,6 +175,20 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       ws.adminPending=false
     }
   }
+  function passengerRequest(ws,id){
+    const target=[...hub.clients].find(peer=>peer.id===id)
+    const reject=()=>ws.send(JSON.stringify({passenger:0}))
+    if(!id){ws.seat=null;return}
+    if(!ws.walker||ws.walker[4]!==1||ws.seat||!target?.pos||target.readyState!==1||
+       Date.now()-target.last>2500||Math.abs(target.pos[3])>.45)return reject()
+    for(const rider of hub.clients)if(rider.seat===target)return reject()
+    const [x,y,a]=target.pos,r=garageCars[target.vehicle??0][2].widthM/2+.83
+    const dx=ws.walker[0]-x,dz=ws.walker[1]-y
+    const forward=dx*Math.cos(a)+dz*Math.sin(a),right=dz*Math.cos(a)-dx*Math.sin(a)
+    if(right<r-.7||Math.hypot(forward+.18,right-r)>2.1)return reject()
+    ws.seat=target
+    ws.send(JSON.stringify({passenger:id}))
+  }
   let next=0
   hub.on('connection',(ws,session)=>{
     ws.sessionKey=session.key
@@ -195,6 +209,7 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
         void adminCommand(ws,p.setWorld)
         return
       }
+      if(Number.isSafeInteger(p?.passenger)){passengerRequest(ws,p.passenger);return}
       if(p?.chaseAll===true){void chaseAll(ws);return}
       if(p?.summonVetra===true){
         void summonVetra(ws)
@@ -219,7 +234,7 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
         walker=p.pop()
         if(!Array.isArray(walker)||walker.length!==5||!walker.every(Number.isFinite)||
            Math.abs(walker[0])>8400||Math.abs(walker[1])>5100||Math.abs(walker[2])>3.142||
-           walker[3]<0||walker[3]>2||walker[4]<0||walker[4]>1||p[3]!==0)return ws.terminate()
+           walker[3]<0||walker[3]>4.81||walker[4]<0||walker[4]>1||p[3]!==0)return ws.terminate()
       }
       if(Array.isArray(p)&&p.length===8){
         const flags=p.pop(),color=p.pop()
@@ -236,6 +251,7 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
          Math.abs(p[3])>100||![-1,0,1].includes(p[4])))return ws.terminate()
       if(!chase.accept(ws,p,Date.now()))return
       if(ws.pos&&Date.now()-ws.last<250){ws.recent=ws.pos;ws.recentAt=ws.last}
+      if(!walker)ws.seat=null
       ws.walker=walker
       ws.pos=p
       ws.last=Date.now()
@@ -247,9 +263,13 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
     const players=[]
     for(const ws of hub.clients){
       ws.budget=Math.min(40,ws.budget+1.25)
+      if(ws.seat&&(!ws.seat.pos||ws.seat.readyState!==1||Date.now()-ws.seat.last>2500||Date.now()-ws.last>2500)){
+        ws.seat=null
+        if(ws.readyState===1)ws.send(JSON.stringify({passenger:0}))
+      }
       const age=Date.now()-ws.last
       if(age>12000)ws.terminate()
-      else if(ws.readyState===1&&ws.pos&&age<2500)players.push([ws.id,...ws.pos,ws.player.nickname,ws.vehicle??0,...(ws.color56===undefined?[]:[ws.color56,ws.flags56]),...(ws.walker?[ws.walker]:[])])
+      else if(ws.readyState===1&&ws.pos&&age<2500)players.push([ws.id,...ws.pos,ws.player.nickname,ws.vehicle??0,...(ws.color56===undefined?[]:[ws.color56,ws.flags56]),...(ws.walker?[ws.seat?[...ws.walker,ws.seat.id]:ws.walker]:[])])
     }
     // Deliver changed player positions between the 60 ms physics ticks.
     if(simulate){

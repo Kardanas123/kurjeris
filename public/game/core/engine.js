@@ -151,7 +151,7 @@ async function makeWorld(){
  }
  van.position.set(b.x,height(b.x,b.y)+.017,b.y)
  liveDrivers.roll(van,b)
- driver.update(onFoot.person,van,garage33.id,performance.now())
+ driver.update(onFoot.person,van,garage33.id,performance.now(),onFoot.passenger(liveDrivers.id))
  shadow.visible=!b.flip&&garage33.id===0
  body.rotation.x=(b.roll||0)+(b.kick296||0);body.rotation.z=b.pitch||0
  for(let {wheel,i} of tires){wheel.rotation.order='YXZ';wheel.rotation.y=i>0?-b.steer:0;wheel.rotation.z=-(i>0?wheelTravel:rearWheelTravel)/.317-((i>0?frontDrive:rearDrive)?burnAngle:0)}
@@ -275,8 +275,8 @@ function tick(t){
   }
  }else b.candidate=null
  hudText('warning15',link&&link.o.direction&&Math.sign(b.v)*link.o.direction*(Math.cos(b.a)*link.s.dx+Math.sin(b.a)*link.s.dy)<-.5&&Math.abs(b.v)>1?'PRIEŠ EISMĄ':'')
- dash331(focus);hudText('speed15',Math.round(Math.abs(focus.v)*3.6))
- if(onFoot.person)hudText('gear331','–')
+ dash331(focus);hudText('speed15',Math.round(Math.abs(onFoot.seated?onFoot.rideSpeed:focus.v)*3.6))
+ if(onFoot.person)hudText('gear331',onFoot.seated?'K':'–')
  hudText('dash',(b.dist<1000?Math.round(b.dist)+' m':(b.dist/1000).toFixed(2)+' km')+'　'+(100*b.grade).toFixed(1)+' %')
  }
  if(panels.mapOpen)dashboard([],dt)
@@ -315,9 +315,9 @@ c.addEventListener('pointermove',e=>{if(!driving){let x=X+(e.clientX-W/2)/z,y=Y+
 addEventListener('keydown',e=>{if(!driving||!entry.active||e.code==='Tab'||$('phone')?.hidden===false)return;e.preventDefault();if(tour&&['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown'].includes(e.code))stopTour();if(tour&&e.code=='ArrowRight')viewPlace(spotIndex+1);if(tour&&e.code=='ArrowLeft')viewPlace(spotIndex-1);if(e.code==='KeyH'&&!onFoot.person&&!e.repeat&&!tour){allowSound();liveDrivers.send({horn:true});horn(true)};if(e.code=='Escape'){if(tour)stopTour()}
  else if(!tour&&!e.repeat&&e.code==='KeyR'){allowSound();radioToggle()}
  else if(!tour&&!onFoot.person&&!e.repeat&&(e.code==='KeyQ'||e.code==='KeyE')){allowSound();setIndicator(e.code==='KeyQ'?-1:1)}
- else if(!tour&&e.code==='KeyF'){
+ else if(!tour&&(e.code==='KeyF'||e.code==='Delete')){
   if(e.repeat||panels.paused||entry.flying)return
-  if(e.shiftKey){if(!pursuitHUD.blocked()){spawn();resetCam()}}
+  if(e.code==='Delete'){if(!pursuitHUD.blocked()){spawn();resetCam()}}
   else if(onFoot.person||!pursuitHUD.blocked())onFoot.toggle()
  }else keys[e.code]=1})
 addEventListener('keyup',e=>{keys[e.code]=0});addEventListener('blur',()=>keys={})

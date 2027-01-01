@@ -6,7 +6,9 @@ Daugelio žaidėjų vairavimo žaidimas Panevėžyje. Naršyklės klientas atvai
 
 Sustok ir spausk **F**. Eik **W A S D** arba rodyklėmis. Vienu metu spausk du gretimų krypčių klavišus, kad eitum įstrižai. Pele suk žvilgsnį į šonus. **Esc** atlaisvina pelės žymeklį, o spustelėjimas žaidimo vaizde jį vėl užfiksuoja.
 
-Automobilio vietą radare žymi geltonas stačiakampis. Prieik prie vairuotojo durelių ir vėl spausk **F**. **Shift + F** grąžina į pradinę vietą.
+Automobilio vietą radare žymi geltonas stačiakampis. Prieik prie vairuotojo durelių ir vėl spausk **F**. Laikyk **Shift** judėdamas, kad bėgtum. **Delete** grąžina į pradinę vietą.
+
+Norėdamas važiuoti keleiviu, prieik prie sustojusio automobilio priekinių dešiniųjų durelių ir spausk **F**. Kai automobilis sustos, vėl spausk **F**, kad išliptum. Keleivis automobilio nevaldo.
 
 ## Paleidimas ir testai
 
