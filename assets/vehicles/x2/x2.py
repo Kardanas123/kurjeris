@@ -2,7 +2,7 @@
 bl_info = {
     "name": "Kurjeris X2",
     "author": "Kurjeris",
-    "version": (0, 2, 0),
+    "version": (0, 3, 0),
     "blender": (4, 5, 0),
     "location": "Add > Mesh > X2",
     "category": "Add Mesh",
@@ -46,6 +46,7 @@ def palette():
         "Carbon": ("202127", .44, .31), "Black": ("0B0B10", .22, .45),
         "Rim": ("32353C", .79, .2), "Tyre": ("212226", .02, .57),
         "Metal": ("BAC2CF", .9, .22), "Disc": ("65666A", .78, .35),
+        "Projector": ("FFF1DB", .27, .12),
         "Lens": ("AEECFF", .18, .16), "Ruby": ("FF1234", .24, .18),
     }
     materials = {}
@@ -61,7 +62,7 @@ def palette():
         if name in ("Paint", "Glass"):
             shader.inputs["Coat Weight"].default_value = .35
             shader.inputs["Coat Roughness"].default_value = .17
-        if name in ("Lens", "Ruby"):
+        if name in ("Lens", "Ruby", "Projector"):
             shader.inputs["Emission Color"].default_value = mat.diffuse_color
             shader.inputs["Emission Strength"].default_value = 2.5 if name == "Ruby" else 4
         materials[name] = mat
@@ -159,10 +160,13 @@ SECTIONS = [
     (.98, 1.035, .625, .769, .666),
     (1.19, 1.061, .602, .837, .779),
     (1.41, 1.065, .58, .851, .812),
-    (1.54, 1.062, .558, .828, .774),
+    (1.54, 1.062, .567, .844, .791),
+    (1.68, 1.055, .546, .798, .722),
     (1.804, 1.044, .524, .726, .636),
-    (2.01, 1.012, .478, .618, .543),
-    (2.24, .977, .438, .555, .534),
+    (1.92, 1.031, .507, .666, .591),
+    (2.045, 1.008, .487, .608, .563),
+    (2.15, .991, .461, .565, .539),
+    (2.24, .977, .431, .539, .526),
 ]
 PROFILES = list(zip(*SECTIONS))
 
@@ -176,6 +180,9 @@ def deck(x, t, s):
     z = profile([(0, h), (.32, h-.009), (.57, h-.035), (.63, h-.041),
                  (.704, lerp(h, crown, .81)), (.79, crown-.01), (.866, crown),
                  (.94, lerp(crown, edge, .24)), (1, edge)], t)
+    # Narrow the hood at the nose without moving the wheel arches.
+    blend = min(1, max(0, (x-.99)/.81))
+    t -= blend * profile([(0,0),(.63,.076),(.704,0),(1,0)], t)
     return (x - .144*t*t*max(0, (x-1.804)/.436), s*w*t, z)
 
 
@@ -243,14 +250,21 @@ def body(m):
             return u, y-s*.038*sin(t*pi), lerp(z,.115,t)
         m.surface("Paint",front,[0,.24,.71,1],cheek,(0,s,0))
         m.tube("Carbon", [deck(x, .63, s) for x in xs if x >= .71], .004)
-        for start,count,step,t,span in [(1.31,5,.099,.636,.036),(-1.972,6,.092,.742,.138)]:
-            for i in range(count):
-                x = start+i*step
-                def vent(u,v):
-                    a,b,c = deck(u,v,s)
-                    return a,b,c+.005
-                m.surface("Black",[x,x+.068],[t,t+span*.5,t+span],vent,(0,0,1))
-                m.tube("Paint", [vent(x,v) for v in steps(t,t+span,4)], .006)
+        # Slender triangular air reliefs with transverse vanes.
+        def slot(x,v):
+            width = .017*(1-((x-1.602)/.451)**2)
+            a,b,c = deck(x,.632+width*v,s)
+            return a,b,c+.004
+        m.surface("Black",steps(1.16,2.045,32),[0,1],slot,(0,0,1))
+        for x in steps(1.277,1.926,5):
+            m.tube("Paint",[slot(x+.022*v,v) for v in steps(0,1,6)],.004)
+        for i in range(6):
+            x = -1.972+i*.092
+            def vent(u,v):
+                a,b,c = deck(u,v,s)
+                return a,b,c+.005
+            m.surface("Black",[x,x+.068],[.742,.811,.88],vent,(0,0,1))
+            m.tube("Paint",[vent(x,v) for v in steps(.742,.88,4)],.006)
         m.tube("Carbon", [deck(x,.7,s) for x in xs if -2.04 <= x <= -1.22],.005)
     m.panel("Black", [(x,y,.104) for x,y in [(-1.986,-.7),(2.1,-.7),(2.1,.7),(-1.986,.7)]], (0,0,-1))
 
@@ -330,41 +344,68 @@ def front(m):
 
         outer = [(.494,.19),(.574,.353),(.917,.478),(.903,.228),(.877,.16),(.57,.158)]
         duct(outer,(.733,.293),.131)
-        trim("Lens",[(.488,.217),(.563,.353),(.921,.481)],.055,.0075)
-        # Recessed projector and side-running light.
-        m.panel("Black",[face(y,z,.024) for y,z in [(.536,.382),(.94,.527),(.921,.49),(.566,.355)]],(1,0,0))
-        for y in (.682,.735):
-            z = .432+(y-.682)*.357
-            path = [face(y+.019*cos(a),z+.009*sin(a),.04) for a in steps(0,2*pi,16)]
-            m.panel("Lens",path[:-1],(1,0,0))
-            m.tube("Metal",path,.003)
-        m.panel("Carbon",[(2.163,s*.926,.494),(2.09,s*.993,.546),(1.793,s*1.05,.588),
-                          (1.882,s*1.052,.525),(2.088,s*.999,.467)],(0,s,0))
-        m.tube("Lens",[face(.921,.481,.055),(2.093,s*1.001,.499),(1.831,s*1.058,.561)],.006)
-        m.surface("Paint", [0,.32,.57,.63,.704,.79,.866,.94,1],[0,1],
-                  lambda t,v: Vector(deck(2.24,t,s)).lerp(Vector(face(.977*t,
-                  profile([(0,.409),(.55,.383),(.95,.519),(1,.49)],t),.024)),v),(1,0,1))
-        m.panel("Paint",[face(y,z,d) for y,z,d in [(.927,.505,.03),(.977,.534,0),
-                          (1.007,.115,.087),(.887,.128,.071),(.923,.241,.044)]],(1,0,0))
-        m.panel("Paint",[(2.096,s*.977,.534),(2.173,s*1.007,.115),(2.096,s*.977,.115)],(0,s,0))
+        # The upper eyebrow overhangs a black projector housing.
+        def brow(t):
+            _,y,z = deck(2.24,t,s)
+            return face(abs(y),z-.014,.034)
+        ts = [0,.32,.57,.63,.704,.79,.866,.94,1]
+        m.surface("Paint",ts,[0,1],lambda t,v: Vector(deck(2.24,t,s)).lerp(
+                  Vector(brow(t)),v),(1,0,1))
+        for a,b in zip(ts,ts[1:]):
+            p,q = brow(a),brow(b)
+            def base(point):
+                y = abs(point[1])
+                return face(y,profile([(0,.399),(.547,.35),(.929,.483),(.977,.49)],y),.024)
+            m.panel("Black",[p,q,base(q),base(p)],(1,0,0))
+
+        for y,r in [(.697,.024),(.747,.013)]:
+            z = .427+(y-.697)*.36
+            def projector(a,t):
+                k,d = [(1.42,.033),(1.19,.047),(.87,.048),(.55,.049),(.05,.053)][t]
+                return face(y+r*k*cos(a),z+.53*r*k*sin(a),d)
+            for i,mat in enumerate(["Rim","Metal","Glass","Projector"]):
+                m.surface(mat,steps(0,2*pi,24)[:-1],[i,i+1],projector,(1,0,0),True,True)
+        rim = [(.474,.243),(.559,.353),(.917,.482)]
+        trim("Lens",rim,.052,.006)
+        # Separate white side marker ahead of the wheel.
+        side = [(2.157,s*.933,.489),(2.106,s*.982,.497),
+                (2.022,s*1.013,.522),(1.915,s*1.035,.558),(1.817,s*1.048,.593)]
+        m.surface("Black",range(len(side)),[-.019,.015],
+                  lambda i,d: (side[i][0],side[i][1],side[i][2]+d),(0,s,0))
+        m.tube("Projector",[(x,y+s*.004,z) for x,y,z in side[1:]],.005)
+        # Outer buttress kicks forward towards the floor.
+        corners = [(.925,.486,.034),(.975,.515,.008),(1.012,.103,.123),
+                   (.926,.103,.106),(.899,.216,.063)]
+        m.panel("Paint",[face(*p) for p in corners],(1,0,0))
+        m.panel("Paint",[face(*corners[1]),face(*corners[2]),(2.096,s*.977,.106),
+                         (2.096,s*.977,.526)],(0,s,0))
+        m.tube("Rim",[face(*p) for p in [corners[0],corners[4],corners[3]]],.007)
         m.panel("Carbon",[face(y,z,.023) for y,z in [(.546,.226),(.594,.221),(.847,.217),(.875,.231),(.843,.196),(.589,.194)]],(1,0,1))
         trim("Rim",[(.555,.224),(.806,.22),(.867,.23)],.029,.007)
         # Central opening sinks behind the gold lower lip.
         m.panel("Black",[face(y,z,-.107) for y,z in [(0,.432),(.588,.396),(.458,.178),(0,.178)]],(1,0,0))
-        for z in steps(.218,.369,8):
-            m.tube("Carbon",[face(y,z,-.084) for y in steps(0,.328+z*.55,9)],.005)
-        mouth = [(0,.41),(.31,.398),(.554,.379),(.439,.207),(0,.207)]
+        for z in steps(.218,.369,10):
+            m.tube("Black",[face(y,z,-.094) for y in steps(0,.328+z*.55,9)],.003)
+        mouth = [(0,.399),(.31,.38),(.545,.352),(.45,.207),(0,.207)]
         m.surface("Black",range(len(mouth)),[-.117,.027],lambda i,d: face(*mouth[i],d),(1,0,0),False)
-        trim("Paint",mouth,.039,.011)
+        trim("Paint",mouth[2:],.039,.008)
         m.panel("Carbon",[face(y,z,.028) for y,z in [(.063,.196),(.451,.196),(.566,.12),(.063,.115)]],(1,0,0))
         m.panel("Paint",[face(y,z,.027) for y,z in [(.427,.192),(.555,.38),(.499,.185),(.902,.137),(.92,.11),(.537,.103)]],(1,0,0))
         m.panel("Black",[face(y,z,-.112) for y,z in [(0,.207),(.11,.207),(.11,.1),(0,.1)]],(1,0,0))
         m.panel("Carbon",[face(.063,.196,.028),face(.063,.115,.028),
                           face(.063,.1,-.112),face(.063,.196,-.112)],(0,-s,0))
-        m.surface("Carbon",[.066,.262,.63,.894,1.024],[0,1],
-                  lambda y,t: (lerp(1.813,2.369-.14*y*y,t),s*y,.084+.015*y),(0,0,1))
-        m.tube("Carbon",[(2.369-.14*y*y,s*y,.084+.015*y) for y in steps(.066,1.024,14)],.017)
-        m.tube("Rim",[(2.366-.14*y*y,s*y,.101+.015*y) for y in steps(.066,1.024,14)],.004)
+        # Two rounded splitter blades with a stepped lower edge.
+        outline = [(.061,2.346),(.085,2.384),(.173,2.401),(.507,2.396),
+                   (.816,2.368),(.977,2.331),(1.039,2.276),(1.057,2.187)]
+        def blade(i,j):
+            y,x = outline[i]
+            offset,z = [(0,.064),(.006,.078),(0,.088),(-.019,.099),(-.042,.103)][j]
+            return x+offset,s*y,z+.012*y*y
+        for j,mat in enumerate(["Black","Rim","Carbon","Rim"]):
+            m.surface(mat,range(len(outline)),[j,j+1],blade,(1,0,1))
+        m.surface("Carbon",range(len(outline)),[0,1],
+                  lambda i,v: Vector(blade(i,4)).lerp(Vector((1.815,s*outline[i][0],.106)),v),(0,0,1))
+        m.panel("Carbon",[blade(0,j) for j in range(5)]+[(1.815,s*.061,.106),(1.815,s*.061,.064)],(0,-s,0))
 
 
 def rear(m):

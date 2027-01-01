@@ -82,7 +82,7 @@ scene.camera = bpy.context.object
 scene.camera.data.lens = 56
 scene.camera.data.clip_end = 2000
 scene.render.engine = 'CYCLES'
-scene.cycles.samples = 10
+scene.cycles.samples = 7
 scene.cycles.max_bounces = 4
 scene.cycles.use_denoising = True
 scene.render.resolution_x = 1440
@@ -94,6 +94,7 @@ scene.view_settings.view_transform = 'AgX'
 scene.view_settings.look = 'AgX - Medium High Contrast'
 
 for name, location in (
+    ("X2-detail.jpg", (5.63, -3.33, 1.724)),
     ("X2.jpg", (7.42, -4.49, 2.48)),
     ("X2-side.jpg", (.02, -9.12, 1.25)),
     ("X2-rear.jpg", (-7.39, 5.15, 2.58)),
@@ -102,6 +103,8 @@ for name, location in (
     ("X2-high.jpg", (5.83, -6.21, 3.95)),
 ):
     scene.camera.location = location
-    aim(scene.camera, (location[0]*.258 if location[1] == 0 else 0, 0, .517))
+    scene.view_settings.exposure = -1.15 if name == "X2-detail.jpg" else 0
+    target = (location[0]*.258 if location[1] == 0 else 0, 0, .517)
+    aim(scene.camera, (1.32, 0, .436) if name == "X2-detail.jpg" else target)
     scene.render.filepath = str(BASE / name)
     bpy.ops.render.render(write_still=True)
