@@ -1,18 +1,19 @@
-const {garageCars}=require('./public/game/vehicleData.js')
-const delta34=require('./public/game/delta34.js')
-const garageModels = new Set(garageCars.slice(4).map(([, , tune]) => '/game/' + tune.modelRef))
+const {garageCars}=require('./public/game/vehicles/vehicle-data.js')
+const delta34=require('./public/game/network/state-codec.js')
+const garageModels = new Set(garageCars.slice(4).map(([, , tune]) => '/game/models/' + tune.modelRef))
+const gameCode = /^\/game\/(?:[\w-]+\/){1,2}[\w.-]+\.(?:js|css)$/
 const http = require('node:http')
 const fs = require('node:fs')
 const {WebSocketServer} = require('ws')
-const createAccounts = require('./accounts.cjs')
-const createOrders = require('./orders/index.cjs')
+const createAccounts = require('./server/accounts/index.cjs')
+const createOrders = require('./server/orders/index.cjs')
 
 function createServer(accounts = createAccounts(), ordersOptions = {}){
   const server = http.createServer((req,res)=>{
     const path = req.url.split('?')[0]
     if(path.startsWith('/api/'))return accounts.route(req,res,path,disconnect)
     if(path==='/radijas.mp3'){
-      const mp3=__dirname+'/public/radijas.mp3'
+      const mp3=__dirname+'/public/game/sounds/radijas.mp3'
       return fs.stat(mp3,(err,stat)=>{
         if(err||!stat.isFile()||!stat.size)return res.writeHead(404).end()
         const size=stat.size, range=req.headers.range
@@ -50,16 +51,22 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       })
     }
     const file = path==='/' ? '/index.html' : path
-    const pnvz=/^\/game\/pnvz\/(?:map\/(?:index|r_-?\d+_\d+)|houses|shared|m_-?\d+_-?\d+)\.gz$/.test(file)
-    const mapTexture=/^\/game\/pnvz\/map\/[a-z]+\.(?:png|webp)$/.test(file)
-    if(file!=='/game/syncIntro.png'&&file!=='/game/syncIntro.mp3'&&!mapTexture&&!pnvz&&!/^\/game\/peds\/ped\d{2}_[mf]_[a-z]+\.glb$/.test(file) && file!=='/game/Kniaudiskiu75.glb' && !garageModels.has(file) && file!=='/data/panevezys_city.json' && file!=='/data/katedros-ortofoto.json' && file!=='/game/kurjeris.webmanifest' && file!=='/index.html' && !/^\/game\/(textures\/)?[\w.-]+\.(js|css|avif|wav)$/.test(file))
+    const pnvz=/^\/data\/pnvz\/(?:map\/(?:index|r_-?\d+_\d+)|houses|shared|m_-?\d+_-?\d+)\.gz$/.test(file)
+    const mapTexture=/^\/data\/pnvz\/map\/[a-z]+\.(?:png|webp)$/.test(file)
+    const pedestrian=/^\/game\/models\/pedestrians\/ped\d{2}_[mf]_[a-z]+\.glb$/.test(file)
+    const sound=/^\/game\/sounds\/[\w.-]+\.wav$/.test(file)||file==='/game/sounds/syncIntro.mp3'
+    const image=file==='/game/images/syncIntro.png'||file==='/game/images/radio.avif'
+    const standalone=['/game/models/Kniaudiskiu75.glb','/data/panevezys_city.json',
+      '/data/katedros-ortofoto.json','/game/kurjeris.webmanifest','/index.html'].includes(file)
+    if(!pnvz&&!mapTexture&&!pedestrian&&!sound&&!image&&!standalone&&!garageModels.has(file)&&!gameCode.test(file))
       return res.writeHead(404).end()
     const types={mp3:'audio/mpeg',png:'image/png',webp:'image/webp',glb:'model/gltf-binary',json:'application/json',webmanifest:'application/manifest+json',js:'text/javascript',html:'text/html',css:'text/css',avif:'image/avif',wav:'audio/wav'}
     if(file==='/index.html'){
       // Version local assets independently so deploying a HUD change keeps the map cached.
       return fs.readFile(__dirname+'/public/index.html','utf8',(err,html)=>{
         if(err)return res.writeHead(500).end()
-        const page=html.replace(/"((?:game\/)(?:textures\/)?[\w.-]+\.(?:js|css))(?:\?[^"]*)?"/g,(src,name)=>{
+        const page=html.replace(/"(game\/[^"?]+)(?:\?[^"]*)?"/g,(src,name)=>{
+          if(!gameCode.test('/'+name))return src
           const s=fs.statSync(__dirname+'/public/'+name,{throwIfNoEntry:false})
           return s?'"'+name+'?rev='+s.size+'-'+s.mtimeMs+'"':src
         })
@@ -112,7 +119,7 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       pendingUpgrades--
     }
   })
-  const world=require('./world29.cjs')(hub)
+  const world=require('./server/world/index.cjs')(hub)
   const orders=createOrders({hub,accounts,...ordersOptions})
   // Kiekvienai naujai administratoriaus komandai serveris prieš vykdymą turi
   // patikrinti DB, ar sesija galioja, paskyra neužblokuota ir is_admin = true.
@@ -137,7 +144,7 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
     }
     if(ws.readyState===1)ws.send(JSON.stringify({saved:ok}))
   }
-  const chase=require('./pursuit.cjs')(require('./build-roads.cjs'))
+  const chase=require('./server/police/pursuit.cjs')(require('./scripts/build-roads.cjs'))
   async function chaseAll(ws){
     const reply=status=>{if(ws.readyState===1)ws.send(JSON.stringify({chaseStatus:status}))}
     if(ws.adminPending)return reply('busy')
@@ -224,7 +231,7 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       ws.last=Date.now()
     })
   })
-  const collide=require("./contact.cjs")()
+  const collide=require("./server/physics/contact.cjs")()
   let simulate=true,chaseTime=Date.now()
   const timer=setInterval(()=>{
     const players=[]

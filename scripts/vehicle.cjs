@@ -2,13 +2,13 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const vm = require('node:vm')
-const {vehicleConfig, vehicleDefinitions, readWheelMarkers, checkWheelMarkers} = require('../public/game/vehicleData.js')
+const {vehicleConfig, vehicleDefinitions, readWheelMarkers, checkWheelMarkers} = require('../public/game/vehicles/vehicle-data.js')
 const game = path.resolve(__dirname, '../public/game')
-const physics = fs.readFileSync(path.join(game, 'physics.js'), 'utf8')
+const physics = fs.readFileSync(path.join(game, 'vehicles', 'physics.js'), 'utf8')
 
 function inspectModel(modelRef) {
-  if (!/^[\w-]+\.glb$/.test(modelRef)) throw Error('Expected a GLB filename under public/game')
-  const bytes = fs.readFileSync(path.join(game, modelRef))
+  if (!/^[\w-]+\.glb$/.test(modelRef)) throw Error('Expected a GLB filename under public/game/models')
+  const bytes = fs.readFileSync(path.join(game, 'models', modelRef))
   if (bytes.toString('ascii', 0, 4) !== 'glTF' || bytes.readUInt32LE(4) !== 2) throw Error('Invalid GLB')
   const doc = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)))
   const body = doc.nodes.find(n => n.name === 'Body')

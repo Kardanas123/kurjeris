@@ -62,7 +62,7 @@ main{transition:opacity 1s ease-in-out}
 </footer>
 </main>
 <button type="button" id="hint" hidden>Spustelėk, kad įjungtum muziką</button>
-<audio id="music" autoplay loop preload="auto" src="game/syncIntro.mp3"></audio>
+<audio id="music" autoplay loop preload="auto" src="game/sounds/syncIntro.mp3"></audio>
 </div>
 </template>
 <script>
@@ -71,7 +71,7 @@ main{transition:opacity 1s ease-in-out}
  const template=document.getElementById('syncTemplate')
  root.append(template.content);template.remove()
  const $=id=>root.getElementById(id),screen=root.querySelector('.screen')
- const music=$('music'),hint=$('hint'),fx=new Audio('game/syncIntro.wav')
+ const music=$('music'),hint=$('hint'),fx=new Audio('game/sounds/syncIntro.wav')
  const studio=$('studio'),ctx=studio.getContext('2d'),logo=new Image()
  const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
  let finished=false,muted=false,failed='',count=0,ready=false,introDone=false
@@ -173,7 +173,7 @@ main{transition:opacity 1s ease-in-out}
    for(const tag of tags){
      const name=tag.dataset.src.split('?')[0].split('/').pop()
      const stage=count<7?1:count<23?2:3
-     const label=({'city.js':'Atsiunčiamas miesto planas','map.js':'Ruošiami miesto kvartalai','streets.js':'Sudaromas gatvių tinklas','materials.js':'Ruošiamos dangų tekstūros','roads.js':'Įkeliami kelių duomenys','traffic.js':'Ruošiamas eismas'})[name]
+     const label=({'city-layout.js':'Atsiunčiamas miesto planas','map.js':'Ruošiami miesto kvartalai','streets.js':'Sudaromas gatvių tinklas','materials.js':'Ruošiamos dangų tekstūros','road-layout.js':'Įkeliami kelių duomenys','traffic.js':'Ruošiamas eismas'})[name]
      status(stage,(label||['','Tikrinami žaidimo failai','Įkeliami miesto ištekliai','Ruošiamas žaidimas'][stage])+'…',count/total*84)
      await pause()
      await loadScript(tag)
@@ -211,7 +211,7 @@ main{transition:opacity 1s ease-in-out}
    observer.observe(button,{attributes:true,attributeFilter:['disabled']});done()
  }
  async function intro(){
-   logo.src='game/syncIntro.png'
+   logo.src='game/images/syncIntro.png'
    try{await Promise.race([logo.decode(),new Promise((_,reject)=>setTimeout(reject,4500))])}
    catch{screen.classList.remove('intro');introDone=true;introShown();finish();return}
    if(failed)return
@@ -251,8 +251,8 @@ main{transition:opacity 1s ease-in-out}
  },{once:true})
 })()
 </script>
-<link rel="stylesheet" href="game/style.css">
-<link rel="stylesheet" href="game/join.css?v=accounts">
+<link rel="stylesheet" href="game/ui/style.css">
+<link rel="stylesheet" href="game/ui/login/join.css?v=accounts">
 <section id="gate">
  <form id="joinForm">
   <small>LT / MULTIPLAYER</small><h1>PANEVĖŽYS</h1>
@@ -271,60 +271,60 @@ main{transition:opacity 1s ease-in-out}
  <div class="speed15"><b id="speed15">0</b><strong id="gear331">P</strong><span>KM/H</span><i><em id="bar331"></em></i><span id="dash"></span></div>
  <div class="hints15">WASD　·　Tarpas – rankinis　·　P – telefonas · M – žemėlapis · F – grįžti · Q/E – posūkiai · R – radijas</div><div id="factor"></div></div><aside><small>LT &nbsp; / &nbsp; MIESTO PLANAS</small><h1>Panevėžys</h1><input type="search" list="streets" placeholder="Rasti gatvę…" id="search"><datalist id="streets"></datalist><div id="msg"></div><button id="center">Centras</button> <button id="all">Visas miestas</button><button id="takeTour">Laisvės aikštė · 3D ↗</button><button id="square8">Laisvės a.</button> <button id="bridge8">Tiltas</button><div style="height:5px"></div><button id="yards">Kiemai</button> <button id="ort">Ortofoto ↗</button><div id="spot" style="margin-top:8px">Aukštis po žymekliu</div><button id="drive">Vairuoti</button><hr><button id="measure">Matuoti</button> <button id="save">↓ PNG</button></aside>
 <nav><button id="plus">+</button><button id="minus">−</button><button id="home" title="Visas miestas">⌂</button></nav><div id="info"></div><div id="scale"></div><details id="mapCredits43" hidden style="grid-column:1/-1;font-size:12px;line-height:1.55;overflow-wrap:anywhere"><summary style="cursor:pointer">Žemėlapio šaltiniai</summary><details><summary>Copernicus DEM 30 m</summary>Produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Išlygintas paviršiaus modelis. Aukščiai ir nuolydžiai apytiksliai.</details> · TIIIS · HNIT-BALTIC / ORT10LT © NŽT, SSVA · Tekstūros · <a href="https://polyhaven.com/">Poly Haven</a> + procedūrinės &nbsp; / &nbsp; © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · ODbL · <a href="https://download.geofabrik.de/europe/lithuania.html">Geofabrik</a> · Regionų ribos pagal <a href="https://www.panevezys.lt/download/46383/seniunaitijoszemelapis.pdf">Panevėžio miesto savivaldybės seniūnaitijų žemėlapį</a></details>
-<script type="application/x-sync" data-src="game/three.min.js"></script>
-<script type="application/x-sync" data-optional data-src="game/carBatches.js"></script>
-<script type="application/x-sync" data-src="game/city.js"></script>
-<script type="application/x-sync" data-src="game/height.js"></script>
-<script type="application/x-sync" data-src="game/roads.js"></script>
+<script type="application/x-sync" data-src="game/vendor/three.min.js"></script>
+<script type="application/x-sync" data-optional data-src="game/vehicles/car-batches.js"></script>
+<script type="application/x-sync" data-src="game/data/city-layout.js"></script>
+<script type="application/x-sync" data-src="game/data/terrain-heights.js"></script>
+<script type="application/x-sync" data-src="game/data/road-layout.js"></script>
 
-<script type="application/x-sync" data-src="game/priusData.js"></script>
+<script type="application/x-sync" data-src="game/data/prius-data.js"></script>
 
-<script type="application/x-sync" data-src="game/map.js?v=regions"></script>
+<script type="application/x-sync" data-src="game/ui/map/map.js?v=regions"></script>
 
-<script type="application/x-sync" data-src="game/TerrainBuilder.js"></script>
-<script type="application/x-sync" data-src="game/RoadsBuilder.js"></script>
-<script type="application/x-sync" data-src="game/pnvzIndex.js"></script>
-<script type="application/x-sync" data-src="game/pnvzHouses.js"></script>
-<script type="application/x-sync" data-src="game/pnvz.js"></script>
-<script type="application/x-sync" data-src="game/cityLight.js"></script>
-<script type="application/x-sync" data-src="game/pnvzCity.js"></script>
-<script type="application/x-sync" data-src="game/BuildingsBuilder.js?v=pnvz1"></script>
-<script type="application/x-sync" data-src="game/ParkingBuilder.js"></script>
-<script type="application/x-sync" data-src="game/surveyData.js"></script>
-<script type="application/x-sync" data-src="game/residential56.js"></script>
+<script type="application/x-sync" data-src="game/city/terrain-builder.js"></script>
+<script type="application/x-sync" data-src="game/city/roads-builder.js"></script>
+<script type="application/x-sync" data-src="game/city/building-index.js"></script>
+<script type="application/x-sync" data-src="game/city/house-models.js"></script>
+<script type="application/x-sync" data-src="game/city/building-models.js"></script>
+<script type="application/x-sync" data-src="game/environment/city-light.js"></script>
+<script type="application/x-sync" data-src="game/city/city-streaming.js"></script>
+<script type="application/x-sync" data-src="game/city/buildings-builder.js?v=pnvz1"></script>
+<script type="application/x-sync" data-src="game/city/parking-builder.js"></script>
+<script type="application/x-sync" data-src="game/data/road-survey.js"></script>
+<script type="application/x-sync" data-src="game/data/residential-layout.js"></script>
 <script type="application/x-sync" data-src="game/textures/photos.js"></script>
-<script type="application/x-sync" data-src="game/landscape.js"></script>
-<script type="application/x-sync" data-src="game/roadLots.js"></script>
-<script type="application/x-sync" data-src="game/materials.js"></script>
-<script type="application/x-sync" data-src="game/bays334.js"></script>
-<script type="application/x-sync" data-src="game/streets.js?v=city56"></script>
+<script type="application/x-sync" data-src="game/city/landscape.js"></script>
+<script type="application/x-sync" data-src="game/city/road-lots.js"></script>
+<script type="application/x-sync" data-src="game/city/materials.js"></script>
+<script type="application/x-sync" data-src="game/data/parking-bays.js"></script>
+<script type="application/x-sync" data-src="game/city/streets.js?v=city56"></script>
 
-<script type="application/x-sync" data-src="game/glass301.js?v=302"></script><script type="application/x-sync" data-src="game/tilt.js?v=mobile1"></script><script type="application/x-sync" data-src="game/vehicleData.js"></script><script type="application/x-sync" data-src="game/physics.js?v=handling59"></script>
+<script type="application/x-sync" data-src="game/effects/glass.js?v=302"></script><script type="application/x-sync" data-src="game/controls/tilt.js?v=mobile1"></script><script type="application/x-sync" data-src="game/vehicles/vehicle-data.js"></script><script type="application/x-sync" data-src="game/vehicles/physics.js?v=handling59"></script>
 
-<script type="application/x-sync" data-src="game/square.js?v=city56"></script>
-<script type="application/x-sync" data-src="game/weather.js?v=city56"></script>
-<script type="application/x-sync" data-src="game/view295.js?v=cam2"></script><script type="application/x-sync" data-src="game/plan295.js"></script>
-<script type="application/x-sync" data-src="game/camera.js?v=295"></script>
-<script type="application/x-sync" data-src="game/streaming.js?v=340"></script>
-<script type="application/x-sync" data-src="game/visual36.js?v=cam2"></script><script type="application/x-sync" data-src="game/effects.js?v=337"></script><script type="application/x-sync" data-src="game/fleet.js"></script><script type="application/x-sync" data-src="game/lanes.js?v=330a"></script><script type="application/x-sync" data-src="game/pedestriansGLB.js"></script><script type="application/x-sync" data-src="game/roadside.js?v=pedGLB2"></script><script type="application/x-sync" data-src="game/motors.js"></script><script type="application/x-sync" data-src="game/vetra.js?v=spatial2"></script><script type="application/x-sync" data-src="game/silas.js?v=handling59"></script><script type="application/x-sync" data-src="game/driveAudio.js?v=spatial2"></script><script type="application/x-sync" data-src="game/falls299.js?v=303"></script><script type="application/x-sync" data-src="game/vehicles303.js"></script><script type="application/x-sync" data-src="game/fleet303.js"></script><script type="application/x-sync" data-src="game/sidewalk.js?v=pedGLB2"></script><script type="application/x-sync" data-src="game/kit301.js"></script><script type="application/x-sync" data-src="game/response297.js?v=handling57"></script><script type="application/x-sync" data-src="game/moving.js?v=spatial2"></script><script type="application/x-sync" data-src="game/phases56.js"></script><script type="application/x-sync" data-src="game/traffic.js?v=city56"></script><script type="application/x-sync" data-src="game/dashboard.js?v=mobile1"></script><script type="application/x-sync" data-src="game/hybrid29.js"></script><script type="application/x-sync" data-src="game/sync29.js?v=340"></script>
-<script type="application/x-sync" data-src="game/delta34.js?v=340"></script><script type="application/x-sync" data-src="game/pursuit.js"></script><script type="application/x-sync" data-src="game/network.js?v=garageVetra1"></script>
-<link rel="stylesheet" href="game/city331.css?v=mobile1"><script type="application/x-sync" data-src="game/audiData331.js"></script><script type="application/x-sync" data-src="game/audi331.js"></script><script type="application/x-sync" data-src="game/city331.js?v=340"></script><script type="application/x-sync" data-src="game/garage33.js?v=handling59"></script><script type="application/x-sync" data-src="game/engine.js?v=city56"></script>
-<script type="application/x-sync" data-src="game/join.js?v=334"></script>
-<script type="application/x-sync" data-src="game/touch.js?v=mobile1"></script>
-<link rel="stylesheet" href="game/panels29.css?v=mobile1">
-<link rel="stylesheet" href="game/hud296.css?v=mobile1">
-<script type="application/x-sync" data-optional data-src="game/map-regions-data.js"></script>
-<script type="application/x-sync" data-optional data-src="game/map-regions.js"></script>
-<script type="application/x-sync" data-src="game/map296.js?v=regions75"></script>
-<script type="application/x-sync" data-src="game/panels29.js?v=garageVetra1"></script>
-<script type="application/x-sync" data-src="game/metrics297.js?v=331"></script>
-<script type="application/x-sync" data-src="game/hud296.js?v=mobile1"></script>
-<link rel="stylesheet" href="game/orders335.css?v=mobile1">
-<script type="application/x-sync" data-src="game/phone.js?v=mobile2"></script>
-<script type="application/x-sync" data-src="game/navigation.js"></script>
-<script type="application/x-sync" data-src="game/orders335.js?v=mobile1"></script>
-<script type="application/x-sync" data-src="game/phoneApps.js?v=garageVetra1"></script>
-<link rel="stylesheet" href="game/status35.css?v=mobile1">
-<link rel="stylesheet" href="game/phone.css?v=mobile2">
+<script type="application/x-sync" data-src="game/city/square.js?v=city56"></script>
+<script type="application/x-sync" data-src="game/environment/weather.js?v=city56"></script>
+<script type="application/x-sync" data-src="game/camera/vehicle-view.js?v=cam2"></script><script type="application/x-sync" data-src="game/camera/map-view.js"></script>
+<script type="application/x-sync" data-src="game/camera/camera.js?v=295"></script>
+<script type="application/x-sync" data-src="game/core/streaming.js?v=340"></script>
+<script type="application/x-sync" data-src="game/effects/post-processing.js?v=cam2"></script><script type="application/x-sync" data-src="game/effects/effects.js?v=337"></script><script type="application/x-sync" data-src="game/data/fleet-data.js"></script><script type="application/x-sync" data-src="game/traffic/lanes.js?v=330a"></script><script type="application/x-sync" data-src="game/pedestrians/bundled-models.js"></script><script type="application/x-sync" data-src="game/pedestrians/roadside.js?v=pedGLB2"></script><script type="application/x-sync" data-src="game/data/engine-sound-data.js"></script><script type="application/x-sync" data-src="game/audio/vetra.js?v=spatial2"></script><script type="application/x-sync" data-src="game/audio/silas.js?v=handling59"></script><script type="application/x-sync" data-src="game/audio/drive-audio.js?v=spatial2"></script><script type="application/x-sync" data-src="game/effects/debris.js?v=303"></script><script type="application/x-sync" data-src="game/data/traffic-vehicle-data.js"></script><script type="application/x-sync" data-src="game/vehicles/traffic-models.js"></script><script type="application/x-sync" data-src="game/pedestrians/sidewalk.js?v=pedGLB2"></script><script type="application/x-sync" data-src="game/data/service-vehicle-data.js"></script><script type="application/x-sync" data-src="game/emergency/response.js?v=handling57"></script><script type="application/x-sync" data-src="game/traffic/moving.js?v=spatial2"></script><script type="application/x-sync" data-src="game/traffic/signal-phases.js"></script><script type="application/x-sync" data-src="game/traffic/traffic.js?v=city56"></script><script type="application/x-sync" data-src="game/ui/hud/dashboard.js?v=mobile1"></script><script type="application/x-sync" data-src="game/vehicles/hybrid.js"></script><script type="application/x-sync" data-src="game/network/world-sync.js?v=340"></script>
+<script type="application/x-sync" data-src="game/network/state-codec.js?v=340"></script><script type="application/x-sync" data-src="game/police/pursuit.js"></script><script type="application/x-sync" data-src="game/network/network.js?v=garageVetra1"></script>
+<link rel="stylesheet" href="game/ui/city-status.css?v=mobile1"><script type="application/x-sync" data-src="game/data/audi-data.js"></script><script type="application/x-sync" data-src="game/vehicles/audi.js"></script><script type="application/x-sync" data-src="game/city/street-scene.js?v=340"></script><script type="application/x-sync" data-src="game/vehicles/garage.js?v=handling59"></script><script type="application/x-sync" data-src="game/core/engine.js?v=city56"></script>
+<script type="application/x-sync" data-src="game/ui/login/join.js?v=334"></script>
+<script type="application/x-sync" data-src="game/controls/touch.js?v=mobile1"></script>
+<link rel="stylesheet" href="game/ui/panels.css?v=mobile1">
+<link rel="stylesheet" href="game/ui/hud/hud.css?v=mobile1">
+<script type="application/x-sync" data-optional data-src="game/ui/map/map-regions-data.js"></script>
+<script type="application/x-sync" data-optional data-src="game/ui/map/map-regions.js"></script>
+<script type="application/x-sync" data-src="game/ui/map/minimap.js?v=regions75"></script>
+<script type="application/x-sync" data-src="game/ui/panels.js?v=garageVetra1"></script>
+<script type="application/x-sync" data-src="game/ui/hud/metrics.js?v=331"></script>
+<script type="application/x-sync" data-src="game/ui/hud/hud.js?v=mobile1"></script>
+<link rel="stylesheet" href="game/orders/orders.css?v=mobile1">
+<script type="application/x-sync" data-src="game/ui/phone/phone.js?v=mobile2"></script>
+<script type="application/x-sync" data-src="game/orders/navigation.js"></script>
+<script type="application/x-sync" data-src="game/orders/orders.js?v=mobile1"></script>
+<script type="application/x-sync" data-src="game/ui/phone/phone-apps.js?v=garageVetra1"></script>
+<link rel="stylesheet" href="game/ui/hud/status.css?v=mobile1">
+<link rel="stylesheet" href="game/ui/phone/phone.css?v=mobile2">
 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="position:fixed;bottom:2px;left:8px;z-index:6;font:10px sans-serif;color:white;background:#16243199">© OpenStreetMap contributors</a>
 </html>

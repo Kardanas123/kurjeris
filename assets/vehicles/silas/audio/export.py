@@ -12,7 +12,7 @@ so the timbre slides the way it does in the pull instead of a single sample
 being re-pitched across the whole range.
 
 Each output file is named after its measured firing rpm and those numbers
-make up `silasSampleRpm` in public/game/silas.js; the script prints both
+make up `silasSampleRpm` in public/game/audio/silas.js; the script prints both
 lists at the end so they can be pasted back.
 
 Sources are 32 kHz mono PCM from aq22honb18c.awc (see README.md); the game
@@ -29,7 +29,7 @@ from scipy.signal import butter, sosfiltfilt, correlate, resample_poly
 
 here = Path(__file__).resolve().parent
 sources = here/'b18c'
-out = Path(sys.argv[1]) if len(sys.argv) > 1 else here.parents[3]/'public'/'game'
+out = Path(sys.argv[1]) if len(sys.argv) > 1 else here.parents[3]/'public'/'game'/'sounds'
 out.mkdir(parents=True, exist_ok=True)
 rate = 48000
 SRC_RATE = 32000

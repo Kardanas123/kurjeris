@@ -31,7 +31,7 @@ for area in bpy.context.screen.areas:
 bpy.context.preferences.filepaths.save_version = 0
 bpy.ops.wm.save_as_mainfile(filepath=str(BASE / "Silas.blend"), compress=True)
 
-glb = BASE.parents[2] / "public" / "game" / "Silas.glb"
+glb = BASE.parents[2] / "public" / "game" / "models" / "Silas.glb"
 export_game.export(root, glb, finish_name="Šilas R / Finish")
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(glb))

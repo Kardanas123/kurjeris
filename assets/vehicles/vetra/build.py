@@ -26,7 +26,7 @@ for area in bpy.context.screen.areas:
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str(base/'Vetra.blend'),compress=True)
 import export_game
-game_model=base.parents[2]/'public/game/Vetra.glb'
+game_model=base.parents[2]/'public/game/models/Vetra.glb'
 export_game.export(root,game_model)
 # Render the actual game asset after reimporting, outside the editable scene.
 bpy.ops.wm.read_factory_settings(use_empty=True)

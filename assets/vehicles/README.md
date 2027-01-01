@@ -7,7 +7,7 @@
 | Vėtra GT | [Modelis, eksportas ir garsas](vetra/README.md) |
 | Šilas R | [Modelis ir eksportas](silas/README.md) · [Garso šaltiniai ir eksportas](silas/audio/README.md) |
 
-Žaidimas įkelia eksportuotus GLB ir WAV failus iš `public/game/`. Žaidimo automobilių parametrai skaitomi iš [vehicleData.js](../../public/game/vehicleData.js), o važiavimą skaičiuoja [physics.js](../../public/game/physics.js).
+Žaidimas įkelia eksportuotus GLB failus iš `public/game/models/`, o WAV įkelia iš `public/game/sounds/`. Žaidimo automobilių parametrai skaitomi iš [vehicle-data.js](../../public/game/vehicles/vehicle-data.js), o važiavimą skaičiuoja [physics.js](../../public/game/vehicles/physics.js).
 
 ## Ką pateikti AI
 
@@ -16,7 +16,7 @@ Pateik žaidimui eksportuotą GLB, pavadinimą, klasę, masę kilogramais, gali�
 | Laukas | Reikšmė |
 | --- | --- |
 | `id`, `name`, `description` | Unikalus ID, rodomas pavadinimas ir trumpas aprašas. Praleidus paskutinius du naudojami ID ir klasė. |
-| `modelRef` | GLB failo vardas kataloge `public/game/`. Pirmi keturi seni modeliai turi vidines `builtin:` nuorodas. |
+| `modelRef` | GLB failo vardas kataloge `public/game/models/`. Pirmi keturi seni modeliai turi vidines `builtin:` nuorodas. |
 | `class` | `compact`, `sedan`, `sports`, `muscle`, `drift`, `SUV`, `van` arba `truck`. |
 | `massKg`, `powerKW`, `drivetrain` | Teigiama masė, galia nuo nulio, `FWD`, `RWD` arba `AWD`. |
 | `lengthM`, `widthM`, `wheelbaseM`, `trackWidthM`, `wheelRadiusM` | Kėbulo ilgis ir plotis be veidrodėlių naudojami inercijai bei kliūčių patikrai. Ratų geometriją galima nuskaityti iš GLB. |
@@ -49,12 +49,12 @@ Pavyzdys naudoja esamą „Vėtros“ failą bandymui. Išsaugok kaip `/tmp/auto
 1. Naudok projekto GLB eksporto formatą su viena medžiaga, įterptomis tekstūromis, `Body` ir `Wheel_FL/FR/RL/RR`. Vienetas – metras, priekis +X, aukštis +Y. Žymekliai yra ratų stebulių centruose. [Eksportas](vetra/export_game.py)
 2. Iš projekto šaknies vykdyk `node scripts/vehicle.cjs /tmp/auto.json > /tmp/auto-result.json`. Rezultate yra papildytas aprašas `definition`, patikrinta konfigūracija `config` ir matavimai `result`. Leistinas ratų geometrijos skirtumas yra 2 cm. Jei patikra sustoja dėl neatitikimo, sutikrink modelio mastelį ir duomenis.
 3. Peržiūrėk `config.provenance`. `input` reiškia pateiktą reikšmę, `preset` – prielaidą pagal šabloną, `derived` – skaičiavimo rezultatą, `override` – ranka pasirinkto derinimo prioritetą. Pakartotiniam skaičiavimui naudok `definition` su išsaugotais `overrides`. Ištrynus konkrečią išimtį vėl įsigalioja pateikta arba numatytoji reikšmė.
-4. Įrašyk rezultato `definition` į **`vehicleDefinitions` sąrašo galą**. Indeksas yra tinklo ID. Serveris ir naršyklė skaito tą patį sąrašą. Paleisk serverį iš naujo ir atnaujink naršyklę. Telefono garažas automatiškai prideda naują GLB. Individualiam variklio garsui reikia atskiro garso paruošimo. [Automobilių sąrašas](../../public/game/vehicleData.js)
+4. Įrašyk rezultato `definition` į **`vehicleDefinitions` sąrašo galą**. Indeksas yra tinklo ID. Serveris ir naršyklė skaito tą patį sąrašą. Paleisk serverį iš naujo ir atnaujink naršyklę. Telefono garažas automatiškai prideda naują GLB. Individualiam variklio garsui reikia atskiro garso paruošimo. [Automobilių sąrašas](../../public/game/vehicles/vehicle-data.js)
 5. Vykdyk `node scripts/vehicle.cjs` ir `npm test`. Žaidime atverk `/?physics=1`. Geltonas taškas žymi masės centrą, žalios linijos – ašių jėgas. Stebėk dangą, apkrovas ir kiek procentų prieinamo sukibimo išnaudota.
 
 ## Kaip veikia fizika
 
-- Visi žaidėjo automobiliai naudoja tą patį 120 Hz žingsnį. Koordinatės pritaikytos projekto krypčiai, teigiamas posūkis į dešinę. Vidiniai matavimo vienetai yra m, s, kg, W, N, Nm ir radianai. Versija 1 apima schemą, šablonus ir skaičiavimo taisykles. Keičiant numatytąsias reikšmes reikia išsaugoti ankstesnės versijos profilį. [Fizika](../../public/game/physics.js)
+- Visi žaidėjo automobiliai naudoja tą patį 120 Hz žingsnį. Koordinatės pritaikytos projekto krypčiai, teigiamas posūkis į dešinę. Vidiniai matavimo vienetai yra m, s, kg, W, N, Nm ir radianai. Versija 1 apima schemą, šablonus ir skaičiavimo taisykles. Keičiant numatytąsias reikšmes reikia išsaugoti ankstesnės versijos profilį. [Fizika](../../public/game/vehicles/physics.js)
 - Kai pavarų sąrašo nėra, trauką riboja starto jėga ir galia, padalyta iš greičio. „Vėtros“ penkios garso pavaros veikia atskirai. Kai pateiktos pavaros, kaip „Šilui“, jėgą lemia momentas, perdavimas, naudingumo koeficientas ir rato spindulys. Greičio ribotuvas palaipsniui mažina trauką. Įsibėgėjimo laikas yra bandymo rezultatas.
 - Statinė priekinė apkrova lygi masei, padaugintai iš 9,81 ir priekinės svorio dalies. Greitėjant į galą persiskirsto apkrova `masė × filtruotas pagreitis × masės centro aukštis / ratų bazė`. Kiekvienoje ašyje išilginės ir šoninės jėgų vektoriaus ilgį riboja apkrova, padangos ir danga. Žaidimo sukibimo daugiklis 1,65 padeda išlaikyti trumpą stabdymo kelią mieste.
 - Danga vertinama atskirai po ašimis. Miesto žemėlapis skiria kelią ir gruntą, orai keičia kelio šlapumą. Gruntui taikomas žolės profilis su mažesniu sukibimu ir didesniu riedėjimo pasipriešinimu. Galimą pasiekti greitį lemia automobilio trauka, pasipriešinimas ir jo greičio ribotuvas. Žvyro ir ledo profilius galima perduoti bandymuose. Modelis plokštuminis su nuolydžio įtaka. Ratų prasisukimas yra įvertis. Diferencialas, pakaba ir ratų kampinė inercija atskirai nesimuliuojami.
@@ -96,9 +96,9 @@ Simuliacijos rezultatai iš `8f7b1d5` ant lygaus sauso asfalto. Šoninį poslink
 
 ## Kur ieškoti kode
 
-- Garažo pasirinkimas ir ratų animacija. [garage33.js](../../public/game/garage33.js)
-- Dangos sukibimas, vairas, stabdymas ir kliūčių patikra. [physics.js](../../public/game/physics.js)
-- „Vėtros“ garso pavaros ir sūkiai. [vetra.js](../../public/game/vetra.js)
-- „Šilo“ garsas. [silas.js](../../public/game/silas.js)
-- Padangų dūmai, ratų riedėjimas ir animacija. [response297.js](../../public/game/response297.js), [engine.js](../../public/game/engine.js)
-- Skydelis ir variklio garso parinkimas. [city331.js](../../public/game/city331.js), [driveAudio.js](../../public/game/driveAudio.js)
+- Garažo pasirinkimas ir ratų animacija. [garage.js](../../public/game/vehicles/garage.js)
+- Dangos sukibimas, vairas, stabdymas ir kliūčių patikra. [physics.js](../../public/game/vehicles/physics.js)
+- „Vėtros“ garso pavaros ir sūkiai. [vetra.js](../../public/game/audio/vetra.js)
+- „Šilo“ garsas. [silas.js](../../public/game/audio/silas.js)
+- Padangų dūmai, ratų riedėjimas ir animacija. [response.js](../../public/game/emergency/response.js), [engine.js](../../public/game/core/engine.js)
+- Skydelis ir variklio garso parinkimas. [street-scene.js](../../public/game/city/street-scene.js), [drive-audio.js](../../public/game/audio/drive-audio.js)

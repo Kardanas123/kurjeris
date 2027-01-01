@@ -1,0 +1,21 @@
+# Kurjeris
+
+Daugelio žaidėjų vairavimo žaidimas Panevėžyje. Naršyklės klientas atvaizduoja miestą ir skaičiuoja vairavimą. „Node.js“ serveris tvarko paskyras, užsakymus, NPC eismą ir bendrą žaidimo būseną.
+
+## Paleidimas ir testai
+
+1. Įdiek priklausomybes su `npm ci`. Projektas palaiko „Node.js“ 20 ar naujesnę versiją. Patikrinta su 22 versija.
+2. Vietinei duomenų bazei pritaikyk `sql/` migracijas eilės tvarka. `.env.example` išvardyti serverio nustatymai. Vietiniam paleidimui naudok `PUBLIC_ORIGIN=http://127.0.0.1:8787`.
+3. Paleisk `npm start` su nustatytais aplinkos kintamaisiais ir atverk [vietinį žaidimą](http://127.0.0.1:8787).
+4. Vykdyk `npm test`. Integraciniai testai naudoja laikiną „PGlite“ duomenų bazę ir atidaro vietinį HTTP prievadą.
+
+## Kur pradėti
+
+| Užduotis | Dokumentacija |
+| --- | --- |
+| Rasti sistemos kodą ir testus | [AGENTS.md](AGENTS.md) |
+| Suprasti kliento ir serverio veikimą | [Architektūra](docs/architecture.md) |
+| Pridėti automobilį ar keisti jo valdymą | [Automobilių kūrimas](assets/vehicles/README.md) |
+| Keisti pastatus, kelius ar duomenis | [Miesto duomenys](docs/city-data.md) |
+| Keisti mobiliojo žaidimo sąsają | [Mobiliosios sąsajos planas](docs/mobile/README.md) |
+| Patikrinti diegimo sąlygas | [Diegimas](docs/deployment.md) |

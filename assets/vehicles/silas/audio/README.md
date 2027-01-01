@@ -2,7 +2,7 @@
 
 `Silas-940.wav` … `Silas-7190.wav` ir `Silas-pop.wav` – „Šilo R“ (Honda B18C Type R) variklio garsas, pagamintas iš FiveM modifikacijos **„Honda B18C Type R I4 Engine Sound by Aquaphobic v1.0“** (`aq22honb18c`). Modifikacijos `dlc.rpf` išskleistas, `aq22honb18c.awc` srautai (32 kHz mono PCM) išsaugoti `b18c/` kataloge, o `sounds.dat54.rel` ir `game.dat151.rel` duomenys panaudoti nustatant, kurie srautai ką reiškia.
 
-Variklio garsas sudarytas iš **kelių atskaitos kilpų** (po vieną kiekvienam sūkių ruožui). Failų vardai – išmatuoti kilpos degimo dažniai (`rpm = 30·f0`), jie patys sudaro `silasSampleRpm` masyvą `public/game/silas.js`.
+Variklio garsas sudarytas iš **kelių atskaitos kilpų** (po vieną kiekvienam sūkių ruožui). Failų vardai – išmatuoti kilpos degimo dažniai (`rpm = 30·f0`), jie patys sudaro `silasSampleRpm` masyvą `public/game/audio/silas.js`.
 
 ## Šaltiniai (`b18c/`)
 
@@ -44,12 +44,12 @@ Modo `sounds.dat54.rel` variklį aprašo kaip granuliarinę sintezę: `GranularS
 
 ## Atkūrimas
 
-Reikia Python 3 su `numpy` ir `scipy`. Paleidus šiame aplanke, perrašomi `public/game/Silas-*.wav` failai:
+Reikia Python 3 su `numpy` ir `scipy`. Paleidus šiame aplanke, perrašomi `public/game/sounds/Silas-*.wav` failai:
 
 ```sh
 python3 export.py
 ```
 
-Norint įrašyti kitur, pirmu argumentu galima nurodyti katalogą: `python3 export.py /tmp/out`. Pabaigoje atspausdintos `silasSamples` ir `silasSampleRpm` eilutės įklijuojamos į `public/game/silas.js`, jei pasikeitė išmatuoti dažniai.
+Norint įrašyti kitur, pirmu argumentu galima nurodyti katalogą: `python3 export.py /tmp/out`. Pabaigoje atspausdintos `silasSamples` ir `silasSampleRpm` eilutės įklijuojamos į `public/game/audio/silas.js`, jei pasikeitė išmatuoti dažniai.
 
 Šaltiniai paimti iš Aquaphobic modifikacijos (Forza Horizon 5 ir GRID 2 garso įrašai), skirta tik asmeniniam projektui.

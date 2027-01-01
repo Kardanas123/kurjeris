@@ -2,11 +2,9 @@
 
 Bandymo plotas apima 240 × 240 m prie J. Tilvyčio, J. Zikaro ir Vaižganto gatvių. Vietinis „OpenCV“ skriptas iš ORT10LT iškarpos išskiria žalių plotų ir galimos kietos dangos kontūrus. Atsisiuntimui naudojama [Geoportalo ORT10LT 2024–2026 peržiūros paslauga](https://www.geoportal.lt/mapproxy/nzt_ort10lt_2024_2026/MapServer). Šaltinis © NŽT, SSVA.
 
-## Bandymas žaidime
+## Bandymo duomenys
 
-Atverk žaidimą įprastu adresu ir nuvažiuok į J. Tilvyčio, J. Zikaro ir Vaižganto gatvių aplinką. Katedros dangų sluoksnis įkeliamas automatiškai. Bandymo kontūrai jau įtraukti į `public/data/katedros-ortofoto.json`. Kontūrai piešiami ant 60 m reljefo segmentų po gatvėmis ir OSM aikštelėmis. Važiavimo logika, navigacija ir kolizijos remiasi esamais duomenimis.
-
-Galimos kietos dangos kontūrai keičia pagrindo atspalvį. Tikrindamas J. Tilvyčio ir Krekenavos g. sankryžą atkreipk dėmesį į takus ir plotus prie pastatų, kur vaizdo filtras gali supainioti taką, žvyrą ir sausą žolę.
+Bandymo kontūrai saugomi `public/data/katedros-ortofoto.json`. Serveris juos pateikia adresu `/data/katedros-ortofoto.json`. Dabartinis žaidimo klientas šio sluoksnio neįkelia.
 
 ## Pakartotinis generavimas
 

@@ -10,3 +10,4 @@ node_modules/
 unzip/
 
 .ortofoto/
+/tools/city/autoservisas-data.js
