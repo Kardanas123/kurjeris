@@ -6,6 +6,7 @@
 | --- | --- |
 | Vėtra GT | [Modelis, eksportas ir garsas](vetra/README.md) |
 | Šilas R | [Modelis ir eksportas](silas/README.md) · [Garso šaltiniai ir eksportas](silas/audio/README.md) |
+| X2 | [Išorės modelis ir „Blender“ įskiepis](x2/README.md) |
 
 Žaidimas įkelia eksportuotus GLB failus iš `public/game/models/`, o WAV įkelia iš `public/game/sounds/`. Žaidimo automobilių parametrai skaitomi iš [vehicle-data.js](../../public/game/vehicles/vehicle-data.js), o važiavimą skaičiuoja [physics.js](../../public/game/vehicles/physics.js).
 
@@ -97,6 +98,7 @@ Simuliacijos rezultatai iš `8f7b1d5` ant lygaus sauso asfalto. Šoninį poslink
 | --- | ---: | ---: | ---: |
 | Vėtra GT | 4,79 s | 20,74 m | 1,67 m |
 | Šilas R | 4,07 s | 19,85 m | 1,58 m |
+| X2 | [Išorės modelis ir „Blender“ įskiepis](x2/README.md) |
 
 ## Kur ieškoti kode
 
