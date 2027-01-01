@@ -164,21 +164,26 @@ function sampledMotor(profile,local){
   // The cam timbre is already in the loops; this flag only keeps the filter
   // bite of the high cam above the crossover.
   cam=fresh?+onCam:cam+((onCam?1:0)-cam)*(1-Math.exp(-elapsed/.045))
-  const mix=engineSampleMix(soundRpm,rpms)
+  // Keep the V8's low rev tone and narrow the rise in pitch above 3500 RPM.
+  const highRevs=turbo?Math.max(0,soundRpm-3500):0
+  const exhaustRpm=soundRpm-.28*highRevs
+  const mix=engineSampleMix(exhaustRpm,rpms)
   const doppler=343/(343+clip(radial,-58,58))
   // A downshift gets a short overrun blip, an upshift a brief exhaust cut.
   const blip=Math.exp(-(t-lastDown)/.16)
   const overrun=clip((soundRpm-2800)/3500,0,1)*(1-load)
   const exhaust=(.22+.58*load+.14*overrun)*(1-.30*Math.exp(-(t-lastUp)/.12))*(1+.22*blip)
+  const exhaustLevel=exhaust*(turbo?1.17:1)
   voice.loops.forEach(({src,gain},i)=>{
-   src.playbackRate.setTargetAtTime(clip(soundRpm/rpms[i],.33,2.6)*doppler,t,.028)
-   gain.gain.setTargetAtTime(exhaust*mix[i],t,i===0?.063:.028)
+   src.playbackRate.setTargetAtTime(clip(exhaustRpm/rpms[i],.33,2.6)*doppler,t,.028)
+   gain.gain.setTargetAtTime(exhaustLevel*mix[i],t,i===0?.063:.028)
   })
   const resonance=load*(cam*650)
   const cutoff=local?1500+soundRpm*.24+load*850+resonance+600*blip:
    (1900+soundRpm*.29+load*2100+resonance+600*blip)/(1+distance/34)
   const space=motorSpace(x,z,distance)
-  voice.filter.frequency.setTargetAtTime(cutoff*space.cutoff*(turbo?.9:1),t,.055)
+  const exhaustCutoff=turbo?.9-.13*clip(highRevs/5000,0,1):1
+  voice.filter.frequency.setTargetAtTime(cutoff*space.cutoff*exhaustCutoff,t,.055)
   const rear=vehicle.a==null?0:(x*Math.cos(vehicle.a)+z*Math.sin(vehicle.a))/Math.max(3,distance)
   const direction=local?1:.86+.14*clip(rear,-1,1)
   const level=local?.91:(1-distance/120)/(1+(distance/19)**1.45)*direction
