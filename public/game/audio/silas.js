@@ -6,10 +6,10 @@
 const silasSamples=['940','2610','3480','4270','5120','6320','7190','pop']
 const silasSampleRpm=[940,2610,3480,4270,5120,6320,7190]
 const silasProfile={prefix:'Silas',tune:silasHandling,rpms:silasSampleRpm,samples:silasSamples,banks:new WeakMap()}
-// X2 uses its own six WAV loops and turbo, blow-off and flutter samples, see assets/vehicles/x2/audio.
+// X2 uses six exhaust loops, a turbo loop and a single blow-off sample.
 const x2SampleRpm=[950,1800,2850,3750,4800,6300]
 const x2Profile={prefix:'X2',tune:garageCars[6][2],rpms:x2SampleRpm,
- samples:[...x2SampleRpm,'turbo','bov','flutter'],banks:new WeakMap(),turbo:true}
+ samples:[...x2SampleRpm,'turbo','bov'],banks:new WeakMap(),turbo:true}
 
 function silasMix(rpm){return engineSampleMix(rpm,silasSampleRpm)}
 const sampledProfiles=[silasProfile,x2Profile]
@@ -50,7 +50,15 @@ function motorSampleVoice(ac,bus,buffers,local,{rpms,turbo}){
  const out=ac.createGain(),pan=motorPanner(ac,local),filter=ac.createBiquadFilter()
  out.gain.value=0
  filter.type='lowpass';filter.Q.value=.4
- filter.connect(out).connect(pan).connect(bus)
+ let exhaustOutput=filter
+ if(turbo){
+  const bass=ac.createBiquadFilter()
+  bass.type='lowshelf'
+  bass.frequency.value=240
+  bass.gain.value=2.5
+  exhaustOutput=filter.connect(bass)
+ }
+ exhaustOutput.connect(out).connect(pan).connect(bus)
  function loop(buffer,destination){
   const src=ac.createBufferSource(),gain=ac.createGain()
   src.buffer=buffer;src.loop=true
@@ -64,10 +72,12 @@ function motorSampleVoice(ac,bus,buffers,local,{rpms,turbo}){
  const running=compressor?[...loops,compressor]:loops
  loops[loops.length-1].src.onended=()=>{
   for(const {src,gain} of running){src.disconnect();gain.disconnect()}
-  filter.disconnect();out.disconnect();pan.disconnect()
+  filter.disconnect()
+  if(exhaustOutput!==filter)exhaustOutput.disconnect()
+  out.disconnect();pan.disconnect()
  }
  return {out,pan,filter,loops,compressor,running,
-  pop:buffers[rpms.length],bov:buffers[rpms.length+1],flutter:buffers[rpms.length+2]}
+  pop:turbo?null:buffers[rpms.length],bov:turbo?buffers[rpms.length+1]:null}
 }
 
 function motorOneShot(ac,out,buffer,level,rate,time){
@@ -79,16 +89,17 @@ function motorOneShot(ac,out,buffer,level,rate,time){
  src.start(time)
 }
 
-// Model the pressure envelope only. All three sounds are recorded WAV samples.
-function turboPlayback(voice,ac,t,dt,throttle,rpm,lifted,upshift,doppler){
+// Estimate boost to control the two turbo WAV samples.
+function turboPlayback(voice,ac,t,dt,throttle,rpm,upshift,doppler){
  const target=throttle*clip((rpm-1550)/3250,0,1)
  const pressure=voice.pressure||0
- const release=lifted&&pressure>.26
- if(release){
-  const sample=pressure>.7?voice.bov:voice.flutter
-  motorOneShot(ac,voice.out,sample,.31+.28*pressure,doppler*(1.09-.14*pressure),t)
+ const release=throttle<.18&&pressure>.26
+ if(release&&t>=(voice.bovUntil??0)){
+  const rate=doppler*(1.09-.14*pressure)
+  motorOneShot(ac,voice.out,voice.bov,.22+.37*pressure,rate,t)
+  voice.bovUntil=t+voice.bov.duration/rate
  }
- const start=release?pressure*.12:upshift?pressure*.8:pressure
+ const start=release?0:upshift?pressure*.8:pressure
  const boost=start+(target-start)*(1-Math.exp(-dt/(target>start?.36:.19)))
  voice.pressure=boost
  const {src,gain}=voice.compressor
@@ -167,7 +178,7 @@ function sampledMotor(profile,local){
   const cutoff=local?1500+soundRpm*.24+load*850+resonance+600*blip:
    (1900+soundRpm*.29+load*2100+resonance+600*blip)/(1+distance/34)
   const space=motorSpace(x,z,distance)
-  voice.filter.frequency.setTargetAtTime(cutoff*space.cutoff,t,.055)
+  voice.filter.frequency.setTargetAtTime(cutoff*space.cutoff*(turbo?.9:1),t,.055)
   const rear=vehicle.a==null?0:(x*Math.cos(vehicle.a)+z*Math.sin(vehicle.a))/Math.max(3,distance)
   const direction=local?1:.86+.14*clip(rear,-1,1)
   const level=local?.91:(1-distance/120)/(1+(distance/19)**1.45)*direction
@@ -175,7 +186,7 @@ function sampledMotor(profile,local){
   placeMotor(voice.pan,space,t)
   const lifted=local?previousThrottle>.60&&throttle<.18:load>.63&&acceleration<-2.5
   if(turbo){
-   turboPlayback(voice,ac,t,fresh?0:elapsed,throttle,soundRpm,!fresh&&lifted,change>0,doppler)
+   turboPlayback(voice,ac,t,fresh?0:elapsed,throttle,soundRpm,change>0,doppler)
   }else if(!fresh&&t-lastPop>.34){
    const downshiftPop=change<0&&revs>3000
    const burble=revs>2900&&load<.22&&acceleration<-1&&t-lastPop>.85&&Math.random()<.16

@@ -82,26 +82,45 @@ function tireSoundMix(car){
 }
 
 function driverTireSound(ac,output){
- const noise=ac.createBufferSource(),tone=ac.createOscillator()
+ const noise=ac.createBufferSource()
  noise.buffer=vehicleNoise(ac);noise.loop=true
- tone.type='triangle'
  function layer(source,type,q){
   const filter=ac.createBiquadFilter(),level=ac.createGain()
   filter.type=type;filter.Q.value=q;level.gain.value=0
   source.connect(filter).connect(level).connect(output)
   return {filter,level}
  }
- const rolling=layer(noise,'lowpass',.6),scrub=layer(noise,'bandpass',1.2),squeal=layer(tone,'lowpass',.65)
- squeal.filter.frequency.value=2500
- noise.start(0,Math.random()*2);tone.start()
+ const rolling=layer(noise,'lowpass',.6),scrub=layer(noise,'bandpass',1.2)
+ let squeal,loading=false,retryAt=0
+ function loadSqueal(){
+  loading=true
+  const url='game/sounds/Tire-squeal.wav'
+  fetch(url,{signal:AbortSignal.timeout(10000)}).then(response=>{
+   if(!response.ok)throw Error(url+' '+response.status)
+   return response.arrayBuffer()
+  }).then(data=>ac.decodeAudioData(data)).then(buffer=>{
+   const source=ac.createBufferSource()
+   source.buffer=buffer;source.loop=true
+   const {filter,level}=layer(source,'lowpass',.65)
+   filter.frequency.value=3200
+   source.start()
+   squeal={source,level}
+  }).catch(error=>{
+   retryAt=ac.currentTime+10
+   console.warn('Tire squeal audio failed to load',error)
+  }).finally(()=>{loading=false})
+ }
+ noise.start(0,Math.random()*2)
  return (t,car)=>{
   const mix=tireSoundMix(car)
   rolling.filter.frequency.setTargetAtTime(mix.cutoff,t,.14)
   rolling.level.gain.setTargetAtTime(mix.rolling,t,.12)
   scrub.filter.frequency.setTargetAtTime(930+13*mix.speed,t,.09)
   scrub.level.gain.setTargetAtTime(mix.scrub,t,.065)
-  tone.frequency.setTargetAtTime(650+12*mix.speed,t,.07)
-  squeal.level.gain.setTargetAtTime(mix.squeal,t,.065)
+  if(squeal){
+   squeal.source.playbackRate.setTargetAtTime(.88+.3*clip(mix.speed/40,0,1),t,.07)
+   squeal.level.gain.setTargetAtTime(2.1*mix.squeal,t,.055)
+  }else if(!loading&&t>=retryAt)loadSqueal()
  }
 }
 

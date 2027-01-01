@@ -16,13 +16,14 @@
 
 - Individualų garsą susiek su automobilio ID ir išbandyk, kaip jis girdimas vairuojant bei automobiliui pravažiuojant pro šalį. Tam pačiam automobiliui skirk vieną aktyvų variklio profilį. Pravažiuojančioms mašinoms naudok bendrą erdvinio garso logiką, kuri atsižvelgia į kryptį ir atstumą. [drive-audio.js](../../public/game/audio/drive-audio.js)
 - Jei fizika pateikia pavarą ir sūkius, vietiniam garsui naudok tuos rodmenis. Kito žaidėjo sūkius galima įvertinti iš jo greičio. Kai fizika atskirų pavarų neskaičiuoja, garso kodui galima naudoti atskirą sūkių ir pavarų įvertį.
-- Padangų riedėjimas ir slydimas vairuotojo automobilyje skaičiuojami pagal greitį ir abiejų ašių dangą. Padangos cypteli praradus sukibimą, prasisukant varomiems ratams ar tempiant užblokuotą galinę ašį. Ant minkštos dangos dominuoja šnarėjimas. Šie garsai generuojami žaidime. [Varikliai, padangos ir signalas](../../public/game/audio/drive-audio.js)
+- Padangų riedėjimas ir slydimas vairuotojo automobilyje skaičiuojami pagal greitį ir abiejų ašių dangą. Praradus sukibimą, prasisukant varomiems ratams ar tempiant užblokuotą galinę ašį, visiems automobiliams grojama ta pati cypimo WAV kilpa. Ant minkštos dangos dominuoja šnarėjimas. [Varikliai, padangos ir signalas](../../public/game/audio/drive-audio.js)
+- Cypimo šaltinis sugeneruotas su „OpenAI Sound“. Komanda `python3 assets/vehicles/audio/export-tire-squeal.py` su „NumPy“ iškerpa ir sujungia 48 kHz mono kilpą. [Padangų cypimo šaltinis](audio/Tire-squeal.wav)
 - Smūgio garsumas priklauso nuo smūgio stiprumo. Sienai, kelio objektui ir kitam automobiliui naudojami tos pačios sintezės variantai. [Smūgių garsas](../../public/game/traffic/lanes.js)
 
 | Pavyzdys | Kaip sudėtas garsas |
 | --- | --- |
 | Šilas R | Septynios mono kilpos pagal sūkius ir atskiras pokštelėjimas. Vietinis garsas seka fizikos sūkius ir pavarą. Garažo aprašas nurodo K20, o garso šaltinis dokumentuotas kaip B18C. [Garso šaltiniai ir eksportas](silas/audio/README.md) |
-| X2 | Šešios V8 kilpos, atskira turbinos kilpa ir du slėgio išleidimo garsai. [Įrašai ir eksportas](x2/audio/README.md) |
+| X2 | Šešios V8 kilpos, atskira turbinos kilpa ir vienas slėgio išleidimo garsas. [Įrašai ir eksportas](x2/audio/README.md) |
 | Vėtra GT | Esama stereo išmetimo kilpa. Tono kaita ir penkios garso pavaros skaičiuojamos garso kode. [vetra.js](../../public/game/audio/vetra.js) |
 
 ## Patikra

@@ -59,6 +59,6 @@ join = 1 + np.argmin(abs(np.diff(loop[:480])))
 save('turbo', np.roll(loop, -join))
 
 valve = recording("bov.wav")
-for name,start,end,speed in [('bov',.18,.92,.72), ('flutter',2.78,3.72,.8)]:
-    cut = valve[round(start*rate):round(end*rate)]
-    save(name, np.interp(np.arange(0,len(cut)-1,speed),np.arange(len(cut)),cut))
+cut = valve[round(.18*rate):round(.62*rate)].copy()
+cut[-4800:] *= np.cos(np.linspace(0, np.pi/2, 4800))**2
+save('bov', np.interp(np.arange(0, len(cut)-1, .72), np.arange(len(cut)), cut))
