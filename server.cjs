@@ -59,7 +59,7 @@ function createServer(accounts = createAccounts(), ordersOptions = {}){
       /^\/game\/models\/previews\/[\w-]+\.webp$/.test(file)
     const standalone=['/game/models/Kniaudiskiu75.glb','/data/panevezys_city.json',
       '/data/katedros-ortofoto.json','/game/kurjeris.webmanifest','/index.html'].includes(file)
-    if(!pnvz&&!mapTexture&&!pedestrian&&!sound&&!image&&!standalone&&!garageModels.has(file)&&!gameCode.test(file))
+    if(file!=="/game/models/zaidejas.glb"&&!pnvz&&!mapTexture&&!pedestrian&&!sound&&!image&&!standalone&&!garageModels.has(file)&&!gameCode.test(file))
       return res.writeHead(404).end()
     const types={mp3:'audio/mpeg',png:'image/png',webp:'image/webp',glb:'model/gltf-binary',json:'application/json',webmanifest:'application/manifest+json',js:'text/javascript',html:'text/html',css:'text/css',avif:'image/avif',wav:'audio/wav'}
     if(file==='/index.html'){

@@ -72,25 +72,83 @@ function driverDoor(T,carNode,tune){
   }
  }
 }
+function playerRig(T,buffer,root){
+ const size=new DataView(buffer).getUint32(12,true)
+ const j=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,size)))
+ function read(i){
+  const a=j.accessors[i],v=j.bufferViews[a.bufferView]
+  const Type={5121:Uint8Array,5123:Uint16Array,5126:Float32Array}[a.componentType]
+  const n={SCALAR:1,VEC3:3,VEC4:4,MAT4:16}[a.type]
+  return new Type(buffer,28+size+(v.byteOffset||0)+(a.byteOffset||0),n*a.count)
+ }
+ const nodes=j.nodes.map(n=>{
+  const bone=new T.Bone()
+  bone.name=n.name
+  if(n.translation)bone.position.fromArray(n.translation)
+  return bone
+ })
+ j.nodes.forEach((n,i)=>{for(const child of n.children||[])nodes[i].add(nodes[child])})
+ root.add(nodes[j.scenes[0].nodes[0]])
+ const skin=j.skins[0],inverse=read(skin.inverseBindMatrices)
+ const skeleton=new T.Skeleton(skin.joints.map(i=>nodes[i]),skin.joints.map((_,i)=>new T.Matrix4().fromArray(inverse,i*16)))
+ const parts=[]
+ for(const m of j.meshes)for(const p of m.primitives){
+  const geo=new T.BufferGeometry(),mat=j.materials[p.material],base=mat.pbrMetallicRoughness
+  for(const [key,name,n] of [['POSITION','position',3],['NORMAL','normal',3],['COLOR_0','color',4],['JOINTS_0','skinIndex',4],['WEIGHTS_0','skinWeight',4]]){
+   const i=p.attributes[key]
+   if(i!=null)geo.setAttribute(name,new T.BufferAttribute(read(i),n,!!j.accessors[i].normalized))
+  }
+  geo.setIndex(new T.BufferAttribute(read(p.indices),1))
+  const options={color:new T.Color(...base.baseColorFactor),vertexColors:!!geo.attributes.color}
+  const material=mat.extensions?.KHR_materials_unlit?new T.MeshBasicMaterial(options):new T.MeshStandardMaterial({...options,roughness:base.roughnessFactor,metalness:base.metallicFactor})
+  const mesh=new T.SkinnedMesh(geo,material)
+  mesh.bind(skeleton,new T.Matrix4())
+  mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true
+  root.add(mesh);parts.push(mesh)
+ }
+ const clips={}
+ for(const a of j.animations){
+  const tracks=a.channels.map(c=>{
+   const s=a.samplers[c.sampler],rot=c.target.path==='rotation'
+   const Track=rot?T.QuaternionKeyframeTrack:T.VectorKeyframeTrack
+   const track=new Track(c.target.path,read(s.input),read(s.output))
+   return {target:rot?nodes[c.target.node].quaternion:nodes[c.target.node].position,sample:track.createInterpolant(),duration:track.times.at(-1)}
+  })
+  clips[a.name]=tracks
+ }
+ const rig=Object.fromEntries(nodes.map(n=>[n.name,n]))
+ let clock=0
+ function pose(dt,speed,sit,curl){
+  const name=speed>2?'Sprint':speed>.05?'Walk':'Idle'
+  clock+=dt
+  for(const track of clips[name])track.target.fromArray(track.sample.evaluate(clock%track.duration))
+  if(!sit&&!curl)return
+  rig.Spine.rotateX(.55*sit+.85*curl)
+  rig.Head.rotateX(-.22*sit+.62*curl)
+  for(const side of ['Left','Right']){
+   rig[side+'UpLeg'].rotation.set(-1.45*sit-1.85*curl,0,0)
+   rig[side+'Leg'].rotation.set(1.5*sit+2.1*curl,0,0)
+   rig[side+'Arm'].rotateX(-.8*sit-1.3*curl)
+   rig[side+'ForeArm'].rotateX(-.65*sit-1.1*curl)
+  }
+ }
+ return {pose,dispose(){skeleton.dispose();for(const m of parts){m.geometry.dispose();m.material.dispose()}}}
+}
+
 let driverAsset
 function walkingDriver(T,scene,height){
- let door,model,closed=false,phase=0,last=0,previousPose='',skin
+ let door,model,closed=false,last=0,skin
  const root=new T.Group()
  root.visible=false;scene.add(root)
  const smooth=t=>{t=clip(t,0,1);return t*t*(3-2*t)}
  function load(){
-  driverAsset??=fetch('game/models/pedestrians/ped11_m_walk.glb').then(r=>{
+  driverAsset??=fetch('game/models/zaidejas.glb').then(r=>{
    if(!r.ok)throw Error('Driver '+r.status)
    return r.arrayBuffer()
-  }).catch(()=>unpackPedestrians().then(models=>models[10]))
+  })
   driverAsset.then(buffer=>{
    if(closed)return
-   model=pedestrianGLB(T,buffer,(geo,material)=>new T.Mesh(geo,material))
-   const body=model.walk
-   body.castShadow=body.receiveShadow=true
-   body.frustumCulled=false
-   body.scale.setScalar(1.16)
-   root.add(body)
+   model=playerRig(T,buffer,root)
   }).catch(error=>{driverAsset=null;console.warn('Driver model',error)})
  }
  load()
@@ -119,51 +177,13 @@ function walkingDriver(T,scene,height){
    root.rotation.x=angle
    root.rotation.z=.36*curl
    root.position.y+=.8*(1-Math.cos(angle))-.37*curl+.26*Math.sin(Math.PI*clip(rolling/.32,0,1))
-   model.pose(0,rig=>{
-    rig.torso.rotation.x=.88*curl
-    rig.head.rotation.x=.7*curl
-    for(const side of ['L','R']){
-     rig['leg'+side].rotation.x=-1.85*curl
-     rig['shin'+side].rotation.x=2.1*curl
-     rig['arm'+side].rotation.x=-1.4*curl
-     rig['fore'+side].rotation.x=-1.2*curl
-    }
-   })
-   previousPose='roll';return
+   model.pose(dt,0,0,curl);return
   }
-  const walking=p.v>.05
-  if(walking)phase+=dt*Math.min(2.05,p.v/1.65)
-  const key=walking?phase:'pose'+t
-  if(key===previousPose)return
-  previousPose=key
-  model.pose(walking?phase:0,walking?rig=>{
-   if(p.v<=2)return
-   rig.torso.rotateX(.21)
-   for(const side of ['L','R']){
-    rig['fore'+side].rotateX(-.82)
-    rig['leg'+side].rotation.x*=1.32
-    rig['shin'+side].rotation.x*=1.4
-   }
-  }:rig=>{
-   // Driver rig faces +Z. Unfold the leading leg before the trailing leg.
-   const reach=Math.sin(Math.PI*smooth((t-.15)/.82))
-   rig.body.position.set(0,0,0)
-   rig.body.rotation.set(0,0,0)
-   rig.torso.rotation.set(.58*sit+.13*reach,0,-.08*reach)
-   rig.head.rotation.set(-.26*sit,0,0)
-   for(const side of ['L','R']){
-    const leading=side===(p.seat==null||p.seat<0?'L':'R')
-    const bend=1-smooth((t-(leading?.25:.43))/.34)
-    rig['leg'+side].rotation.set(-1.45*bend,0,0)
-    rig['shin'+side].rotation.set(1.5*bend,0,0)
-    rig['arm'+side].rotation.set(-.5*sit-(leading?.9:.15)*reach,0,(side==='L'?-1:1)*(.1+.22*reach))
-    rig['fore'+side].rotation.set(-.14-.65*sit,0,0)
-   }
-  })
+  model.pose(dt,p.v,sit,0)
  }
  function dispose(){
   closed=true;door?.dispose();root.removeFromParent()
-  if(model){model.walk.geometry.dispose();model.idle.geometry.dispose();model.walk.material.dispose()}
+  model?.dispose()
  }
  return {update,dispose}
 }
